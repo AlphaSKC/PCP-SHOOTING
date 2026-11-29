@@ -5,7 +5,8 @@
  *   Crear       → POST  /api/productos
  *   Editar      → PUT   /api/productos/{id}             (reemplaza todos los campos)
  *   Visible     → PATCH /api/productos/{id}/estado      { activo }
- *   Foto        → POST  /api/productos/{id}/imagen      (multipart: archivo + idOperacion)
+ *   Foto        → POST  /api/productos/{id}/imagen      (multipart: archivo + idOperacion [+ agregar=true, F23])
+ *   Galería F23 → PUT   /api/productos/{id}/imagenes/orden { ids } · DELETE /api/productos/{id}/imagenes/{imagenId}
  *   Entrada     → POST  /api/inventario/{id}/movimientos { idOperacion, tipo: 0, variacionCantidad, motivo }
  * Permisos: Administrador (Recepción solo alimentos). La API valida en cada petición.
  * Borrar → DELETE /api/productos/{id}  (F22, propuesto: solo productos sin historial; 409 si tiene pedidos/movimientos/paquetes)
@@ -38,6 +39,8 @@ type ApiProductoGestion = {
   especificacionesTecnicas?: unknown;
   usaTallas?: boolean;
   tallas?: { talla: string; existencia: number; agotado: boolean }[] | null;
+  /** F23: fotos en orden; la primera es la principal. */
+  imagenes?: { id: string; url: string; orden: number }[];
   /** F24. */
   categoriaTiendaId?: string | null;
   marcaId?: string | null;
@@ -45,6 +48,8 @@ type ApiProductoGestion = {
 
 /** ExistenciaProducto de la API. */
 type ApiExistencia = { productoId: string; existencia: number; stockMinimo: number | null; bajoMinimo: boolean };
+
+export type ProductImage = { id: string; url: string };
 
 export type ApiAdminProduct = {
   id: string;
@@ -56,6 +61,8 @@ export type ApiAdminProduct = {
   active: boolean;
   sellable: boolean;
   imageUrl: string | null;
+  /** F23: galería ordenada (null = backend sin F23). */
+  images: ProductImage[] | null;
   notes: string | null;
   specs: unknown;
   stock: number;
@@ -107,6 +114,7 @@ export async function listStoreProducts(): Promise<ApiAdminProduct[]> {
         active: p.activo,
         sellable: p.esVendible,
         imageUrl: p.imagenUrl,
+        images: p.imagenes ? [...p.imagenes].sort((a, b) => a.orden - b.orden).map(({ id, url }) => ({ id, url })) : null,
         notes: p.notasMarkdown,
         specs: p.especificacionesTecnicas ?? null,
         stock: s?.existencia ?? 0,
@@ -174,6 +182,23 @@ export async function uploadProductImage(id: string, file: File, operationId: st
   const r = await apiUpload<{ url: string; esImagenActual: boolean }>(`/api/productos/${id}/imagen`, form);
   return r.url;
 }
+
+/** F23: agrega una foto al final de la galería (conserva la principal). Reintentos: mismo archivo y `operationId`. */
+export async function addProductImage(id: string, file: File, operationId: string): Promise<void> {
+  const form = new FormData();
+  form.append('idOperacion', operationId);
+  form.append('agregar', 'true');
+  form.append('archivo', file);
+  await apiUpload(`/api/productos/${id}/imagen`, form);
+}
+
+/** F23: nuevo orden con TODOS los ids actuales; el primero queda como principal. */
+export const reorderProductImages = (id: string, ids: string[]) => apiPut<unknown>(`/api/productos/${id}/imagenes/orden`, { ids });
+
+/** F23: quita una foto secundaria (la principal o la única → 409). */
+export const removeProductImage = (id: string, imageId: string) => apiDelete(`/api/productos/${id}/imagenes/${imageId}`);
+
+export const MAX_PRODUCT_IMAGES = 8;
 
 /** Registra una entrada de mercancía (suma piezas). `operationId` evita duplicados si se reintenta. Talla obligatoria si el producto usa tallas. */
 export const addStock = (id: string, quantity: number, reason: string, operationId: string, size?: string | null) =>

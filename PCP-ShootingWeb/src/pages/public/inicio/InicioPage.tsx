@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { useClub } from '@/features/contenido/ContenidoProvider';
 import { JsonLd, businessJsonLd } from '@/app/seo';
-import { ButtonAnchor, ButtonLink, CtaBanner, PageHero, ProductCard, ProductGrid, SectionHeading } from '@/components/ui';
+import { ButtonAnchor, ButtonLink, CtaBanner, PageHero, ProductCard, ProductGrid, ProductGridSkeleton, SectionHeading } from '@/components/ui';
 import { IconArrowRight, IconBag, IconCalendar, IconTarget } from '@/components/icons/icons';
 import { stats } from '@/data/club';
 import { listPosts } from '@/features/blog/api';
@@ -133,9 +133,13 @@ export default function InicioPage() {
           </section>
         )}
 
-        {featured.length > 0 && (
+        {/* Mientras cargan: esqueleto; sin productos, el bloque no se muestra. */}
+        {(featured.length > 0 || (products.loading && !products.data)) && (
           <section aria-labelledby="tienda" className={styles.section}>
             <SectionHeading id="tienda" eyebrow="Tienda oficial" title="Lleva el club contigo" action={<ButtonLink to="/tienda" variant="secondary">Ver tienda</ButtonLink>} hideActionOnMobile />
+            {featured.length === 0 ? (
+              <ProductGridSkeleton count={4} />
+            ) : (
             <ProductGrid>
               {featured.map((p) => (
                 <ProductCard
@@ -147,6 +151,7 @@ export default function InicioPage() {
                 />
               ))}
             </ProductGrid>
+            )}
           </section>
         )}
       </div>

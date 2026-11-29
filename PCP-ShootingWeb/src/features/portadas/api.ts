@@ -1,9 +1,11 @@
 /*
- * Portadas de página (foto de fondo del encabezado negro) · contrato propuesto F21 (docs/ROADMAP.md, sección F21).
+ * Portadas de página (foto de fondo del encabezado negro) · F21 publicado en Azure (docs/ROADMAP.md, sección F21).
  *   GET  /api/portadas                                    (público) páginas ya configuradas: [{ pagina, activa, imagenUrl, posicion, velo }]
  *   GET  /api/administracion/portadas                     (Administrador) una fila por página, con version
  *   PUT  /api/administracion/portadas/{pagina}            { activa, imagenUrl, posicion, velo, version }
  *   POST /api/administracion/portadas/{pagina}/imagen     multipart { archivo, idOperacion } → { imagenUrl, version }
+ * F25 (propuesta): `imagenLateralUrl` en las tres respuestas y el PUT + POST …/{pagina}/imagen-lateral
+ *   (multipart { archivo, idOperacion } → { imagenLateralUrl, version }) para el recuadro a la derecha del encabezado (hoy solo Tienda).
  * Mientras el backend no publique F21 (404/405): el sitio usa las portadas fijas del código (solo Inicio)
  * y el panel funciona como vista previa sin guardar.
  */
@@ -11,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, DATA_SOURCE, apiGet, apiPut, apiUpload } from '@/lib/api';
 
 export type Veil = 'suave' | 'normal' | 'fuerte';
-export type PortadaPage = { key: string; label: string; path: string; fallback?: { image: string; position: string } };
+export type PortadaPage = { key: string; label: string; path: string; fallback?: { image: string; position: string }; side?: string };
 
 /** Páginas públicas con encabezado negro (PageHero oscuro). Blog y Galería usan encabezado claro: no aplican. */
 export const PORTADA_PAGES: PortadaPage[] = [
@@ -19,14 +21,14 @@ export const PORTADA_PAGES: PortadaPage[] = [
   { key: 'nosotros', label: 'Nosotros', path: '/nosotros' },
   { key: 'reservar', label: 'Reservar línea', path: '/reservar' },
   { key: 'catalogo', label: 'Catálogo de armas', path: '/catalogo' },
-  { key: 'tienda', label: 'Tienda', path: '/tienda' },
+  { key: 'tienda', label: 'Tienda', path: '/tienda', side: 'Recuadro a la derecha del título (por ejemplo, las playeras PCP)' },
   { key: 'eventos', label: 'Eventos', path: '/eventos' },
   { key: 'alimentos', label: 'Alimentos y bebidas', path: '/alimentos' },
   { key: 'membresias', label: 'Membresías', path: '/membresias' },
   { key: 'contacto', label: 'Contacto', path: '/contacto' },
 ];
 
-export type PublicPortada = { page: string; active: boolean; imageUrl: string | null; position: string; veil: Veil };
+export type PublicPortada = { page: string; active: boolean; imageUrl: string | null; position: string; veil: Veil; sideImageUrl: string | null };
 
 export type PortadaDraft = {
   page: string;
@@ -36,10 +38,12 @@ export type PortadaDraft = {
   veil: Veil;
   version: string | null;
   updatedUtc: string | null;
+  /** F25: foto del recuadro lateral (null = sin recuadro). */
+  sideImageUrl: string | null;
 };
 
-type ApiPublic = { pagina: string; activa: boolean; imagenUrl: string | null; posicion: string | null; velo: Veil | null };
-type ApiAdmin = { pagina: string; activa: boolean; imagenUrl: string | null; posicion: string | null; velo: Veil | null; version: string; actualizadoEnUtc: string | null };
+type ApiPublic = { pagina: string; activa: boolean; imagenUrl: string | null; posicion: string | null; velo: Veil | null; imagenLateralUrl?: string | null };
+type ApiAdmin = { pagina: string; activa: boolean; imagenUrl: string | null; posicion: string | null; velo: Veil | null; version: string; actualizadoEnUtc: string | null; imagenLateralUrl?: string | null };
 
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
@@ -57,7 +61,7 @@ function loadPublic(): Promise<Map<string, PublicPortada> | null> {
   cache ??= apiGet<ApiPublic[]>('/api/portadas')
     .then(
       (list) =>
-        new Map(list.map((p) => [p.pagina, { page: p.pagina, active: p.activa, imageUrl: p.imagenUrl, position: p.posicion || DEFAULT_POSITION, veil: p.velo ?? 'normal' }])),
+        new Map(list.map((p) => [p.pagina, { page: p.pagina, active: p.activa, imageUrl: p.imagenUrl, position: p.posicion || DEFAULT_POSITION, veil: p.velo ?? 'normal', sideImageUrl: p.imagenLateralUrl ?? null }])),
     )
     .catch(() => null);
   return cache;
@@ -105,6 +109,21 @@ export function usePortada(pathname: string): { image: string; position: string;
   return state.key === page.key && state.known ? state.value : fallback;
 }
 
+/** F25: foto del recuadro lateral de la página (null = sin foto o backend sin F25 → no se muestra el recuadro). */
+export function usePortadaSide(key: string): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadPublic().then((map) => {
+      if (alive) setUrl(map?.get(key)?.sideImageUrl ?? null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  return url;
+}
+
 /* ---------- Panel ---------- */
 
 const toDraft = (a: ApiAdmin): PortadaDraft => ({
@@ -115,6 +134,7 @@ const toDraft = (a: ApiAdmin): PortadaDraft => ({
   veil: a.velo ?? 'normal',
   version: a.version,
   updatedUtc: a.actualizadoEnUtc,
+  sideImageUrl: a.imagenLateralUrl ?? null,
 });
 
 /** Borradores locales (sin guardar) para la vista previa cuando el backend aún no tiene F21. */
@@ -127,13 +147,19 @@ export const localDrafts = (): PortadaDraft[] =>
     veil: 'normal',
     version: null,
     updatedUtc: null,
+    sideImageUrl: null,
   }));
 
-export async function listAdminPortadas(): Promise<PortadaDraft[]> {
-  const list = (await apiGet<ApiAdmin[]>('/api/administracion/portadas')).map(toDraft);
+/** `sideSupported` = el backend ya devuelve `imagenLateralUrl` (F25). */
+export async function listAdminPortadas(): Promise<{ items: PortadaDraft[]; sideSupported: boolean }> {
+  const raw = await apiGet<ApiAdmin[]>('/api/administracion/portadas');
+  const list = raw.map(toDraft);
   const byKey = new Map(list.map((d) => [d.page, d]));
   // Página aún no configurada en el backend: se muestra con la portada fija del sitio (si tiene) y sin versión.
-  return PORTADA_PAGES.map((p) => byKey.get(p.key) ?? localDrafts().find((d) => d.page === p.key)!);
+  return {
+    items: PORTADA_PAGES.map((p) => byKey.get(p.key) ?? localDrafts().find((d) => d.page === p.key)!),
+    sideSupported: raw.some((r) => 'imagenLateralUrl' in r),
+  };
 }
 
 export async function savePortada(d: PortadaDraft): Promise<PortadaDraft> {
@@ -143,6 +169,7 @@ export async function savePortada(d: PortadaDraft): Promise<PortadaDraft> {
       imagenUrl: d.imageUrl,
       posicion: d.position,
       velo: d.veil,
+      imagenLateralUrl: d.sideImageUrl,
       version: d.version,
     }),
   );
@@ -154,4 +181,13 @@ export async function uploadPortada(page: string, file: File, operationId: strin
   form.append('idOperacion', operationId);
   const r = await apiUpload<{ imagenUrl: string; version: string }>(`/api/administracion/portadas/${page}/imagen`, form);
   return { imageUrl: r.imagenUrl, version: r.version };
+}
+
+/** F25: sube la foto del recuadro lateral. 404/405 = backend sin F25. */
+export async function uploadPortadaSide(page: string, file: File, operationId: string): Promise<{ imageUrl: string; version: string }> {
+  const form = new FormData();
+  form.append('archivo', file);
+  form.append('idOperacion', operationId);
+  const r = await apiUpload<{ imagenLateralUrl: string; version: string }>(`/api/administracion/portadas/${page}/imagen-lateral`, form);
+  return { imageUrl: r.imagenLateralUrl, version: r.version };
 }

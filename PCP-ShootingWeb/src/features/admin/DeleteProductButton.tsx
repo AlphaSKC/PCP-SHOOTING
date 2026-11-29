@@ -6,7 +6,7 @@ import { deleteProduct } from './productosApi';
 /**
  * Botón «Eliminar» para productos creados por error o de prueba (F22).
  * La API solo borra productos SIN historial (pedidos, movimientos de inventario, paquetes); si lo tiene responde 409
- * y se sugiere ocultarlo. Mientras el backend no publique la ruta (404/405) se avisa que está pendiente.
+ * con el motivo y se sugiere ocultarlo. Publicado en Azure (28 nov); si la ruta faltara se avisa «pendiente».
  */
 export function DeleteProductButton({ id, name, onDeleted, hideHint = 'ocúltalo con el interruptor de visibilidad' }: { id: string; name: string; onDeleted: () => void; hideHint?: string }) {
   const [busy, setBusy] = useState(false);
@@ -20,10 +20,15 @@ export function DeleteProductButton({ id, name, onDeleted, hideHint = 'ocúltalo
       await deleteProduct(id);
       onDeleted();
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) {
+      if (e instanceof ApiError && e.missingRoute) {
         setError('Eliminar productos todavía no está disponible en el servidor (pendiente de backend, F22). Mientras tanto, ' + hideHint + '.');
+      } else if (e instanceof ApiError && e.status === 404) {
+        // Ya lo eliminó otra persona: se recarga la lista.
+        onDeleted();
       } else if (e instanceof ApiError && e.status === 409) {
-        setError(`No se puede eliminar porque ya tiene historial (ventas, inventario o paquetes). Para que no se vea, ${hideHint}.`);
+        // La API explica el motivo (historial, foto pendiente de subir, imagen usada en otro registro…).
+        const reason = e.message || 'No se puede eliminar porque ya tiene historial (ventas, inventario o paquetes).';
+        setError(`${reason.replace(/\.?$/, '.')} Para que no se vea, ${hideHint}.`);
       } else {
         setError(e instanceof ApiError ? e.message : 'No pudimos eliminar el producto.');
       }

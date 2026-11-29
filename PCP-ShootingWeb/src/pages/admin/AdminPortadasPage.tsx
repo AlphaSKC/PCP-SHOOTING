@@ -15,6 +15,7 @@ import {
   refreshPublicPortadas,
   savePortada,
   uploadPortada,
+  uploadPortadaSide,
   type PortadaDraft,
   type Veil,
 } from '@/features/portadas/api';
@@ -45,8 +46,11 @@ function HeroPreview({ d, image, mobile, onFocus }: { d: PortadaDraft; image: st
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     if (!onFocus || !image) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const x = Math.round(((e.clientX - r.left) / r.width) * 100);
-    const y = Math.round(((e.clientY - r.top) / r.height) * 100);
+    // La API solo acepta enteros de 0 a 100 («50% 30%»); con teclado clientX = 0 daría negativos.
+    const pct = (v: number) => Math.min(100, Math.max(0, Math.round(v * 100)));
+    if (e.detail === 0) return; // activado con teclado: sin punto de clic, se conserva el enfoque
+    const x = pct((e.clientX - r.left) / r.width);
+    const y = pct((e.clientY - r.top) / r.height);
     onFocus(`${x}% ${y}%`);
   };
   return (
@@ -73,11 +77,14 @@ export default function AdminPortadasPage() {
   const [edit, setEdit] = useState<PortadaDraft | null>(null);
   const [file, setFile] = useState<{ file: File; preview: string; op: string } | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
-  const [busy, setBusy] = useState<'save' | 'upload' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'upload' | 'side' | null>(null);
+  // F25: el backend ya guarda la foto del recuadro lateral (imagenLateralUrl).
+  const [sideSupported, setSideSupported] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const list = await listAdminPortadas();
+      const { items: list, sideSupported: side } = await listAdminPortadas();
+      setSideSupported(side);
       setItems(list);
       setMode('live');
       return list;
@@ -131,9 +138,30 @@ export default function AdminPortadasPage() {
       setItems((list) => list.map((d) => (d.page === page ? { ...d, imageUrl: r.imageUrl, version: r.version } : d)));
       setFile(null);
       refreshPublicPortadas();
-      setMsg({ tone: 'success', text: 'Imagen subida. Ajusta el enfoque y el velo, y guarda.' });
+      setMsg({ tone: 'success', text: 'Imagen subida y publicada. Ajusta el enfoque y el velo, y pulsa «Guardar portada».' });
     } catch (e) {
       setMsg({ tone: 'error', text: errorText(e, 'No pudimos subir la imagen.') });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function pickSide(files: File[]) {
+    const f = files[0];
+    if (!f || !edit || !sideSupported) return;
+    if (!IMAGE_ACCEPT.split(',').includes(f.type)) return setMsg({ tone: 'error', text: 'La foto debe ser JPG, PNG o WebP.' });
+    if (f.size > IMAGE_MAX_BYTES) return setMsg({ tone: 'error', text: 'La foto pesa más de 8 MB.' });
+    const page = edit.page;
+    setBusy('side');
+    setMsg(null);
+    try {
+      const r = await uploadPortadaSide(page, f, crypto.randomUUID());
+      setEdit((d) => (d && d.page === page ? { ...d, sideImageUrl: r.imageUrl, version: r.version } : d));
+      setItems((list) => list.map((d) => (d.page === page ? { ...d, sideImageUrl: r.imageUrl, version: r.version } : d)));
+      refreshPublicPortadas();
+      setMsg({ tone: 'success', text: 'Foto del recuadro subida y publicada.' });
+    } catch (e) {
+      setMsg({ tone: 'error', text: errorText(e, 'No pudimos subir la foto del recuadro.') });
     } finally {
       setBusy(null);
     }
@@ -174,6 +202,7 @@ export default function AdminPortadasPage() {
   }
 
   const image = file?.preview ?? edit?.imageUrl ?? null;
+  const sideInfo = edit ? PORTADA_PAGES.find((p) => p.key === edit.page)?.side : undefined;
   const reusable = items.filter((d) => d.page !== edit?.page && d.imageUrl);
 
   return (
@@ -272,6 +301,33 @@ export default function AdminPortadasPage() {
                       Quitar imagen (fondo negro)
                     </Button>
                   </>
+                )}
+
+                {sideInfo && (
+                  <div className={styles.side}>
+                    <strong>Imagen del recuadro</strong>
+                    <span className={shared.muted}>{sideInfo}. Si no tiene foto, el recuadro no aparece.</span>
+                    {sideSupported ? (
+                      <>
+                        {edit.sideImageUrl && <img src={edit.sideImageUrl} alt="" className={styles.sideImg} />}
+                        <UploadDrop
+                          title={busy === 'side' ? 'Subiendo…' : edit.sideImageUrl ? 'Cambiar foto del recuadro' : 'Subir foto del recuadro'}
+                          hint="JPG, PNG o WebP · hasta 8 MB. Mejor horizontal (unos 1200 × 700 px)."
+                          accept={IMAGE_ACCEPT}
+                          onFiles={(files) => void pickSide(files)}
+                        />
+                        {edit.sideImageUrl && (
+                          <Button variant="text" disabled={busy !== null} onClick={() => setEdit({ ...edit, sideImageUrl: null })}>
+                            Quitar foto del recuadro (se guarda con «Guardar portada»)
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <p className={shared.muted}>
+                        <strong>Pendiente de backend (F25).</strong> Cuando Kevin lo publique, aquí subirás esta foto. Mientras tanto el recuadro no se muestra en la página.
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 <Button size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null || mode !== 'live'} onClick={() => void onSave()}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useClub } from '@/features/contenido/ContenidoProvider';
-import { Button, ButtonAnchor, ButtonLink, CtaBanner, EmptyState, PageHero, Photo } from '@/components/ui';
+import { Button, ButtonAnchor, ButtonLink, CtaBanner, EmptyState, PageHero, Photo, RifleListSkeleton } from '@/components/ui';
 import type { Rifle } from '@/data/rifles';
 import { getRifles } from '@/features/catalogo/api';
 import { cx, formatMXN } from '@/lib/format';
@@ -94,7 +94,7 @@ export default function CatalogoPage() {
             action={<Button onClick={() => setAttempt((n) => n + 1)}>Reintentar</Button>}
           />
         ) : status === 'loading' ? (
-          <EmptyState title="Cargando catálogo…" />
+          <RifleListSkeleton />
         ) : rifles.length === 0 ? (
           <EmptyState
             title="Estamos actualizando el catálogo"

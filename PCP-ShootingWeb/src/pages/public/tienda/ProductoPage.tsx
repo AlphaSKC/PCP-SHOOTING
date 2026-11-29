@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { Button, ButtonLink, EmptyState, Photo, ProductCard, ProductGrid, QuantityStepper } from '@/components/ui';
+import { Button, ButtonLink, EmptyState, Photo, ProductCard, ProductDetailSkeleton, ProductGrid, QuantityStepper } from '@/components/ui';
 import { IconArrowLeft, IconBadge, IconLock, IconPin } from '@/components/icons/icons';
 import { Markdown } from '@/features/blog/Markdown';
 import { useAsync } from '@/features/reservas/useAsync';
@@ -19,7 +19,6 @@ import { useCart } from '@/features/tienda/CartProvider';
 import type { Product } from '@/features/tienda/types';
 import { cx, formatMXN } from '@/lib/format';
 import { toast } from '@/lib/toast';
-import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './ProductoPage.module.css';
 
 const MAX_QTY = 10;
@@ -38,7 +37,7 @@ export default function ProductoPage() {
   const product = data === undefined || (loading && !data) ? (cachedProductByCode(code) ?? null) : data;
 
   if (!product) {
-    if (loading) return <LoadingScreen />;
+    if (loading) return <ProductDetailSkeleton />;
     return (
       <div className={`container ${styles.page}`}>
         <title>Producto no disponible · PCP Shooting</title>

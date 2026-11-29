@@ -11,13 +11,16 @@ import { AdminBody, Panel, Split } from '@/features/admin/ui';
 import styles from './AdminShared.module.css';
 import { DATA_SOURCE } from '@/lib/api';
 import AdminAlimentosApi from './AdminAlimentosApi';
+import { AdminOrdenesAlimentos } from './AdminOrdenesAlimentos';
+import { SegmentedTabs } from '@/features/admin/ui';
+import { useSearchParams } from 'react-router';
 
 const FLOW: FoodStatus[] = ['recibido', 'en_preparacion', 'listo', 'entregado'];
 
 /** Pedidos de alimentos y bebidas + venta en mostrador (CLAUDE.md §7: sin diseño, sigue Pedidos). */
 /** Con la API: carta real (AdminAlimentosApi). En demo: pedidos simulados con estados de cocina. */
 export default function AdminAlimentosPage() {
-  if (DATA_SOURCE === 'api') return <AdminAlimentosApi />;
+  if (DATA_SOURCE === 'api') return <AdminAlimentosApiHub />;
   return <AdminAlimentosPageDemo />;
 }
 
@@ -166,4 +169,27 @@ function AdminAlimentosPageDemo() {
       </AdminBody>
     </>
   );
+}
+
+/** Con la API: pestañas «Pedidos» (órdenes A01) y «Carta» (productos). `?vista=carta` abre la carta. */
+function AdminAlimentosApiHub() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('vista') === 'carta' ? 'carta' : 'pedidos';
+  const tabs = (
+    <SegmentedTabs
+      label="Sección"
+      value={view}
+      onChange={(v) => {
+        const next = new URLSearchParams(params);
+        if (v === 'carta') next.set('vista', 'carta');
+        else next.delete('vista');
+        setParams(next, { replace: true });
+      }}
+      options={[
+        { value: 'pedidos', label: 'Pedidos' },
+        { value: 'carta', label: 'Carta' },
+      ]}
+    />
+  );
+  return view === 'carta' ? <AdminAlimentosApi tabs={tabs} /> : <AdminOrdenesAlimentos tabs={tabs} />;
 }
