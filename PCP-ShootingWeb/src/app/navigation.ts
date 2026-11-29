@@ -8,6 +8,7 @@ import {
   IconCrown,
   IconCup,
   IconDocument,
+  IconGrid,
   IconGear,
   IconHome,
   IconShirt,
@@ -70,7 +71,7 @@ export const sideMenu: { heading: string; items: NavItem[] }[] = [
     heading: 'Armas y tienda',
     items: [
       { label: 'Catálogo de armas', to: '/catalogo' },
-      { label: 'Tienda de ropa', to: '/tienda' },
+      { label: 'Tienda', to: '/tienda' },
       { label: 'Alimentos y bebidas', to: '/alimentos' },
     ],
   },
@@ -111,7 +112,7 @@ export const footerNav: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: 'Reservar línea de tiro', to: '/reservar' },
       { label: 'Catálogo de armas', to: '/catalogo' },
-      { label: 'Tienda de ropa', to: '/tienda' },
+      { label: 'Tienda', to: '/tienda' },
       { label: 'Alimentos y bebidas', to: '/alimentos' },
       { label: 'Blog', to: '/blog' },
       { label: 'Mi perfil', to: '/perfil' },
@@ -135,6 +136,7 @@ export const adminNav: AdminNavItem[] = [
   { label: 'Clientes y socios', to: '/admin/clientes', icon: IconUsers, roles: ADMIN },
   { label: 'Reportes', to: '/admin/reportes', icon: IconChart, roles: ADMIN },
   { label: 'Contenido', to: '/admin/contenido', icon: IconDocument, roles: ADMIN },
+  { label: 'Portadas', to: '/admin/portadas', icon: IconGrid, roles: ADMIN },
   { label: 'Mensajes', to: '/admin/contacto', icon: IconChat, roles: ADMIN },
   { label: 'Configuración', to: '/admin/configuracion', icon: IconGear, roles: ADMIN },
 ];

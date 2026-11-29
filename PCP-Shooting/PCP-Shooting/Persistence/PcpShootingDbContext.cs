@@ -6,6 +6,8 @@ namespace PCP_Shooting.Persistence;
 
 public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> options, IHttpContextAccessor? solicitud = null) : DbContext(options)
 {
+    public DbSet<EliminacionProducto> EliminacionesProducto => Set<EliminacionProducto>();
+    public DbSet<ArchivoProductoEliminado> ArchivosProductoEliminado => Set<ArchivoProductoEliminado>();
     public DbSet<MarcaAliada> MarcasAliadas => Set<MarcaAliada>();
     public DbSet<CargaImagenContenido> CargasImagenContenido => Set<CargaImagenContenido>();
     public DbSet<ConfiguracionAvisos> ConfiguracionAvisos => Set<ConfiguracionAvisos>();
@@ -62,7 +64,27 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var alimentos=new OrdenesAlimentosConfiguration();
+        modelBuilder.ApplyConfiguration<OrdenAlimentos>(alimentos);
+        modelBuilder.ApplyConfiguration<DetalleOrdenAlimentos>(alimentos);
+        modelBuilder.ApplyConfiguration<OperacionOrdenAlimentos>(alimentos);
+        modelBuilder.Entity<MovimientoInventario>().HasOne<DetalleOrdenAlimentos>().WithMany().HasForeignKey(m=>m.DetalleOrdenAlimentosId);
+        modelBuilder.Entity<MovimientoInventario>().HasIndex(m=>m.DetalleOrdenAlimentosId).IsUnique().HasFilter("\"DetalleOrdenAlimentosId\" IS NOT NULL");
+        modelBuilder.Entity<FotoProducto>().ToTable("FotosProducto", t => t.HasCheckConstraint("CK_FotoProducto_Orden", "\"Orden\" BETWEEN 0 AND 7"));
+        modelBuilder.Entity<FotoProducto>().Property(f => f.Url).HasMaxLength(2048);
+        modelBuilder.Entity<FotoProducto>().HasOne<Producto>().WithMany(p => p.Fotos).HasForeignKey(f => f.ProductoId);
+        modelBuilder.Entity<FotoProducto>().HasIndex(f => new { f.ProductoId, f.Orden });
+        modelBuilder.Entity<EliminacionProducto>().HasMany(e => e.Archivos).WithOne().HasForeignKey(a => a.EliminacionId);
+        modelBuilder.Entity<EliminacionProducto>().HasIndex(e => e.CompletadaEnUtc);
+        modelBuilder.Entity<ArchivoProductoEliminado>().Property(a => a.Ruta).HasMaxLength(200);
+        modelBuilder.Entity<ArchivoProductoEliminado>().HasIndex(a => a.Ruta).IsUnique();
         modelBuilder.ApplyConfiguration(new AvisoPublicoConfiguration());
+        modelBuilder.ApplyConfiguration(new CategoriaTiendaConfiguration());
+        var portadas = new PortadaPaginaConfiguration();
+        modelBuilder.ApplyConfiguration<PortadaPagina>(portadas);
+        modelBuilder.ApplyConfiguration<CargaPortadaPagina>(portadas);
+        modelBuilder.Entity<Producto>().HasOne(p => p.CategoriaTienda).WithMany().HasForeignKey(p => p.CategoriaTiendaId);
+        modelBuilder.Entity<Producto>().HasOne(p => p.Marca).WithMany().HasForeignKey(p => p.MarcaId);
         modelBuilder.ApplyConfiguration(new EventoConfiguration());
         modelBuilder.ApplyConfiguration(new SolicitudContactoConfiguration());
         modelBuilder.ApplyConfiguration(new ConfiguracionContenidoSitioConfiguration());

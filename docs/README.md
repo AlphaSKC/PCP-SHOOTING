@@ -9,10 +9,13 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | Documento | Contenido |
 | --- | --- |
 | [Roadmap compartido](ROADMAP.md) | Estado de backend/frontend, siguiente bloque, dependencias y pendientes del cliente. |
+| [Respuestas del cliente · 27 nov](DEFINICIONES-CLIENTE-2026-11-27.md) | Reglas confirmadas de CARTAQ, responsivas, eventos y alimentos; dudas restantes y acceso a Mercado Pago. |
 | [Formulario de contacto](CONTACTO.md) | Recepción pública, límite de frecuencia, bandeja administrativa y notas internas. |
 | [Avisos públicos](AVISOS-PUBLICOS.md) | Mensajes del sitio, vigencia opcional, gestión administrativa y contrato para frontend. |
 | [Eventos informativos](EVENTOS.md) | Gestión administrativa, consulta pública y alcance pendiente de inscripciones/pagos. |
 | [Carta de alimentos](ALIMENTOS.md) | Consulta pública de alimentos/bebidas con precio, imagen y stock; gestión existente y dependencias. |
+| [Órdenes de alimentos](ORDENES-ALIMENTOS.md) | A01: preparación, registro manual del cobro y entrega con inventario; desactivado para producción y pendientes OQ-05. |
+| [Categorías y marcas de tienda](TIENDA-CATEGORIAS.md) | F24: gestión de categorías, relaciones con productos, slugs, carrusel e imágenes. |
 | [Contenido institucional](CONTENIDO-SITIO.md) | Textos de Nosotros, contacto y redes, edición administrativa y publicación. |
 | [Galería](GALERIA.md) | API y gestión de álbumes/fotos, Storage público, publicación y verificaciones pendientes. |
 | [Diseño de galería](GALERIA-DISENO.md) | Diseño aceptado de álbumes/fotos, Storage público, API y conexión de pantallas. |
@@ -23,13 +26,15 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Autenticación del backend](AUTH-BACKEND.md) | Supabase Auth, tokens JWT, perfiles, roles y primer administrador. |
 | [Mercado Pago](MERCADO-PAGO.md) | Checkout de pedidos/reservas, webhook, conciliación manual, configuración y pruebas. |
 | [Imágenes de productos](IMAGENES-API.md) | Subida de imágenes, permisos, Storage y reintentos. |
+| [Galería por producto](PRODUCTOS-GALERIA.md) | F23: hasta ocho fotos, principal, cargas de agregar/reemplazar, orden y retirada. |
+| [Eliminar productos](ELIMINAR-PRODUCTOS.md) | F22: borrado sin historial, imágenes compartidas, limpieza de Storage y reintentos. |
 | [Paquetes y consumibles](PAQUETES.md) | Catálogo por persona, precios CARTAQ, inventario interno y composición. |
 | [Disponibilidad](DISPONIBILIDAD.md) | R03.1: horarios y mapa de líneas; anticipación, bloqueos y límites de la consulta. |
 | [Apartados temporales](APARTADOS.md) | R03.2: selección de líneas, vencimiento, idempotencia y concurrencia. |
 | [Reservaciones web](RESERVAS-WEB.md) | R04.1: participantes, tutor, precios y consumibles guardados, plazo de pago y consultas propias. |
 | [Configuración operativa](OPERACION.md) | Horarios, turnos, líneas, permisos y bloqueos. |
-| [Configuración de avisos](AVISOS.md) | F10: correo remitente, plantillas de WhatsApp, permisos y versiones. |
-| [Marcas y portadas](MARCAS-Y-PORTADAS.md) | F17/F16: marcas, logos y carga de portadas del blog a Storage. |
+| [Configuración de avisos](AVISOS.md) | F10: gestión de correo/plantillas; F20: lectura limitada de WhatsApp para Recepción. |
+| [Marcas y portadas](MARCAS-Y-PORTADAS.md) | F17/F16: logos/blog; F21: portadas por página, carga, enfoque, velo y permisos. |
 | [Blog](BLOG.md) | Artículos, borradores, programación, archivo y consultas públicas. |
 | [Reportes administrativos](REPORTES.md) | Endpoints, filtros, importes y exportación CSV. |
 | [SEO](SEO.md) | Prerender, sitemap, robots, vistas previas y pasos de Search Console / Perfil de Empresa en Google. |

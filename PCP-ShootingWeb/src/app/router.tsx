@@ -51,6 +51,10 @@ const publicRoutes: RouteObject[] = [
     lazy: page(() => import('@/pages/public/reservar/ConfirmacionPage')),
   },
   { path: 'tienda', lazy: page(() => import('@/pages/public/tienda/TiendaPage')) },
+  { path: 'tienda/producto/:sku', lazy: page(() => import('@/pages/public/tienda/ProductoPage')) },
+  // F24: categorías y marcas (las rutas fijas carrito/checkout/pedido/producto tienen prioridad).
+  { path: 'tienda/:categoria', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
+  { path: 'tienda/:categoria/:marca', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
   {
     // En celular estas pantallas usan su barra fija de pago en lugar de las pestañas.
     handle: { hideTabBar: true },
@@ -67,6 +71,7 @@ const publicRoutes: RouteObject[] = [
     lazy: page(() => import('@/pages/public/alimentos/AlimentosPage')),
   },
   { path: 'eventos', lazy: page(() => import('@/pages/public/eventos/EventosPage')) },
+  { path: 'eventos/:slug', lazy: page(() => import('@/pages/public/eventos/EventoPage')) },
   { path: 'membresias', lazy: page(() => import('@/pages/public/membresias/MembresiasPage')) },
   { path: 'galeria', lazy: page(() => import('@/pages/public/galeria/GaleriaPage')) },
   { path: 'blog', lazy: page(() => import('@/pages/public/blog/BlogPage')) },
@@ -108,6 +113,7 @@ const adminRoutes: RouteObject[] = [
       { path: 'clientes', lazy: page(() => import('@/pages/admin/AdminClientesPage')) },
       { path: 'reportes', lazy: page(() => import('@/pages/admin/AdminReportesPage')) },
       { path: 'contenido', lazy: page(() => import('@/pages/admin/AdminContenidoPage')) },
+      { path: 'portadas', lazy: page(() => import('@/pages/admin/AdminPortadasPage')) },
       { path: 'contacto', lazy: page(() => import('@/pages/admin/AdminContactoPage')) },
       { path: 'configuracion', lazy: page(() => import('@/pages/admin/AdminConfigPage')) },
     ],

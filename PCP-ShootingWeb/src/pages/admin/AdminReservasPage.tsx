@@ -24,8 +24,7 @@ import { TOTAL_LINES } from '@/features/reservas/config';
 import { cx } from '@/lib/format';
 import styles from './AdminReservasPage.module.css';
 import { DATA_SOURCE } from '@/lib/api';
-import { PendingAdminPage } from '@/features/pendiente/Pending';
-import { ButtonLink as PendingLink } from '@/components/ui';
+import AdminReservasApi from './AdminReservasApi';
 
 type Mode = 'detail' | 'new' | 'block';
 type Filter = 'todas' | 'por_llegar' | 'llegaron' | 'canceladas';
@@ -41,16 +40,7 @@ const toTime = (min: number) => `${Math.floor(min / 60)}:${pad(min % 60)}`;
 
 /** En modo API esta sección aún no tiene backend: se muestra «pendiente» (sin datos de ejemplo). */
 export default function AdminReservasPage() {
-  if (DATA_SOURCE === 'api') return (
-    <PendingAdminPage
-      pageTitle="Reservas"
-      title="Reservas"
-      subtitle="Calendario de líneas, llegadas y reservas de mostrador"
-      message="Los clientes ya reservan en línea, pero el backend aún no permite que el staff consulte esas reservas ni registre llegadas. Los bloqueos de líneas reales se manejan en Configuración."
-      missing={['F02 · Listado y detalle de reservas para Administrador y Recepción', 'F03 · Reserva de mostrador (R04.2) y llegada con QR (R06)', 'F01 · Pago con Mercado Pago (R05) para confirmar reservas']}
-      actions={<PendingLink to="/admin/configuracion" variant="secondary">Ir a bloqueos de líneas</PendingLink>}
-    />
-  );
+  if (DATA_SOURCE === 'api') return <AdminReservasApi />;
   return <AdminReservasPageDemo />;
 }
 
@@ -421,9 +411,9 @@ function DetailPanel({
         <div><dt>Pago</dt><dd><StatusBadge status={r.paid ? 'pagado' : 'pendiente_pago'} /></dd></div>
         <div><dt>Carta responsiva</dt><dd><StatusBadge status={r.waiver} /></dd></div>
       </dl>
-      {r.status === 'utilizada' && <FormAlert tone="success">Llegada registrada.</FormAlert>}
-      {r.status === 'cancelada' && <FormAlert>Reserva cancelada.</FormAlert>}
-      {r.waiver === 'pendiente' && canCheckIn && <FormAlert>Pide al cliente firmar la carta responsiva antes de disparar.</FormAlert>}
+      {r.status === 'utilizada' && <FormAlert tone="success" inline>Llegada registrada.</FormAlert>}
+      {r.status === 'cancelada' && <FormAlert inline>Reserva cancelada.</FormAlert>}
+      {r.waiver === 'pendiente' && canCheckIn && <FormAlert inline>Pide al cliente firmar la carta responsiva antes de disparar.</FormAlert>}
       <Button size="lg" fullWidth disabled={!canCheckIn} onClick={onCheckIn}>
         Registrar llegada
       </Button>

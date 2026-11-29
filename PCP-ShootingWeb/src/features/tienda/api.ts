@@ -12,6 +12,7 @@
 
 import { ApiError, DATA_SOURCE, apiGet, apiGetAll, apiPost, type WriteResult } from '@/lib/api';
 import type { CartItem, Order, OrderContact, OrderStatus, OrderSummary, Product } from './types';
+import { toast } from '@/lib/toast';
 
 /** false mientras la API no tenga Mercado Pago: el checkout crea el pedido sin cobrar en línea. */
 export const ONLINE_PAYMENT = DATA_SOURCE !== 'api';
@@ -43,9 +44,25 @@ type ApiProduct = {
   categoria: number;
   imagenUrl: string | null;
   notasMarkdown: string | null;
+  /** Categoría de tienda y marca (F24, solicitado a backend). */
+  categoriaTienda?: { id: string; nombre: string; slug: string } | null;
+  marca?: { id: string; nombre: string; slug: string; logoUrl: string | null; orden?: number } | null;
+  /** Varias fotos (F23, solicitado a backend): lista ordenada; la primera es la principal. */
+  imagenes?: { url: string; orden?: number }[] | null;
+  /** Existencias (F08/F11). */
+  existencia?: number | null;
+  agotado?: boolean | null;
+  /** Tallas S/M/L/XL (F09). */
+  usaTallas?: boolean;
+  tallas?: { talla: string; existencia: number; agotado: boolean }[] | null;
 };
 
+/** Tallas fijas de la API, en este orden. */
+export const SIZES_API = ['S', 'M', 'L', 'XL'];
+
 const CACHE_KEY = 'pcp.catalogo.api';
+/** Evento que se emite al recargar el catálogo (el carrito recalcula existencias). */
+export const CATALOG_EVENT = 'pcp:catalogo';
 
 /** Productos de la API ya cargados (y guardados para que el carrito los reconozca al recargar). */
 let apiCache: Product[] = (() => {
@@ -57,6 +74,13 @@ let apiCache: Product[] = (() => {
   }
 })();
 
+/** Fotos en orden: las de F23 si existen; si no, la principal. Sin repetidas. */
+function productImages(p: ApiProduct): string[] {
+  const list = [...(p.imagenes ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)).map((i) => i.url);
+  const all = p.imagenUrl ? [p.imagenUrl, ...list] : list;
+  return [...new Set(all.filter(Boolean))];
+}
+
 /**
  * Convierte un producto de la API al modelo de la tienda.
  * La tienda solo muestra artículos vendibles con precio; alimentos (1) y réplicas decorativas (3)
@@ -65,17 +89,51 @@ let apiCache: Product[] = (() => {
 export function mapApiProduct(p: ApiProduct, index: number): Product | null {
   if (!p.esVendible || p.precio == null || p.categoria === 1 || p.categoria === 3) return null;
   const isShirt = p.categoria === 2;
+  const sized = Boolean(p.usaTallas && p.tallas?.length);
   return {
     id: p.id,
+    sku: p.sku,
     category: isShirt ? 'playeras' : 'accesorios',
     categoryLabel: isShirt ? 'Playera' : 'Artículo',
     name: p.nombre,
     description: p.descripcion ?? '',
     price: p.precio,
     imageUrl: p.imagenUrl,
+    images: productImages(p),
+    storeCategory: p.categoriaTienda ? { id: p.categoriaTienda.id, name: p.categoriaTienda.nombre, slug: p.categoriaTienda.slug } : null,
+    brand: p.marca ? { id: p.marca.id, name: p.marca.nombre, slug: p.marca.slug, logoUrl: p.marca.logoUrl, order: p.marca.orden ?? 0 } : null,
+    notes: p.notasMarkdown,
     featured: index + 1,
+    stock: p.existencia ?? null,
+    soldOut: Boolean(p.agotado),
+    ...(sized
+      ? {
+          sizes: SIZES_API.filter((t) => p.tallas!.some((x) => x.talla === t)),
+          sizeStock: Object.fromEntries(p.tallas!.map((x) => [x.talla, x.existencia])),
+        }
+      : {}),
   };
 }
+
+/**
+ * Piezas disponibles para un producto (y talla). `Infinity` si no hay control de existencias (modo demo).
+ * El dato público es informativo: la API vuelve a validar al crear el pedido y al pagar.
+ */
+export function availableFor(product: Product, size?: string): number {
+  if (product.sizeStock) return size ? product.sizeStock[size] ?? 0 : 0;
+  if (product.stock == null) return product.soldOut ? 0 : Infinity;
+  return Math.max(0, product.stock);
+}
+
+/** Primera talla con existencias (prefiere M); undefined si no hay ninguna. */
+export function firstAvailableSize(product: Product): string | undefined {
+  if (!product.sizes) return undefined;
+  const order = product.sizes.includes('M') ? ['M', ...product.sizes.filter((s) => s !== 'M')] : product.sizes;
+  return order.find((s) => availableFor(product, s) > 0);
+}
+
+/** ¿Se puede agregar al carrito? (alguna talla o el producto con existencias). */
+export const canBuy = (product: Product) => (product.sizes ? Boolean(firstAvailableSize(product)) : availableFor(product) > 0);
 
 export async function getProducts(): Promise<Product[]> {
   if (DATA_SOURCE === 'api') {
@@ -86,6 +144,8 @@ export async function getProducts(): Promise<Product[]> {
     } catch {
       /* sin almacenamiento */
     }
+    // Avisa al carrito que cambiaron precios/existencias.
+    window.dispatchEvent(new Event(CATALOG_EVENT));
     return apiCache;
   }
   await delay(200);
@@ -93,6 +153,32 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export const productById = (id: string) => (DATA_SOURCE === 'api' ? apiCache : PRODUCTS).find((p) => p.id === id);
+
+/** Agrega desde una tarjeta (con la talla elegida en ella) y confirma con una alerta. */
+export function addToCart(cart: { add: (p: Product, size?: string, quantity?: number) => void }, product: Product, size?: string) {
+  cart.add(product, size);
+  toast.success(`Agregado al carrito: ${product.name}${size ? ` · talla ${size}` : ''}.`);
+}
+
+/** Código que va en la URL del producto (SKU en la API, id en demo). */
+export const productCode = (p: Product) => p.sku ?? p.id;
+/** Página de vista previa del producto. */
+export const productPath = (p: Product) => `/tienda/producto/${encodeURIComponent(productCode(p))}`;
+
+/** Catálogo ya cargado (sin volver a pedirlo a la API). */
+export const cachedProducts = () => (DATA_SOURCE === 'api' ? apiCache : PRODUCTS);
+
+/** Producto ya cargado (para pintar al instante mientras se refresca). */
+export const cachedProductByCode = (code: string) => (DATA_SOURCE === 'api' ? apiCache : PRODUCTS).find((p) => productCode(p) === code);
+
+/**
+ * Producto por SKU con precio y existencias al día. Usa el catálogo público (`GET /api/productos`),
+ * porque la ficha `GET /api/productos/{sku}` no incluye precio ni existencias. `null` si no se vende en la tienda.
+ */
+export async function getProductByCode(code: string): Promise<Product | null> {
+  const list = await getProducts();
+  return list.find((p) => productCode(p) === code) ?? null;
+}
 
 /* ---------- Pedidos: API real ---------- */
 
@@ -119,15 +205,15 @@ export const folioOf = (id: string) => `PCP-${id.replace(/-/g, '').slice(0, 8).t
 type ApiOrderSummary = { id: string; creadoEnUtc: string; estado: string; recogidoEnUtc: string | null };
 type ApiOrder = {
   resumen: ApiOrderSummary;
-  detalles: { productoId: string; cantidad: number; precioUnitario: number }[];
+  detalles: { productoId: string; cantidad: number; precioUnitario: number; talla?: string | null }[];
   total: number;
   importeConfirmado: number;
 };
 
 /** Mismo id de operación mientras el carrito no cambie: un reintento no duplica el pedido. */
 const OP_KEY = 'pcp.pedido.operacion';
-function operationIdFor(partidas: { productoId: string; cantidad: number }[]) {
-  const signature = JSON.stringify([...partidas].sort((a, b) => a.productoId.localeCompare(b.productoId)));
+function operationIdFor(partidas: { productoId: string; talla: string | null; cantidad: number }[]) {
+  const signature = JSON.stringify([...partidas].sort((a, b) => `${a.productoId}${a.talla}`.localeCompare(`${b.productoId}${b.talla}`)));
   try {
     const saved = JSON.parse(sessionStorage.getItem(OP_KEY) ?? 'null') as { signature: string; id: string } | null;
     if (saved?.signature === signature) return saved.id;
@@ -146,11 +232,16 @@ const forgetOperation = () => {
   }
 };
 
-/** Agrupa el carrito por producto (la API no maneja tallas y pide una partida por producto). */
+/** Una partida por producto + talla (la API rechaza combinaciones repetidas). */
 function toPartidas(items: CartItem[]) {
-  const byId = new Map<string, number>();
-  for (const i of items) byId.set(i.productId, (byId.get(i.productId) ?? 0) + i.quantity);
-  return [...byId].map(([productoId, cantidad]) => ({ productoId, cantidad }));
+  const byKey = new Map<string, { productoId: string; talla: string | null; cantidad: number }>();
+  for (const i of items) {
+    const key = `${i.productId}:${i.size ?? ''}`;
+    const cur = byKey.get(key);
+    if (cur) cur.cantidad += i.quantity;
+    else byKey.set(key, { productoId: i.productId, talla: i.size ?? null, cantidad: i.quantity });
+  }
+  return [...byKey.values()];
 }
 
 async function createOrderApi(items: CartItem[]): Promise<Order> {
@@ -173,6 +264,7 @@ async function getOrderApi(id: string): Promise<Order | null> {
       lines: o.detalles.map((d) => ({
         productId: d.productoId,
         name: productById(d.productoId)?.name ?? 'Producto de la tienda',
+        size: d.talla ?? undefined,
         quantity: d.cantidad,
         price: d.precioUnitario,
       })),
@@ -269,4 +361,20 @@ export async function getOrder(id: string): Promise<Order | null> {
   if (DATA_SOURCE === 'api') return getOrderApi(id);
   await delay(200);
   return readStore()[id] ?? memory[id] ?? null;
+}
+
+/** Datos de la tarjeta de producto (existencias y tallas incluidas). */
+export function cardData(p: Product) {
+  const left = p.sizes ? undefined : availableFor(p);
+  return {
+    name: p.name,
+    // Con F24 la etiqueta es la marca (o la categoría de la tienda); si no, el tipo.
+    category: p.brand?.name ?? p.storeCategory?.name ?? p.categoryLabel,
+    description: p.description,
+    price: p.price,
+    imageUrl: p.imageUrl,
+    soldOut: !canBuy(p),
+    stockNote: left !== undefined && Number.isFinite(left) && left > 0 && left <= 3 ? `Quedan ${left}` : undefined,
+    sizes: p.sizes?.map((t) => ({ label: t, out: availableFor(p, t) <= 0 })),
+  };
 }

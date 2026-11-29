@@ -148,10 +148,23 @@ public sealed class ImagenesTests
         Assert.Equal("https://example.com/principal.png", guardado.ImagenUrl);
     }
 
+    [Fact]
+    public async Task PortadaDuplicadaMayorACincoMibSeRecuperaConLaMismaHuella()
+    {
+        var contenido = new byte[6*1024*1024]; Png.CopyTo(contenido,0); Array.Copy(Png,Png.Length-12,contenido,contenido.Length-12,12);
+        var imagen = await ValidadorImagen.ValidarAsync(new MemoryStream(contenido),"portada.png","image/png",default,8*1024*1024);
+        var storage = Crear(request => Task.FromResult(request.Method == HttpMethod.Post
+            ? new HttpResponseMessage(HttpStatusCode.Conflict)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(contenido) }));
+        await storage.SubirAsync("portadas/inicio/prueba.png",imagen,"prueba",default);
+    }
+
     [Theory]
     [InlineData("marcas", "pcp-marcas")]
     [InlineData("blog", "pcp-blog")]
     [InlineData("galeria", "pcp-galeria")]
+    [InlineData("tienda", "pcp-tienda")]
+    [InlineData("portadas", "pcp-portadas")]
     public async Task StorageContenidoSeleccionaBucketSegunRuta(string prefijo, string bucket)
     {
         var imagen = await ValidadorImagen.ValidarAsync(new MemoryStream(Png),"pixel.png","image/png",default);
@@ -163,6 +176,41 @@ public sealed class ImagenesTests
         });
         await storage.SubirAsync($"{prefijo}/uno/imagen.png",imagen,"sesion-prueba",default);
         Assert.Contains($"/object/public/{bucket}/",storage.ObtenerUrlPublica($"{prefijo}/uno/imagen.png"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EliminarStorageVerificaRutaExactaYSesionYPermiteReintentarAusente(bool ausente)
+    {
+        var ruta=$"productos/{Guid.NewGuid():N}/{Guid.NewGuid():N}.png";
+        var storage=Crear(async request =>
+        {
+            if(request.Method==HttpMethod.Delete)
+            {
+                Assert.Equal("/storage/v1/object/pcp-productos",request.RequestUri!.AbsolutePath);
+                Assert.Equal("sesion",request.Headers.Authorization!.Parameter);
+                Assert.Contains(ruta,await request.Content!.ReadAsStringAsync());
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(ausente ? "[]" : "[{\"name\":\""+ruta+"\"}]") };
+            }
+            return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content=new StringContent("{\"statusCode\":\"404\",\"error\":\"not_found\"}") };
+        });
+        await storage.EliminarAsync(ruta,"sesion",default);
+    }
+
+    [Fact]
+    public async Task EliminarStorageNoConfundeUnResultadoVacioConExitoNiPermiteRutasAjenas()
+    {
+        var solicitudes=0;
+        var storage=Crear(request=>
+        {
+            solicitudes++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(request.Method==HttpMethod.Delete ? "[]" : "imagen") });
+        });
+        Assert.Equal(409,(await Assert.ThrowsAsync<OperacionException>(()=>storage.EliminarAsync("marcas/ajena.png","sesion",default))).Status);
+        Assert.Equal(0,solicitudes);
+        Assert.Equal(502,(await Assert.ThrowsAsync<OperacionException>(()=>storage.EliminarAsync($"productos/{Guid.NewGuid():N}/{Guid.NewGuid():N}.png","sesion",default))).Status);
+        Assert.Equal(2,solicitudes);
     }
 
     private static SupabaseImagenStorage Crear(Func<HttpRequestMessage, Task<HttpResponseMessage>> handler)

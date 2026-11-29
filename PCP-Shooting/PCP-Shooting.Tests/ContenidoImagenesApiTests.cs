@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Configuration;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -120,15 +121,22 @@ public sealed class ContenidoImagenesApiTests
         var archivo = new ByteArrayContent(contenido ?? ImagenesTests.Png); archivo.Headers.ContentType = new(mime);
         form.Add(archivo, "archivo", nombre); return await cliente.PostAsync(ruta, form);
     }
-    private sealed class App : IDisposable
+    internal sealed class App : IDisposable
     {
         private readonly PerfilesFactory origen = new(); private readonly WebApplicationFactory<Program> app;
         public StorageSimulado Storage { get; } = new();
-        public App() => app = origen.WithWebHostBuilder(b => b.ConfigureServices(s =>
+        public IServiceProvider Services => app.Services;
+        public App(bool habilitarOrdenesAlimentos = false) => app = origen.WithWebHostBuilder(b =>
+        {
+        b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string,string?>
+            { ["Alimentos:OrdenesHabilitadas"] = habilitarOrdenesAlimentos.ToString() }));
+        b.ConfigureServices(s =>
         {
             s.RemoveAll<IImagenStorage>(); s.AddSingleton<IImagenStorage>(Storage);
+            s.RemoveAll<IEliminacionImagenStorage>(); s.AddSingleton<IEliminacionImagenStorage>(Storage);
             s.RemoveAll<ITransaccionesPersistence>(); s.AddScoped<ITransaccionesPersistence, TxLocal>();
-        }));
+        });
+        });
         public HttpClient Cliente(string? actor)
         {
             var c = app.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
@@ -139,8 +147,14 @@ public sealed class ContenidoImagenesApiTests
     }
     private sealed class TxLocal(PcpShootingDbContext db) : ITransaccionesPersistence
     { public async Task<T> EjecutarAsync<T>(Func<Task<T>> operacion, CancellationToken ct) { var r = await operacion(); await db.SaveChangesAsync(ct); return r; } }
-    internal sealed class StorageSimulado : IImagenStorage
+    internal sealed class StorageSimulado : IImagenStorage, IEliminacionImagenStorage
     {
+        public List<string> Borradas { get; } = new();
+        public Task EliminarAsync(string ruta, string token, CancellationToken ct)
+        {
+            if (Fallar) { Fallar = false; throw new OperacionException(502, "Fallo simulado de limpieza"); }
+            Borradas.Add(ruta); return Task.CompletedTask;
+        }
         public int Intentos { get; private set; } public bool Fallar { get; set; }
         public string ObtenerUrlPublica(string ruta) => "https://imagenes.ejemplo.test/" + ruta;
         public Task SubirAsync(string ruta, ImagenValidada imagen, string token, CancellationToken ct)

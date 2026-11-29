@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useEffect, useRef } from 'react';
 import { IconCart, IconClose } from '@/components/icons/icons';
 import { formatMXN } from '@/lib/format';
@@ -10,6 +11,8 @@ import styles from './CartDrawer.module.css';
 export type CartLine = {
   id: string;
   name: string;
+  /** Página del producto (al tocar foto o nombre se abre y se cierra el carrito). */
+  href?: string;
   /** Precio unitario. */
   price: number;
   quantity: number;
@@ -17,6 +20,12 @@ export type CartLine = {
   /** Talla elegida y tallas disponibles (solo playeras). */
   size?: string;
   sizes?: string[];
+  /** Tallas sin existencias (se muestran deshabilitadas). */
+  soldOutSizes?: string[];
+  /** Piezas disponibles (tope del contador). */
+  max?: number;
+  /** Aviso cuando se piden más piezas de las que hay. */
+  warning?: string;
 };
 
 type Props = {
@@ -88,12 +97,18 @@ export function CartDrawer({ open, onClose, lines, onQuantityChange, onSizeChang
             <ul className={styles.list}>
               {lines.map((line) => (
                 <li key={line.id} className={styles.item}>
-                  <div className={styles.thumb}>
-                    <Photo src={line.imageUrl} alt={line.name} />
-                  </div>
+                  {line.href ? (
+                    <Link to={line.href} className={styles.thumb} aria-label={`Ver ${line.name}`} tabIndex={-1} onClick={onClose}>
+                      <Photo src={line.imageUrl} alt={line.name} />
+                    </Link>
+                  ) : (
+                    <div className={styles.thumb}>
+                      <Photo src={line.imageUrl} alt={line.name} />
+                    </div>
+                  )}
                   <div className={styles.info}>
                     <div className={styles.row}>
-                      <span className={styles.name}>{line.name}</span>
+                      {line.href ? <Link to={line.href} className={styles.name} onClick={onClose}>{line.name}</Link> : <span className={styles.name}>{line.name}</span>}
                       <span className={styles.lineTotal}>{formatMXN(line.price * line.quantity)}</span>
                     </div>
                     {line.sizes && line.sizes.length > 0 && (
@@ -105,18 +120,27 @@ export function CartDrawer({ open, onClose, lines, onQuantityChange, onSizeChang
                           value={line.size}
                           onChange={(e) => onSizeChange(line.id, e.target.value)}
                         >
-                          {line.sizes.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
+                          {line.sizes.map((s) => {
+                            const out = line.soldOutSizes?.includes(s) ?? false;
+                            return (
+                              <option key={s} value={s} disabled={out && s !== line.size}>
+                                {out ? `${s} · agotada` : s}
+                              </option>
+                            );
+                          })}
                         </select>
                       </div>
+                    )}
+                    {line.warning && (
+                      <p className={styles.warning} role="alert">
+                        {line.warning}
+                      </p>
                     )}
                     <div className={styles.row}>
                       <QuantityStepper
                         label={line.name}
                         value={line.quantity}
+                        max={line.max !== undefined && Number.isFinite(line.max) ? Math.max(1, line.max) : undefined}
                         onChange={(q) => onQuantityChange(line.id, q)}
                       />
                       <Button variant="text" onClick={() => onRemove(line.id)} aria-label={`Eliminar ${line.name}`}>

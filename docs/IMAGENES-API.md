@@ -8,6 +8,8 @@ Administrador puede gestionar imágenes de todas las categorías. Recepción pue
 
 POST /api/productos/{id}/imagen con Authorization Bearer y multipart/form-data.
 
+F23 añade [galería de hasta ocho fotos](PRODUCTOS-GALERIA.md): `agregar=true` suma una foto conservando la principal; sin ese campo la carga reemplaza la principal y mantiene las secundarias. Las consultas devuelven `imagenes`, con rutas para ordenar y retirar asociaciones. Se conserva el contrato de respuesta de carga.
+
 - archivo contiene el fichero.
 - idOperacion contiene un UUID nuevo para cada carga. Al reintentar la misma carga se conserva ese UUID y se envía el mismo archivo.
 
@@ -35,6 +37,8 @@ Los códigos de respuesta incluyen 400 para datos incompletos, 401 para una sesi
 Antes de subir se reserva una ruta y se guarda su huella SHA-256. Un fallo de Storage conserva la imagen previa y una reserva pendiente. Si la subida termina pero falla el guardado final, el reintento verifica el objeto y completa la asignación. La imagen nueva y su estado se guardan en una misma transacción con auditoría.
 
 Cada reemplazo crea un archivo nuevo. Las versiones anteriores se conservan. Repetir una operación ya completada devuelve su resultado y no restaura una imagen antigua encima de una carga posterior.
+
+F22 permite [eliminar un producto creado por error](ELIMINAR-PRODUCTOS.md) junto con todas sus cargas completadas, exclusivamente si no tiene historial ni imágenes compartidas. Las cargas pendientes bloquean el borrado. Ocultar conserva los archivos y sigue siendo la vía habitual.
 
 ## Configuración
 
