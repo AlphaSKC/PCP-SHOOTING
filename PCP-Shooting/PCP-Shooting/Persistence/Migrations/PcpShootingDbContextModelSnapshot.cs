@@ -479,6 +479,11 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<bool>("Disponible")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EsLateral")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("PortadaId")
                         .HasColumnType("uuid");
 
@@ -2233,6 +2238,10 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.Property<bool>("Configurada")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ImagenLateralUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
 
                     b.Property<string>("ImagenUrl")
                         .HasMaxLength(2048)

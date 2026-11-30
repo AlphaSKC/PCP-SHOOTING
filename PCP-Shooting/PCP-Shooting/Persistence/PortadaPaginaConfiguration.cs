@@ -15,6 +15,7 @@ public sealed class PortadaPaginaConfiguration : IEntityTypeConfiguration<Portad
         });
         b.HasKey(p => p.Id); b.Property(p => p.Id).ValueGeneratedNever(); b.Property(p => p.Pagina).HasMaxLength(20); b.HasIndex(p => p.Pagina).IsUnique();
         b.Property(p => p.ImagenUrl).HasMaxLength(2048); b.Property(p => p.Posicion).HasMaxLength(9); b.Property(p => p.Velo).HasMaxLength(6);
+        b.Property(p => p.ImagenLateralUrl).HasMaxLength(2048);
         b.Property(p => p.Version).IsConcurrencyToken();
     }
     public void Configure(EntityTypeBuilder<CargaPortadaPagina> b)
@@ -24,6 +25,7 @@ public sealed class PortadaPaginaConfiguration : IEntityTypeConfiguration<Portad
             t.HasCheckConstraint("CK_CargaPortada_Disponible", "NOT \"Disponible\" OR \"SubidaEnUtc\" IS NOT NULL");
         });
         b.HasKey(c => c.Id); b.Property(c => c.Id).ValueGeneratedNever(); b.HasIndex(c => c.Ruta).IsUnique();
+        b.Property(c => c.EsLateral).HasDefaultValue(false);
         b.Property(c => c.Ruta).HasMaxLength(200); b.Property(c => c.Sha256).HasMaxLength(64); b.Property(c => c.TipoContenido).HasMaxLength(30);
         b.HasOne<PortadaPagina>().WithMany().HasForeignKey(c => c.PortadaId); b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(c => c.CreadorId);
     }
