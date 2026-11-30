@@ -64,6 +64,12 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<LoteImportacionProductos>().ToTable("LotesImportacionProductos");
+        modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.Id).ValueGeneratedNever();
+        modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.SolicitudHash).HasMaxLength(64);
+        modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.Resultado).HasColumnType("jsonb");
+        modelBuilder.Entity<LoteImportacionProductos>().HasOne<PerfilUsuario>().WithMany().HasForeignKey(l=>l.ActorId);
+        modelBuilder.Entity<LoteImportacionProductos>().HasIndex(l=>new{l.ActorId,l.CreadoEnUtc});
         modelBuilder.ApplyConfiguration(new OpcionProductoConfiguration());
         modelBuilder.Entity<Producto>().Property(p=>p.NombreOpcion).HasMaxLength(40);
         modelBuilder.Entity<Producto>().Property(p=>p.VersionOpciones).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");

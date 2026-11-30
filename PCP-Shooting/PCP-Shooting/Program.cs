@@ -35,6 +35,7 @@ builder.Services.AddScoped<IMembresiasService, MembresiasService>();
 builder.Services.AddScoped<IUsuariosService, UsuariosService>();
 builder.Services.AddScoped<IProductosService, ProductosService>();
 builder.Services.AddScoped<IOpcionesProductoService,OpcionesProductoService>();
+builder.Services.AddScoped<IImportacionProductosService,ImportacionProductosService>();
 builder.Services.AddScoped<IAlimentosService, AlimentosService>();
 builder.Services.AddScoped<IOrdenesAlimentosService, OrdenesAlimentosService>();
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.OrdenesAlimentosOptions>().BindConfiguration("Alimentos");

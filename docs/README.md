@@ -25,6 +25,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Ampliaciones para frontend](FRONTEND-CONTRATOS.md) | Líneas, calendario, clientes, existencias, movimientos con autor y CSV legibles (solicitudes F). |
 | [Playeras por talla](TALLAS.md) | F09: S/M/L/XL, activación, movimientos, pedidos y pagos por talla. |
 | [Opciones por producto](OPCIONES-PRODUCTO.md) | F29: variantes con SKU/precio/stock propios, versiones, pedidos históricos y compatibilidad con tallas. |
+| [Importación de productos](IMPORTACION-PRODUCTOS.md) | F30: validación previa, lote atómico por SKU, categorías/marcas, opciones, ajustes e idempotencia. |
 | [Autenticación del backend](AUTH-BACKEND.md) | Supabase Auth, tokens JWT, perfiles, roles y primer administrador. |
 | [Mercado Pago](MERCADO-PAGO.md) | Checkout de pedidos/reservas, webhook, conciliación manual, configuración y pruebas. |
 | [Imágenes de productos](IMAGENES-API.md) | Subida de imágenes, permisos, Storage y reintentos. |

@@ -1477,6 +1477,32 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.LoteImportacionProductos", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<JsonElement>("Resultado")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId", "CreadoEnUtc");
+
+                    b.ToTable("LotesImportacionProductos", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.MarcaAliada", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2771,6 +2797,15 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("Apartado");
 
                     b.Navigation("Linea");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.LoteImportacionProductos", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.MembresiaCartaq", b =>
