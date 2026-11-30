@@ -100,6 +100,9 @@ public sealed class TiendaCategoriasPostgresTests(PostgresEscriturasFixture fixt
             var operaciones = migracion.UpOperations.Where(o => o is not SqlOperation s || !s.Sql.Contains("storage.buckets")).ToArray();
             foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(operaciones, db.Model))
                 await db.Database.ExecuteSqlRawAsync(comando.CommandText);
+            // Completar la evolución de la tabla restaurada para consultar con el modelo F28 actual.
+            foreach(var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new SubcategoriasTienda().UpOperations,db.Model))
+                await db.Database.ExecuteSqlRawAsync(comando.CommandText);
             var marcas = await db.MarcasAliadas.AsNoTracking().ToListAsync();
             Assert.Equal(marcas.Count, marcas.Select(m => m.Slug).Distinct().Count());
             Assert.All(marcas, m => { Assert.Matches("^[a-z0-9]+(-[a-z0-9]+)*$", m.Slug); Assert.Equal(m.Activo, m.VisibleEnCarrusel); });

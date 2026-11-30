@@ -8,7 +8,13 @@ public sealed record FichaProducto(Guid Id, string Sku, string Nombre, string? D
     CategoriaProducto Categoria = CategoriaProducto.SinClasificar,
     string? ImagenUrl = null, string? NotasMarkdown = null, bool UsaTallas = false, IReadOnlyList<ExistenciaTalla>? Tallas = null,
     CategoriaTiendaReferencia? CategoriaTienda = null, MarcaTiendaReferencia? Marca = null)
-{ public IReadOnlyList<FotoProductoResultado> Imagenes { get; init; } = Array.Empty<FotoProductoResultado>(); }
+{
+    public string? NombreOpcion { get; init; }
+    public decimal? Precio { get; init; }
+    public Guid VersionOpciones { get; init; }
+    public IReadOnlyList<OpcionProductoConsulta> Opciones { get; init; } = Array.Empty<OpcionProductoConsulta>();
+    public IReadOnlyList<FotoProductoResultado> Imagenes { get; init; } = Array.Empty<FotoProductoResultado>();
+}
 
 public interface IProductosService
 {

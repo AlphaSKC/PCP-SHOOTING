@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Button, ButtonLink, EmptyState, ProductCard, ProductGrid, SelectField, TextField } from '@/components/ui';
+import { Button, ButtonLink, CategoryPageSkeleton, EmptyState, ProductCard, ProductGrid, SelectField, TextField } from '@/components/ui';
 import { IconArrowLeft, IconSearch } from '@/components/icons/icons';
 import { useAsync } from '@/features/reservas/useAsync';
 import { addToCart, cardData, getProducts, productPath } from '@/features/tienda/api';
@@ -8,7 +8,6 @@ import { useCart } from '@/features/tienda/CartProvider';
 import { getStoreCategories } from '@/features/tienda/categoriasApi';
 import { BrandTiles, type BrandTile } from '@/features/tienda/components/StoreNav';
 import type { Product } from '@/features/tienda/types';
-import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './TiendaCategoriaPage.module.css';
 
 const SORTS = [
@@ -60,7 +59,7 @@ export default function TiendaCategoriaPage() {
     return sortProducts(list, sort);
   }, [inCategory, marca, q, sort]);
 
-  if ((cats.loading && !cats.data) || (prods.loading && !prods.data)) return <LoadingScreen />;
+  if ((cats.loading && !cats.data) || (prods.loading && !prods.data)) return <CategoryPageSkeleton />;
 
   if (cats.error || prods.error) {
     return (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DeleteProductButton } from '@/features/admin/DeleteProductButton';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
@@ -17,7 +17,7 @@ type Filter = 'todos' | 'carta' | 'agotados' | 'ocultos';
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? (e.status === 409 ? 'Ese SKU ya existe o el producto cambió. Recargamos los datos: revisa y vuelve a guardar.' : e.message) : fallback);
 
 /** Carta de alimentos y bebidas (productos categoría 1). Administrador y Recepción. docs/ALIMENTOS.md */
-export default function AdminAlimentosApi() {
+export default function AdminAlimentosApi({ tabs }: { tabs?: ReactNode }) {
   const [items, setItems] = useState<FoodProduct[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
@@ -195,8 +195,9 @@ export default function AdminAlimentosApi() {
         }
       />
       <AdminBody>
+        {tabs}
         <DemoNote>
-          La carta ya es real. Pendiente de definir con el cliente (OQ-05): pedido en línea, pago, preparación y entrega. Por ahora se pide y paga en barra; las ventas pagadas en Pedidos aparecen en Reportes → Alimentos.
+          Productos, precios y existencias de la carta. Los pedidos (web y mostrador) se atienden en la pestaña «Pedidos». Pendiente con el cliente (OQ-05): pago en línea, subcategorías y horario de cocina.
         </DemoNote>
         {status === 'error' ? (
           <EmptyState title="No pudimos cargar la carta" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />

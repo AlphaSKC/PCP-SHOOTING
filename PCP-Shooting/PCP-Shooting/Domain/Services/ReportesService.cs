@@ -61,14 +61,15 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
         if (filtro.HastaUtc.HasValue) consulta = consulta.Where(p => p.CreadoEnUtc < filtro.HastaUtc.Value.UtcDateTime);
         var busqueda = filtro.Busqueda?.Trim().ToUpperInvariant();
         if (!string.IsNullOrEmpty(busqueda)) consulta = consulta.Where(p => p.Detalles.Any(d =>
-            d.Producto.Sku.ToUpper().Contains(busqueda) || d.Producto.Nombre.ToUpper().Contains(busqueda)));
+            d.Producto.Sku.ToUpper().Contains(busqueda) || d.Producto.Nombre.ToUpper().Contains(busqueda) ||
+            d.OpcionSku!=null && d.OpcionSku.ToUpper().Contains(busqueda)));
         return CrearAsync(consulta.OrderByDescending(p => p.CreadoEnUtc).ThenBy(p => p.Id)
             .Select(p => new PedidoReporte(p.Id, p.UsuarioId, p.CreadoEnUtc, p.Estado,
                 p.Detalles.Sum(d => d.Cantidad * d.PrecioUnitario),
                 db.PerfilesUsuario.Where(u => u.Id == p.UsuarioId).Select(u => u.Nombre).FirstOrDefault(),
                 db.PerfilesUsuario.Where(u => u.Id == p.UsuarioId).Select(u => u.Telefono).FirstOrDefault(),
                 p.Detalles.OrderBy(d => d.Id).Select(d => d.Producto.Nombre +
-                    (d.Talla == TallaPlayera.S ? " · S" : d.Talla == TallaPlayera.M ? " · M" :
+                    (d.OpcionId!=null ? " · " + d.OpcionValor : d.Talla == TallaPlayera.S ? " · S" : d.Talla == TallaPlayera.M ? " · M" :
                         d.Talla == TallaPlayera.L ? " · L" : d.Talla == TallaPlayera.XL ? " · XL" : "")).ToArray())), filtro, exportar, null, ct);
     }
 

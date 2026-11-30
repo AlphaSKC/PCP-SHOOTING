@@ -73,7 +73,7 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(message, res.status, body.errors, missingRoute);
 }
 
-type Options = { query?: Query; body?: unknown; signal?: AbortSignal; auth?: boolean };
+type Options = { query?: Query; body?: unknown; signal?: AbortSignal; auth?: boolean; /** Sin alertas (consultas internas). */ quiet?: boolean };
 
 /*
  * Alerta automática de cada acción (guardar, editar, agregar, eliminar, subir). `false` = sin alerta, porque la pantalla
@@ -88,6 +88,11 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['POST', /^\/api\/pedidos\/[^/]+\/recogida$/, 'Pedido marcado como entregado.'],
   ['POST', /^\/api\/pedidos\/[^/]+\/cancelacion$/, 'Pedido cancelado.'],
   ['POST', /^\/api\/pedidos$/, 'Pedido creado.'],
+  ['POST', /^\/api\/ordenes-alimentos$/, 'Pedido de alimentos enviado.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos$/, 'Orden de mostrador creada.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/estado$/, 'Estado de la orden actualizado.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/cobro$/, 'Cobro registrado.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/entrega$/, 'Orden entregada. Se descontó del inventario.'],
   ['POST', /^\/api\/reservas\/mostrador$/, 'Reserva de mostrador creada.'],
   ['POST', /^\/api\/reservas$/, 'Reserva creada.'],
   ['POST', /^\/api\/contacto$/, 'Mensaje enviado.'],
@@ -97,12 +102,26 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['PATCH', /\/acceso$/, 'Acceso de la cuenta actualizado.'],
   ['POST', /^\/api\/membresias\/renovaciones$/, 'Membresía registrada.'],
   ['POST', /\/bloqueos$/, 'Bloqueo agregado.'],
+  ['PUT', /^\/api\/productos\/[^/]+\/imagenes\/orden$/, 'Orden de fotos guardado.'],
+  ['DELETE', /^\/api\/productos\/[^/]+\/imagenes\/[^/]+$/, 'Foto quitada.'],
   ['DELETE', /\/(logo|portada|imagen)$/, 'Imagen quitada.'],
+  ['DELETE', /^\/api\/productos\/[^/]+$/, 'Producto eliminado.'],
   ['DELETE', /./, 'Eliminado correctamente.'],
   ['POST', /./, 'Agregado correctamente.'],
   ['PUT', /./, 'Cambios guardados.'],
   ['PATCH', /./, 'Cambios guardados.'],
 ];
+
+/** Procesos por lotes (importación): mientras dure `muteNotices`, ninguna llamada muestra alertas; la pantalla da un resumen. */
+let noticesMuted = 0;
+export async function muteNotices<T>(run: () => Promise<T>): Promise<T> {
+  noticesMuted += 1;
+  try {
+    return await run();
+  } finally {
+    noticesMuted -= 1;
+  }
+}
 
 function mutationNotice(method: string, path: string, isForm: boolean): string | false {
   const rule = NOTICES.find(([m, re]) => (m === '*' || m === method) && re.test(path));
@@ -111,10 +130,10 @@ function mutationNotice(method: string, path: string, isForm: boolean): string |
   return rule ? rule[2] : 'Cambios guardados.';
 }
 
-async function request<T>(method: string, path: string, { query, body, signal, auth = true }: Options = {}): Promise<T> {
+async function request<T>(method: string, path: string, { query, body, signal, auth = true, quiet = false }: Options = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const isForm = body instanceof FormData;
-  const notice = method === 'GET' ? false : mutationNotice(method, path, isForm);
+  const notice = method === 'GET' || quiet || noticesMuted > 0 ? false : mutationNotice(method, path, isForm);
   // Con FormData el navegador pone el Content-Type multipart con su boundary.
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (auth) {
@@ -153,6 +172,8 @@ async function request<T>(method: string, path: string, { query, body, signal, a
 export const apiGet = <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal });
 export const apiPut = <T>(path: string, body: unknown) => request<T>('PUT', path, { body });
 export const apiPost = <T>(path: string, body?: unknown) => request<T>('POST', path, { body });
+/** POST sin alertas: para comprobaciones internas que no son acciones del usuario. */
+export const apiPostQuiet = <T>(path: string, body?: unknown) => request<T>('POST', path, { body, quiet: true });
 export const apiPatch = <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body });
 export const apiDelete = <T = void>(path: string) => request<T>('DELETE', path);
 /** Envío multipart/form-data (subida de archivos). */

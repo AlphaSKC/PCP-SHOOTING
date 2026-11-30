@@ -7,6 +7,7 @@ public sealed class PortadaPagina
     public bool Configurada { get; set; }
     public bool Activa { get; set; }
     public string? ImagenUrl { get; set; }
+    public string? ImagenLateralUrl { get; set; }
     public string Posicion { get; set; } = "50% 50%";
     public string Velo { get; set; } = "normal";
     public Guid Version { get; set; }
@@ -14,6 +15,7 @@ public sealed class PortadaPagina
 }
 public sealed class CargaPortadaPagina
 {
+    public bool EsLateral { get; set; }
     public Guid Id { get; set; }
     public Guid PortadaId { get; set; }
     public Guid CreadorId { get; set; }

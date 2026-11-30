@@ -15,6 +15,7 @@ export { PageHero } from './PageHero';
 export { Pagination } from './Pagination';
 export { Photo } from './Photo';
 export { ProductCard, ProductGrid, type ProductCardData } from './ProductCard';
+export { Skeleton, ProductCardSkeleton, ProductGridSkeleton, CategoryTilesSkeleton, ProductDetailSkeleton, CategoryPageSkeleton, MenuSkeleton, RifleListSkeleton } from './Skeleton';
 export { QuantityStepper } from './QuantityStepper';
 export { StatusBadge, STATUS, type StatusKey, type BadgeTone } from './StatusBadge';
 export { StepBar } from './StepBar';

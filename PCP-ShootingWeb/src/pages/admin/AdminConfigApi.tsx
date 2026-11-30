@@ -29,6 +29,7 @@ import {
 } from '@/features/admin/operacionApi';
 import {
   DEFAULT_ORDER_READY,
+  DEFAULT_REMINDER,
   EMAIL_MAX,
   TEMPLATE_MAX,
   fillTemplate,
@@ -505,7 +506,7 @@ function StaffSection() {
 
 /* ---------------- Plantillas de avisos (F10) ---------------- */
 
-const SAMPLE = { nombre: 'Ana', número: '#PCP-1A2B3C4D', hora: '11:30', línea: '7' };
+const SAMPLE = { nombre: 'Ana', número: '#PCP-1A2B3C4D', fecha: 'sábado 30 de noviembre', hora: '11:30', línea: '7', paquete: 'Experiencia recreativa' };
 
 function TemplatesSection() {
   const [saved, setSaved] = useState<NoticeTemplates | null>(null);
@@ -589,15 +590,14 @@ function TemplatesSection() {
             label="WhatsApp · recordatorio de reserva"
             rows={4}
             maxLength={TEMPLATE_MAX}
-            hint={`Marcadores: [nombre], [hora] y [línea]. Se usará con el envío de recordatorios (R07). ${t.waReminder.length}/${TEMPLATE_MAX}`}
+            hint={`Marcadores: [nombre], [fecha], [hora], [línea] y [paquete]. Se usa en Reservas → «Escribir por WhatsApp». Vacía = texto estándar. ${t.waReminder.length}/${TEMPLATE_MAX}`}
             value={t.waReminder}
+            placeholder={DEFAULT_REMINDER}
             onChange={(e) => setT({ ...t, waReminder: e.target.value })}
           />
-          {t.waReminder.trim() && (
-            <p className={styles.preview}>
-              <span className={shared.muted}>Vista previa:</span> {fillTemplate(t.waReminder, SAMPLE)}
-            </p>
-          )}
+          <p className={styles.preview}>
+            <span className={shared.muted}>Vista previa:</span> {fillTemplate(t.waReminder.trim() || DEFAULT_REMINDER, SAMPLE)}
+          </p>
           <div className={shared.actions}>
             <Button size="lg" loading={busy} disabled={!dirty} onClick={() => void onSave()}>
               Guardar plantillas

@@ -16,6 +16,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Carta de alimentos](ALIMENTOS.md) | Consulta pública de alimentos/bebidas con precio, imagen y stock; gestión existente y dependencias. |
 | [Órdenes de alimentos](ORDENES-ALIMENTOS.md) | A01: preparación, registro manual del cobro y entrega con inventario; desactivado para producción y pendientes OQ-05. |
 | [Categorías y marcas de tienda](TIENDA-CATEGORIAS.md) | F24: gestión de categorías, relaciones con productos, slugs, carrusel e imágenes. |
+| [Subcategorías de tienda](SUBCATEGORIAS-TIENDA.md) | F28: un nivel de tipos, slugs por padre, hojas, visibilidad heredada, conteos y filtros. |
 | [Contenido institucional](CONTENIDO-SITIO.md) | Textos de Nosotros, contacto y redes, edición administrativa y publicación. |
 | [Galería](GALERIA.md) | API y gestión de álbumes/fotos, Storage público, publicación y verificaciones pendientes. |
 | [Diseño de galería](GALERIA-DISENO.md) | Diseño aceptado de álbumes/fotos, Storage público, API y conexión de pantallas. |
@@ -23,6 +24,8 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Backend .NET 10 y publicación](DOTNET10.md) | SDK, herramientas EF, comprobaciones y preparación del despliegue en Azure. |
 | [Ampliaciones para frontend](FRONTEND-CONTRATOS.md) | Líneas, calendario, clientes, existencias, movimientos con autor y CSV legibles (solicitudes F). |
 | [Playeras por talla](TALLAS.md) | F09: S/M/L/XL, activación, movimientos, pedidos y pagos por talla. |
+| [Opciones por producto](OPCIONES-PRODUCTO.md) | F29: variantes con SKU/precio/stock propios, versiones, pedidos históricos y compatibilidad con tallas. |
+| [Importación de productos](IMPORTACION-PRODUCTOS.md) | F30: validación previa, lote atómico por SKU, categorías/marcas, opciones, ajustes e idempotencia. |
 | [Autenticación del backend](AUTH-BACKEND.md) | Supabase Auth, tokens JWT, perfiles, roles y primer administrador. |
 | [Mercado Pago](MERCADO-PAGO.md) | Checkout de pedidos/reservas, webhook, conciliación manual, configuración y pruebas. |
 | [Imágenes de productos](IMAGENES-API.md) | Subida de imágenes, permisos, Storage y reintentos. |
@@ -34,7 +37,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Reservaciones web](RESERVAS-WEB.md) | R04.1: participantes, tutor, precios y consumibles guardados, plazo de pago y consultas propias. |
 | [Configuración operativa](OPERACION.md) | Horarios, turnos, líneas, permisos y bloqueos. |
 | [Configuración de avisos](AVISOS.md) | F10: gestión de correo/plantillas; F20: lectura limitada de WhatsApp para Recepción. |
-| [Marcas y portadas](MARCAS-Y-PORTADAS.md) | F17/F16: logos/blog; F21: portadas por página, carga, enfoque, velo y permisos. |
+| [Marcas y portadas](MARCAS-Y-PORTADAS.md) | F17/F16: logos/blog; F21: portadas por página; F25: imagen lateral independiente, carga, retirada y reintentos. |
 | [Blog](BLOG.md) | Artículos, borradores, programación, archivo y consultas públicas. |
 | [Reportes administrativos](REPORTES.md) | Endpoints, filtros, importes y exportación CSV. |
 | [SEO](SEO.md) | Prerender, sitemap, robots, vistas previas y pasos de Search Console / Perfil de Empresa en Google. |

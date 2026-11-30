@@ -67,6 +67,41 @@ Migración: `20261123223905_MarcasYPortadasBlog`, aplicada. Reiniciar el backend
 - Compilación TypeScript/Vite y prerender completados. Revisión sin hallazgos importantes.
 - Pendiente una carga de logo y portada con JWT real desde el sitio/Swagger, y conectar el selector de portadas. No se presenta la simulación ni la compilación como prueba completa de integración.
 
+## F25 · Imagen lateral de la portada · 30 nov 2026
+
+La fotografía del recuadro es independiente de la foto de fondo. `GET /api/portadas`, `GET /api/administracion/portadas` y la respuesta del PUT incluyen **`imagenLateralUrl`**, incluso cuando es null. Se mantienen las filas configuradas de F21; no se crean filas iniciales solo para anunciar esta capacidad. Hoy el sitio usa el recuadro en Tienda, pero el contrato admite todas las páginas válidas de F21.
+
+`PUT /api/administracion/portadas/{pagina}` acepta `imagenLateralUrl` junto a los campos anteriores y la versión vigente. **Campo omitido conserva la imagen lateral** (compatibilidad con clientes anteriores); null o blanco la quita. Se permite una URL del bucket `pcp-portadas` de este proyecto o una ruta `/img/`, con las mismas validaciones del fondo. No descarga archivos. Quitar desvincula la URL, no borra el objeto físico ni su historial. La versión cambia al guardar; una versión antigua produce 409.
+
+`activa` continúa controlando **solo el fondo**: una portada activa sigue requiriendo `imagenUrl`. No exige imagen lateral. Es válido configurar una lateral sin fondo, con `activa=false`; la lateral pública seguirá disponible para que el frontend la muestre de forma independiente.
+
+### Carga del archivo lateral
+
+`POST /api/administracion/portadas/{pagina}/imagen-lateral`, Administrador activo, Bearer del usuario y `multipart/form-data`:
+
+```text
+archivo: JPG, PNG o WebP, máximo 8 MiB
+idOperacion: UUID nuevo para esta carga
+```
+
+Respuesta 200:
+
+```json
+{ "imagenLateralUrl": "https://PROYECTO.supabase.co/storage/v1/object/public/pcp-portadas/portadas/tienda/lateral/OPERACION.png", "version": "UUID actualizado" }
+```
+
+La ruta generada es `portadas/{pagina}/lateral/{idOperacion:N}.{ext}`. Reserva la carga antes de llamar a Storage; luego asigna únicamente `imagenLateralUrl`, configura la página y actualiza versión/fecha con auditoría. No cambia el fondo, enfoque ni velo. Si la página no existía, se configura con fondo inactivo; también se maneja una reserva inicial de fondo que falló antes de configurar la página. En una portada existente se conserva su estado.
+
+Reintentar con el mismo UUID, archivo, usuario, página y destino lateral. El namespace de operaciones es compartido con el fondo: **un UUID de lateral no se puede reutilizar en `/imagen`**, ni viceversa. Un reintento completado no vuelve a subir ni restaura una foto reemplazada/quitada. Una carga pendiente cuya versión dejó de ser actual devuelve 409 antes de subir. Cualquier edición intermedia comparte la versión de la portada completa: recargar y revisar antes de iniciar una operación nueva. Errores/formato/permisos conservan los códigos de F21 (400/401/403/404/409/413/415/502/504).
+
+### Integración y persistencia
+
+Después de subir, actualizar `imagenLateralUrl` y `version` del borrador o recargar el GET administrativo. «Quitar» envía el PUT completo con `imagenLateralUrl:null` y versión actual. No activar ni modificar el fondo para mostrar/ocultar el recuadro. Si no hay lateral, el sitio puede ocultarlo sin afectar al encabezado.
+
+Migración **`20261130180605_ImagenLateralPortadas` aplicada en Supabase**: columna nullable `PortadasPagina.ImagenLateralUrl` y `CargasPortadaPagina.EsLateral` con false predeterminado para reservas anteriores. Conserva imágenes, estados, versiones y cargas existentes. Mismo bucket público `pcp-portadas`, límite 8 MiB, JWT y configuración actuales. La política existente autoriza la ruta exacta reservada por Administrador activo y versión vigente, incluyendo el subdirectorio lateral; sin nuevas políticas, secretos ni permisos de sobrescritura/borrado. Tablas privadas y auditoría conservadas.
+
+**Frontend sin modificaciones:** Thiago ya preparó el campo, carga y botón Quitar. Pendiente publicar API y comprobar subida real con sesión autorizada. Las pruebas de carga usan Storage simulado; no se subieron archivos reales del cliente.
+
 ## F21 · Portadas de página · 27 nov 2026
 
 Contrato principal en [ROADMAP.md](ROADMAP.md#f21--portadas-de-página-contrato-para-backend--25-nov-2026). Se implementan sus cuatro rutas: GET público `/api/portadas`, GET administrativo `/api/administracion/portadas`, PUT `/{pagina}` y POST `/{pagina}/imagen`. La gestión exige Administrador activo; no se modifica frontend. No se crean filas públicas iniciales: la ausencia de configuración mantiene el comportamiento de respaldo del frontend.

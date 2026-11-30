@@ -10,7 +10,7 @@
  * disponibilidad para personal que ignore la anticipación web (F19), llegadas con QR (R06).
  */
 import { ApiError, apiGet, apiPost, type Page } from '@/lib/api';
-import type { Participant, ReservationState } from '@/features/reservas/reservasApi';
+import { getAvailability, type ApiDay, type Participant, type ReservationState } from '@/features/reservas/reservasApi';
 
 export type AdminReservation = {
   id: string;
@@ -157,5 +157,20 @@ export async function searchCounterClients(q: string, page: number, isAdmin: boo
     if (!isAdmin) return null;
     const r = await apiGet<Page<CounterClient>>('/api/perfiles', { ...query, rol: 'Cliente', activo: true });
     return { items: r.elementos.map(({ id, nombre, telefono }) => ({ id, nombre, telefono })), total: r.total, page: r.pagina, pageSize: r.tamanoPagina };
+  }
+}
+
+/**
+ * F19: disponibilidad para el personal (GET /api/reservas/mostrador/disponibilidad, Recepción y Administrador).
+ * Omite solo la anticipación mínima web: los turnos próximos traen el estado real de cada línea.
+ * `staff = false` → la ruta no está publicada y se usó la consulta pública (líneas «FueraDeAnticipacion» sin estado real).
+ */
+export async function getCounterAvailability(packageId: string, date: string, people: number): Promise<{ day: ApiDay; staff: boolean }> {
+  try {
+    const day = await apiGet<ApiDay>('/api/reservas/mostrador/disponibilidad', { paqueteId: packageId, fecha: date, personas: people });
+    return { day, staff: true };
+  } catch (e) {
+    if (!(e instanceof ApiError && e.missingRoute)) throw e;
+    return { day: await getAvailability(packageId, date, people), staff: false };
   }
 }

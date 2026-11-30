@@ -15,6 +15,7 @@ public class FiltroProductos : FiltroPagina, IValidatableObject
     [EnumDataType(typeof(CategoriaProducto))]
     public CategoriaProducto? Categoria { get; set; }
     [StringLength(60), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")] public string? CategoriaTienda { get; init; }
+    [StringLength(60), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")] public string? Subcategoria { get; init; }
     [StringLength(80), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")] public string? Marca { get; init; }
 
     [Range(typeof(decimal), "0", "9999999999.99")]
@@ -25,6 +26,8 @@ public class FiltroProductos : FiltroPagina, IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if(Subcategoria is not null && string.IsNullOrWhiteSpace(CategoriaTienda))
+            yield return new ValidationResult("Para filtrar una subcategoría indica también categoriaTienda (el padre).",new[]{nameof(Subcategoria)});
         if (PrecioMinimo.HasValue && PrecioMaximo.HasValue && PrecioMinimo > PrecioMaximo)
             yield return new ValidationResult("El precio máximo debe ser mayor o igual al mínimo.",
                 new[] { nameof(PrecioMaximo) });
@@ -54,14 +57,24 @@ public sealed record ProductoCatalogo(Guid Id, string Sku, string Nombre, string
     string? ImagenUrl = null, string? NotasMarkdown = null, long? Existencia = null, bool? Agotado = null,
     bool UsaTallas = false, IReadOnlyList<ExistenciaTalla>? Tallas = null,
     CategoriaTiendaReferencia? CategoriaTienda = null, MarcaTiendaReferencia? Marca = null)
-{ public IReadOnlyList<FotoProductoResultado> Imagenes { get; init; } = Array.Empty<FotoProductoResultado>(); }
+{
+    public string? NombreOpcion { get; init; }
+    public Guid VersionOpciones { get; init; }
+    public IReadOnlyList<OpcionProductoConsulta> Opciones { get; init; } = Array.Empty<OpcionProductoConsulta>();
+    public IReadOnlyList<FotoProductoResultado> Imagenes { get; init; } = Array.Empty<FotoProductoResultado>();
+}
 
 public sealed record ProductoGestion(Guid Id, string Sku, string Nombre, string? Descripcion,
     bool EsVendible, decimal? Precio, bool Activo, int? StockMinimo,
     CategoriaProducto Categoria = CategoriaProducto.SinClasificar,
     string? ImagenUrl = null, string? NotasMarkdown = null, bool UsaTallas = false, IReadOnlyList<ExistenciaTalla>? Tallas = null,
     Guid? CategoriaTiendaId = null, Guid? MarcaId = null)
-{ public IReadOnlyList<FotoProductoResultado> Imagenes { get; init; } = Array.Empty<FotoProductoResultado>(); }
+{
+    public string? NombreOpcion { get; init; }
+    public Guid VersionOpciones { get; init; }
+    public IReadOnlyList<OpcionProductoConsulta> Opciones { get; init; } = Array.Empty<OpcionProductoConsulta>();
+    public IReadOnlyList<FotoProductoResultado> Imagenes { get; init; } = Array.Empty<FotoProductoResultado>();
+}
 
 public sealed record ExistenciaTalla(TallaPlayera Talla, long Existencia, bool Agotado);
 

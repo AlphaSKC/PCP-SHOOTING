@@ -30,7 +30,9 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
         return transacciones.EjecutarAsync(async () =>
         {
             var sku = datos.Sku.Trim();
+            Exigir(!await db.Set<OpcionProducto>().AnyAsync(o=>o.Sku==sku,ct),409,"El SKU ya está asignado a una opción.");
             Exigir(datos.CategoriaTiendaId is null || await db.Set<CategoriaTienda>().AnyAsync(c => c.Id == datos.CategoriaTiendaId, ct), 400, "Categoría de tienda inexistente.");
+            Exigir(datos.CategoriaTiendaId is null || !await db.Set<CategoriaTienda>().AnyAsync(c=>c.CategoriaPadreId==datos.CategoriaTiendaId,ct),409,"Asigna el producto a una categoría final; la seleccionada tiene subcategorías.");
             Exigir(datos.MarcaId is null || await db.MarcasAliadas.AnyAsync(m => m.Id == datos.MarcaId, ct), 400, "Marca inexistente.");
             Exigir(!await db.Productos.AnyAsync(p => p.Sku == sku && (!id.HasValue || p.Id != id.Value), ct),
                 409, "El SKU ya está registrado.");
@@ -45,6 +47,7 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             Exigir(datos.Categoria == CategoriaProducto.Consumible || !await db.ConsumiblesPaquete.AnyAsync(c => c.ProductoId == producto!.Id, ct),
                 409, "No se puede cambiar la categoría de un consumible asociado a paquetes.");
             var usaTallas = datos.UsaTallas ?? producto!.UsaTallas;
+            Exigir(producto.NombreOpcion is null || !usaTallas && datos.Categoria is CategoriaProducto.SinClasificar or CategoriaProducto.Playera or CategoriaProducto.ReplicaDecorativa,400,"Un producto con opciones no puede usar tallas clásicas ni cambiar a alimentos/consumibles.");
             Exigir(!usaTallas || datos.Categoria == CategoriaProducto.Playera, 400, "Solo las playeras pueden usar tallas.");
             if (producto!.UsaTallas != usaTallas)
             {
@@ -64,6 +67,11 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             await FotosProducto.Reemplazar(db,producto,datos.ImagenUrl,ct);
             producto.NotasMarkdown = datos.NotasMarkdown;
             producto.Precio = datos.Precio;
+            if(producto.NombreOpcion is not null)
+            {
+                var opciones=await db.Set<OpcionProducto>().Where(o=>o.ProductoId==producto.Id).ToArrayAsync(ct);
+                producto.Precio=opciones.Where(o=>o.Activa).Select(o=>o.Precio).DefaultIfEmpty(opciones.Min(o=>o.Precio)).Min();
+            }
             producto.EsVendible = datos.EsVendible;
             producto.EspecificacionesTecnicas = datos.EspecificacionesTecnicas?.Clone();
             if (!id.HasValue) db.Productos.Add(producto);
@@ -82,7 +90,7 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             Validar(partida!);
             ValidarId(partida!.ProductoId);
         }
-        Exigir(datos.Partidas.Select(p => new { p.ProductoId, p.Talla }).Distinct().Count() == datos.Partidas.Count,
+        Exigir(datos.Partidas.Select(p => new { p.ProductoId, p.Talla, p.OpcionId }).Distinct().Count() == datos.Partidas.Count,
             400, "Agrupa cada combinación de producto y talla en una sola partida.");
         return transacciones.EjecutarAsync(async () =>
         {
@@ -90,7 +98,7 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             if (existente is not null)
             {
                 Exigir(existente.UsuarioId == usuarioId && existente.Detalles.Count == datos.Partidas.Count &&
-                    existente.Detalles.All(d => datos.Partidas.Any(p => p.ProductoId == d.ProductoId && p.Talla == d.Talla && p.Cantidad == d.Cantidad)),
+                    existente.Detalles.All(d => datos.Partidas.Any(p => p.ProductoId == d.ProductoId && p.Talla == d.Talla && p.OpcionId==d.OpcionId && p.Cantidad == d.Cantidad)),
                     409, "El IdOperacion ya corresponde a otro pedido.");
                 return new EscrituraResultado(existente.Id, existente.Estado.ToString());
             }
@@ -103,12 +111,14 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
                 Exigir(producto!.Activo && producto.EsVendible && producto.Precio > 0 && EsImporteValido(producto.Precio.Value),
                     409, "El producto requiere estar disponible para venta con un precio válido.");
                 ValidarTalla(producto, partida.Talla);
-                Exigir(await Existencia(producto.Id, ct, partida.Talla) >= partida.Cantidad,
+                var opcion=await SeleccionarOpcion(producto,partida.OpcionId,ct,true);
+                Exigir(await Existencia(producto.Id, ct, partida.Talla,partida.OpcionId) >= partida.Cantidad,
                     409, "Existencias insuficientes para crear el pedido.");
                 pedido.Detalles.Add(new DetallePedido
                 {
                     Id = Guid.NewGuid(), ProductoId = producto.Id, Talla = partida.Talla,
-                    Cantidad = partida.Cantidad, PrecioUnitario = producto.Precio!.Value
+                    Cantidad = partida.Cantidad, PrecioUnitario = opcion?.Precio ?? producto.Precio!.Value,
+                    OpcionId=opcion?.Id,OpcionSku=opcion?.Sku,OpcionValor=opcion?.Valor,NombreOpcion=opcion is null ? null : producto.NombreOpcion
                 });
             }
             Total(pedido);
@@ -157,11 +167,11 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             Exigir(!pedido.Pagos.Any(p => p.Estado == EstadoPago.Confirmado), 409, "El pedido ya tiene un pago confirmado.");
             foreach (var detalle in pedido.Detalles)
             {
-                var existencia = await Existencia(detalle.ProductoId, ct, detalle.Talla);
+                var existencia = await Existencia(detalle.ProductoId, ct, detalle.Talla,detalle.OpcionId);
                 Exigir(existencia >= detalle.Cantidad, 409, "Existencias insuficientes para confirmar el pago.");
                 db.MovimientosInventario.Add(new MovimientoInventario
                 {
-                    Id = Guid.NewGuid(), ProductoId = detalle.ProductoId, Talla = detalle.Talla, DetallePedidoId = detalle.Id,
+                    Id = Guid.NewGuid(), ProductoId = detalle.ProductoId, Talla = detalle.Talla, OpcionId=detalle.OpcionId, DetallePedidoId = detalle.Id,
                     Tipo = TipoMovimientoInventario.Salida, VariacionCantidad = -detalle.Cantidad,
                     RegistradoEnUtc = DateTime.UtcNow, Motivo = "Pedido pagado"
                 });
@@ -201,18 +211,19 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             var existente = await db.MovimientosInventario.SingleOrDefaultAsync(m => m.Id == datos.IdOperacion, ct);
             if (existente is not null)
             {
-                Exigir(existente.ProductoId == productoId && existente.Talla == datos.Talla && existente.Tipo == datos.Tipo &&
+                Exigir(existente.ProductoId == productoId && existente.Talla == datos.Talla && existente.OpcionId==datos.OpcionId && existente.Tipo == datos.Tipo &&
                     existente.VariacionCantidad == datos.VariacionCantidad && existente.Motivo == datos.Motivo.Trim() &&
-                    existente.DetallePedidoId is null, 409, "El IdOperacion corresponde a otro movimiento.");
+                    existente.DetallePedidoId is null && existente.DetalleOrdenAlimentosId is null, 409, "El IdOperacion corresponde a otro movimiento.");
                 return new EscrituraResultado(existente.Id, "Registrado");
             }
             var producto = await db.Productos.SingleOrDefaultAsync(p => p.Id == productoId, ct);
             Exigir(producto is not null, 404, "Producto inexistente.");
             ValidarTalla(producto!, datos.Talla);
-            Exigir(await Existencia(productoId, ct, datos.Talla) + datos.VariacionCantidad >= 0, 409, "El movimiento produciría existencias negativas en esa talla.");
+            await SeleccionarOpcion(producto!,datos.OpcionId,ct,false);
+            Exigir(await Existencia(productoId, ct, datos.Talla,datos.OpcionId) + datos.VariacionCantidad >= 0, 409, "El movimiento produciría existencias negativas en esa selección.");
             db.MovimientosInventario.Add(new MovimientoInventario
             {
-                Id = datos.IdOperacion, ProductoId = productoId, Talla = datos.Talla, Tipo = datos.Tipo,
+                Id = datos.IdOperacion, ProductoId = productoId, Talla = datos.Talla, OpcionId=datos.OpcionId, Tipo = datos.Tipo,
                 VariacionCantidad = datos.VariacionCantidad, Motivo = datos.Motivo.Trim(), RegistradoEnUtc = DateTime.UtcNow
             });
             return new EscrituraResultado(datos.IdOperacion, "Registrado");
@@ -279,8 +290,17 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
         return pedido!;
     }
 
-    private Task<long> Existencia(Guid productoId, CancellationToken ct, TallaPlayera? talla = null) =>
-        db.MovimientosInventario.Where(m => m.ProductoId == productoId && m.Talla == talla).SumAsync(m => (long)m.VariacionCantidad, ct);
+    private Task<long> Existencia(Guid productoId, CancellationToken ct, TallaPlayera? talla = null,Guid? opcionId=null) =>
+        db.MovimientosInventario.Where(m => m.ProductoId == productoId && m.Talla == talla && m.OpcionId==opcionId).SumAsync(m => (long)m.VariacionCantidad, ct);
+
+    private async Task<OpcionProducto?> SeleccionarOpcion(Producto producto,Guid? id,CancellationToken ct,bool venta)
+    {
+        Exigir((producto.NombreOpcion is not null)==id.HasValue,400,producto.NombreOpcion is null ? "El producto no usa opciones." : "Selecciona una opción del producto.");
+        if(id is null) return null;
+        var opcion=await db.Set<OpcionProducto>().SingleOrDefaultAsync(o=>o.Id==id && o.ProductoId==producto.Id,ct);
+        Exigir(opcion is not null && (!venta || opcion.Activa),409,"Opción inexistente, ajena o no disponible para venta.");
+        return opcion;
+    }
 
     private static void ValidarTalla(Producto producto, TallaPlayera? talla) =>
         Exigir(producto.UsaTallas == talla.HasValue, 400,

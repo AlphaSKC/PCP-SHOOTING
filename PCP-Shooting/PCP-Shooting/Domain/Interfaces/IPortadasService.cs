@@ -9,4 +9,6 @@ public interface IPortadasService
     Task<PortadaGestion> GuardarAsync(string pagina, GuardarPortada datos, CancellationToken ct);
     Task<ImagenPortadaResultado> SubirAsync(string pagina, Guid actorId, Guid idOperacion, Stream archivo,
         string nombre, string tipoContenido, string token, IImagenStorage storage, CancellationToken ct);
+    Task<ImagenLateralPortadaResultado> SubirLateralAsync(string pagina, Guid actorId, Guid idOperacion, Stream archivo,
+        string nombre, string tipoContenido, string token, IImagenStorage storage, CancellationToken ct);
 }

@@ -40,6 +40,8 @@ import { AdminBody, Panel, SegmentedTabs, Split, UploadDrop } from '@/features/a
 import { ApiError } from '@/lib/api';
 import { AdminArmasApi } from './AdminArmasApi';
 import { AdminCategoriasTienda } from './AdminCategoriasTienda';
+import { AdminImportarProductos } from './AdminImportarProductos';
+import { ProductGalleryEditor } from '@/features/admin/ProductGalleryEditor';
 import { listAdminCategories, type AdminStoreCategory } from '@/features/tienda/categoriasApi';
 import { listAdminBrands, type BrandDraft } from '@/features/marcas/api';
 import styles from './AdminShared.module.css';
@@ -86,7 +88,7 @@ export default function AdminProductosApi() {
   const [products, setProducts] = useState<ApiAdminProduct[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
-  const [tab, setTab] = useState<'tienda' | 'categorias' | 'armas'>('tienda');
+  const [tab, setTab] = useState<'tienda' | 'categorias' | 'importar' | 'armas'>('tienda');
   // F24: categorías de la tienda y marcas para el editor. `null` = backend sin F24 (no se envían al guardar).
   const [storeCats, setStoreCats] = useState<AdminStoreCategory[] | null>(null);
   const [brands, setBrands] = useState<BrandDraft[]>([]);
@@ -237,6 +239,15 @@ export default function AdminProductosApi() {
     }
   }
 
+  /** F23: tras cambiar la galería se recarga y se actualiza la foto principal del borrador (el PUT del producto la reenvía). */
+  async function onGalleryChanged() {
+    if (!draft?.id) return;
+    const id = draft.id;
+    const list = await load();
+    const saved = list?.find((p) => p.id === id);
+    if (saved) setDraft((d) => (d && d.id === id ? { ...d, imageUrl: saved.imageUrl } : d));
+  }
+
   async function onToggle(active: boolean) {
     if (!current) return;
     setToggling(true);
@@ -355,6 +366,7 @@ export default function AdminProductosApi() {
             options={[
               { value: 'tienda', label: `Tienda (${products.length})` },
               { value: 'categorias', label: 'Categorías' },
+              { value: 'importar', label: 'Importar / Exportar' },
               { value: 'armas', label: 'Catálogo de armas' },
             ]}
           />
@@ -365,6 +377,8 @@ export default function AdminProductosApi() {
 
         {tab === 'categorias' ? (
           <AdminCategoriasTienda />
+        ) : tab === 'importar' ? (
+          <AdminImportarProductos />
         ) : tab === 'armas' ? (
           <AdminArmasApi />
         ) : status === 'error' ? (
@@ -396,6 +410,10 @@ export default function AdminProductosApi() {
             aside={
               draft && (
                 <Panel title={draft.id ? 'Editar producto' : 'Nuevo producto'} id="editor">
+                  {draft.id && current?.images ? (
+                    <ProductGalleryEditor productId={draft.id} name={draft.name} images={current.images} onChanged={onGalleryChanged} />
+                  ) : (
+                  <>
                   <div>
                     <span className={styles.muted}>Foto de portada</span>
                     <div className={styles.photos}>
@@ -420,6 +438,9 @@ export default function AdminProductosApi() {
                     <Button variant="secondary" loading={uploading} disabled={saving} onClick={() => void onUploadOnly()}>
                       Subir foto
                     </Button>
+                  )}
+                  {!draft.id && <p className={styles.muted}>Después de crear el producto podrás agregar más fotos (hasta 8).</p>}
+                  </>
                   )}
 
                   {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}

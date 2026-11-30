@@ -30,19 +30,20 @@ import {
   listReservationsByDate,
   type AdminReservation,
   type AdminReservationDetail,
+  getCounterAvailability,
   searchCounterClients,
   type CounterClient,
   type CounterClientPage,
 } from '@/features/admin/reservasAdminApi';
 import { revealEditor } from '@/features/admin/scroll';
 import { waLink } from '@/features/admin/store';
+import { fillTemplate, useWhatsAppTemplates } from '@/features/admin/avisosConfigApi';
 import { AdminBody, Panel, SegmentedTabs, Split } from '@/features/admin/ui';
 import {
   ADULT_AGE,
   ageOn,
   clubTime,
   getApiPackages,
-  getAvailability,
   participantProblem,
   type ApiDay,
   type ApiPackage,
@@ -92,6 +93,9 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
   const [date, setDate] = useState(defaultDate);
   const [people, setPeople] = useState(1);
   const [day, setDay] = useState<ApiDay | null>(null);
+  // F19 publicado: estados reales también en turnos próximos. false = respaldo público (líneas «por confirmar»).
+  const [staffView, setStaffView] = useState(true);
+  const [dayError, setDayError] = useState('');
   const [time, setTime] = useState('');
   const [lanes, setLanes] = useState<{ id: string; numero: number }[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -106,16 +110,31 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     }, () => setPackages([]));
   }, []);
 
-  // Turnos del día elegido (disponibilidad pública; ver nota F19 sobre la anticipación).
+  // Turnos del día elegido con la disponibilidad para personal (F19).
+  const loadDay = useCallback(async () => {
+    const r = await getCounterAvailability(pkgId, date, people);
+    setStaffView(r.staff);
+    setDay(r.day);
+  }, [pkgId, date, people]);
+
   useEffect(() => {
     setDay(null);
+    setDayError('');
     setTime('');
     setLanes([]);
     if (!pkgId || !date) return;
     let alive = true;
-    void getAvailability(pkgId, date, people).then(
-      (d) => alive && setDay(d),
-      () => alive && setDay({ fecha: date, diaAbierto: false, horarios: [] }),
+    getCounterAvailability(pkgId, date, people).then(
+      (r) => {
+        if (!alive) return;
+        setStaffView(r.staff);
+        setDay(r.day);
+      },
+      (e) => {
+        if (!alive) return;
+        setDayError(errorText(e, 'No pudimos consultar la disponibilidad.'));
+        setDay({ fecha: date, diaAbierto: false, horarios: [] });
+      },
     );
     return () => {
       alive = false;
@@ -126,14 +145,14 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
   const utc = (s: string) => new Date(/Z$|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`).getTime();
   const slots = (day?.horarios ?? []).filter((h) => utc(h.inicioUtc) > now);
   const slot = slots.find((h) => h.hora.slice(0, 5) === time);
-  /** En mostrador se puede reservar dentro de la anticipación web: esas líneas se muestran «por confirmar» y la API valida. */
-  const laneSelectable = (estado: string) => estado === 'Libre' || estado === 'FueraDeAnticipacion';
+  /** Con F19 solo las libres. Sin F19 (respaldo público), las de turnos próximos se eligen «por confirmar» y la API valida. */
+  const laneSelectable = (estado: string) => estado === 'Libre' || (!staffView && estado === 'FueraDeAnticipacion');
   const lineList: ShootingLine[] = (slot?.lineas ?? []).map((l) => ({
     number: l.numero,
     status: laneSelectable(l.estado) ? 'available' : 'occupied',
     label: l.estado === 'Inactiva' ? 'Inactiva' : l.estado === 'Bloqueada' ? 'Bloqueada' : l.estado === 'Apartada' ? 'Ocupada' : undefined,
   }));
-  const insideWindow = slot?.lineas.some((l) => l.estado === 'FueraDeAnticipacion') ?? false;
+  const insideWindow = !staffView && (slot?.lineas.some((l) => l.estado === 'FueraDeAnticipacion') ?? false);
 
   function toggleLane(numero: number) {
     const lane = slot?.lineas.find((l) => l.numero === numero);
@@ -207,7 +226,7 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
       if (e instanceof ApiError && e.status === 409) {
         setOp(null);
         setLanes([]);
-        void getAvailability(pkgId, date, people).then(setDay, () => undefined);
+        void loadDay().catch(() => undefined);
       }
       setMsg({ tone: 'error', text: errorText(e, 'No pudimos crear la reserva.') });
     } finally {
@@ -239,7 +258,7 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
               placeholder="Nombre o teléfono (mínimo 2 letras)"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              hint="Solo clientes con cuenta activa. Si no tiene cuenta, pídele que se registre en el sitio."
+              hint="Escribe al menos 2 letras del nombre o del teléfono. Solo clientes con cuenta activa; si no tiene cuenta, pídele que se registre en el sitio."
             />
             {searching && !found && <p className={shared.muted} role="status">Buscando…</p>}
             {searchError && <FormAlert inline>{searchError}</FormAlert>}
@@ -290,10 +309,15 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
             options={Array.from({ length: 15 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
           />
         </div>
-        {day && slots.length === 0 && (
-          <p className={shared.muted}>
-            {day.diaAbierto ? 'No hay turnos disponibles ese día (o la fecha está fuera de la ventana que publica la API).' : 'El club está cerrado ese día.'}
-          </p>
+        {dayError ? (
+          <FormAlert inline>{dayError}</FormAlert>
+        ) : (
+          day &&
+          slots.length === 0 && (
+            <p className={shared.muted}>
+              {day.diaAbierto ? 'No hay turnos disponibles ese día (ya pasaron o la fecha está fuera de la ventana de reservas).' : 'El club está cerrado ese día.'}
+            </p>
+          )
         )}
         {slots.length > 0 && (
           <SelectField
@@ -351,7 +375,14 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
 /* ---------------- Página ---------------- */
 
 /** Reservas del día conectadas a la API (lista, mapa de líneas, detalle y mostrador). */
+/** «sábado 30 de noviembre» a partir de AAAA-MM-DD. */
+const longDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
 export default function AdminReservasApi() {
+  // Recordatorio por WhatsApp (F10/F20): plantilla guardada en Configuración, legible por Recepción y Administrador.
+  const { user: staff } = useAuth();
+  const reminder = useWhatsAppTemplates(staff?.role === 'admin').reminder;
   // Enlace desde la ficha del cliente: ?fecha=AAAA-MM-DD&reserva=<id>
   const [params] = useSearchParams();
   const linkedDate = params.get('fecha');
@@ -585,7 +616,16 @@ export default function AdminReservasApi() {
                   <p className={shared.muted}>Creada {when(selected.createdUtc)}. Registro de llegada con QR: pendiente (R06).</p>
                   {selected.clientPhone && (
                     <ButtonAnchor
-                      href={waLink(selected.clientPhone, `Hola ${selected.clientName.split(' ')[0]}, te esperamos el ${dow?.toLowerCase()} a las ${selected.time} en PCP Shooting.`)}
+                      href={waLink(
+                        selected.clientPhone,
+                        fillTemplate(reminder, {
+                          nombre: selected.clientName.split(' ')[0] ?? '',
+                          fecha: longDate(selected.date),
+                          hora: selected.time,
+                          línea: selected.participants.map((p) => p.lane).sort((a, b) => a - b).join(', '),
+                          paquete: selected.packageName,
+                        }),
+                      )}
                       target="_blank"
                       rel="noreferrer"
                       variant="dark"

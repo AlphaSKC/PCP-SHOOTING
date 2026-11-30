@@ -12,6 +12,10 @@ namespace PCP_Shooting.Controllers;
 [Route("api/inventario")]
 public sealed class InventarioController(IInventarioService inventario, IUsuariosService usuarios) : ControllerBase
 {
+    [HttpGet("{productoId:guid}/opciones")]
+    public async Task<ActionResult<IReadOnlyList<OpcionProductoConsulta>>> Opciones(Guid productoId,
+        [FromServices] IOpcionesProductoService opciones,CancellationToken ct)=>
+        Ok((await opciones.ConsultarAsync(productoId,ct)).Opciones);
     [HttpGet("{productoId:guid}/tallas")]
     public async Task<ActionResult<IReadOnlyList<ExistenciaTalla>>> Tallas(Guid productoId, CancellationToken ct) =>
         Ok(await inventario.ConsultarTallasAsync(productoId, ct));

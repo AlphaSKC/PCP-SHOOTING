@@ -28,7 +28,7 @@ import {
 } from '@/features/admin/pedidosApi';
 import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv, waLink } from '@/features/admin/store';
-import { DEFAULT_ORDER_READY, fillTemplate, getTemplates } from '@/features/admin/avisosConfigApi';
+import { fillTemplate, useWhatsAppTemplates } from '@/features/admin/avisosConfigApi';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AdminBody, Panel, Split } from '@/features/admin/ui';
 import type { OrderStatus } from '@/features/tienda/types';
@@ -48,20 +48,9 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 
 /** Pedidos de la tienda conectados a la API real. */
 export default function AdminPedidosApi() {
-  // Plantilla «pedido listo» (F10). Solo el Administrador puede leerla; Recepción usa el texto estándar.
+  // Plantilla «pedido listo» (F10/F20): Recepción y Administrador la leen de /api/avisos/whatsapp.
   const { user } = useAuth();
-  const [template, setTemplate] = useState(DEFAULT_ORDER_READY);
-  useEffect(() => {
-    if (user?.role !== 'admin') return;
-    let alive = true;
-    getTemplates().then(
-      (t) => alive && setTemplate(t.waOrderReady.trim() || DEFAULT_ORDER_READY),
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, [user?.role]);
+  const template = useWhatsAppTemplates(user?.role === 'admin').orderReady;
   const [orders, setOrders] = useState<AdminOrderApi[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');

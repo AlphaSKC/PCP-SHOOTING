@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, EmptyState, FormAlert, StatusBadge, Switch, TextField } from '@/components/ui';
+import { Button, Chip, ChipGroup, EmptyState, FormAlert, StatusBadge, Switch, TextField } from '@/components/ui';
 import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons/icons';
 import { revealEditor } from '@/features/admin/scroll';
 import { Panel, Section, Split, UploadDrop } from '@/features/admin/ui';
@@ -44,6 +44,8 @@ export function AdminMarcasApi() {
   const [msg, setMsg] = useState<Msg>(null);
   const [logoFailed, setLogoFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Patrocinadores (carrusel de la portada) y marcas de los productos de la tienda viven en la misma lista (F24).
+  const [view, setView] = useState<'patrocinadores' | 'productos' | 'todas'>('patrocinadores');
 
   const load = useCallback(async () => {
     try {
@@ -145,9 +147,9 @@ export function AdminMarcasApi() {
   }
 
   /** Mueve una marca una posición (intercambia `orden` con la vecina y guarda ambas). */
-  async function move(index: number, dir: -1 | 1) {
-    const a = brands[index];
-    const b = brands[index + dir];
+  async function move(list: BrandDraft[], index: number, dir: -1 | 1) {
+    const a = list[index];
+    const b = list[index + dir];
     if (!a || !b) return;
     setBusy(true);
     setMsg(null);
@@ -177,24 +179,47 @@ export function AdminMarcasApi() {
   // F24: el backend ya devuelve `slug` (tienda por marcas).
   const taxonomy = brands.some((b) => b.taxonomy);
   const logo = file?.preview ?? edit?.logoUrl ?? null;
+  const shown = !taxonomy || view === 'todas' ? brands : brands.filter((b) => (view === 'patrocinadores' ? b.carousel : !b.carousel));
 
   return (
     <Split
       asideWidth={420}
       main={
-        <Section title="Marcas que nos acompañan" actions={<Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyBrand(nextOrder, taxonomy))}>Nueva marca</Button>}>
+        <Section
+          title={taxonomy ? 'Patrocinadores y marcas' : 'Marcas que nos acompañan'}
+          actions={
+            <Button iconStart={<IconPlus size={16} />} onClick={() => open({ ...emptyBrand(nextOrder, taxonomy), carousel: view !== 'productos' })}>
+              {view === 'productos' ? 'Nueva marca de producto' : view === 'patrocinadores' && taxonomy ? 'Nuevo patrocinador' : 'Nueva marca'}
+            </Button>
+          }
+        >
+          {taxonomy && (
+            <ChipGroup label="Ver">
+              <Chip selected={view === 'patrocinadores'} onClick={() => setView('patrocinadores')}>
+                Patrocinadores ({brands.filter((b) => b.carousel).length})
+              </Chip>
+              <Chip selected={view === 'productos'} onClick={() => setView('productos')}>
+                Marcas de productos ({brands.filter((b) => !b.carousel).length})
+              </Chip>
+              <Chip selected={view === 'todas'} onClick={() => setView('todas')}>
+                Todas ({brands.length})
+              </Chip>
+            </ChipGroup>
+          )}
           <p className={styles.muted}>
             {taxonomy
-              ? 'Se usan en la tienda (botones de marca dentro de cada categoría) y, si lo eliges, en el carrusel de la portada, en este orden. Cada marca puede llevar logo o solo su nombre.'
+              ? view === 'productos'
+                ? 'Marcas de los productos de la tienda (botones de marca dentro de cada categoría). No salen en el carrusel de la portada. El importador de productos las crea solas.'
+                : 'Patrocinadores = marcas con «Mostrar también en el carrusel de la portada», en este orden. Una marca puede ser patrocinador y también marca de productos.'
               : 'Aparecen en la portada, en este orden, dentro del carrusel. Cada marca puede llevar logo o solo su nombre.'}
           </p>
           {status === 'loading' ? (
             <p className={styles.muted}>Cargando marcas…</p>
-          ) : brands.length === 0 ? (
-            <p className={styles.muted}>Aún no hay marcas. Agrega la primera con «Nueva marca».</p>
+          ) : shown.length === 0 ? (
+            <p className={styles.muted}>{brands.length === 0 ? 'Aún no hay marcas. Agrega la primera con «Nueva marca».' : 'No hay marcas en esta vista.'}</p>
           ) : (
             <ul className={styles.list}>
-              {brands.map((b, i) => (
+              {shown.map((b, i) => (
                 <li key={b.id} className={cx(own.row, b.id === edit?.id && own.rowSelected)}>
                   <button type="button" className={own.rowMain} onClick={() => open(b)}>
                     <BrandPreview name={b.name} tagline="" logo={b.logoUrl} />
@@ -205,10 +230,10 @@ export function AdminMarcasApi() {
                   </button>
                   <StatusBadge status={b.active ? 'publicado' : 'pausado'} />
                   <span className={own.order}>
-                    <Button variant="secondary" aria-label={`Subir ${b.name}`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
+                    <Button variant="secondary" aria-label={`Subir ${b.name}`} disabled={busy || i === 0} onClick={() => void move(shown, i, -1)}>
                       <IconChevronLeft size={16} className={own.up} />
                     </Button>
-                    <Button variant="secondary" aria-label={`Bajar ${b.name}`} disabled={busy || i === brands.length - 1} onClick={() => void move(i, 1)}>
+                    <Button variant="secondary" aria-label={`Bajar ${b.name}`} disabled={busy || i === shown.length - 1} onClick={() => void move(shown, i, 1)}>
                       <IconChevronRight size={16} className={own.up} />
                     </Button>
                   </span>

@@ -58,6 +58,7 @@ public sealed class EliminacionProductosService(PcpShootingDbContext db, ITransa
                 });
                 // Explícito: nunca eliminar pedidos, movimientos, consumos ni otras entidades en cascada.
                 db.ImagenesProducto.RemoveRange(imagenes);
+                db.RemoveRange(await db.Set<OpcionProducto>().Where(o=>o.ProductoId==productoId).ToListAsync(ct));
                 db.RemoveRange(await db.Set<FotoProducto>().Where(f=>f.ProductoId==productoId).ToListAsync(ct));
                 db.Productos.Remove(producto);
                 return true;

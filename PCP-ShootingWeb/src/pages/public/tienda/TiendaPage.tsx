@@ -8,20 +8,21 @@ import {
   CtaBanner,
   EmptyState,
   PageHero,
-  Photo,
+  CategoryTilesSkeleton,
   ProductCard,
   ProductGrid,
+  ProductGridSkeleton,
   SelectField,
   TextField,
 } from '@/components/ui';
 import { IconArrowRight, IconBadge, IconLock, IconPin, IconSearch } from '@/components/icons/icons';
 import { ONLINE_PAYMENT, addToCart, cardData, getProducts, productPath } from '@/features/tienda/api';
 import { getStoreCategories } from '@/features/tienda/categoriasApi';
+import { usePortadaSide } from '@/features/portadas/api';
 import { CategoryTiles } from '@/features/tienda/components/StoreNav';
 import { useCart } from '@/features/tienda/CartProvider';
 import type { ProductCategory } from '@/features/tienda/types';
 import { useAsync } from '@/features/reservas/useAsync';
-import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './TiendaPage.module.css';
 
 const CATEGORIES: { id: ProductCategory | 'todo'; label: string }[] = [
@@ -56,9 +57,11 @@ export default function TiendaPage() {
   const [attempt, setAttempt] = useState(0);
   const { data: products, loading, error } = useAsync(getProducts, [attempt]);
   // F24: con categorías la tienda entra por botones (categoría → marca → productos); sin ellas, lista única como antes.
-  const { data: categories } = useAsync(getStoreCategories, [attempt]);
+  const { data: categories, loading: catsLoading } = useAsync(getStoreCategories, [attempt]);
   const byCategory = Boolean(categories && categories.length > 0);
   const cart = useCart();
+  // Recuadro a la derecha del título: solo si el club subió foto (Panel → Portadas → Tienda, F25). Sin foto no se muestra.
+  const sideImage = usePortadaSide('tienda');
   const [params, setParams] = useSearchParams();
   const category = (params.get('categoria') as ProductCategory | null) ?? 'todo';
   const query = params.get('q') ?? '';
@@ -114,9 +117,11 @@ export default function TiendaPage() {
         hideAsideOnMobile
         hideChildrenOnMobile
         aside={
-          <div className={styles.heroPhoto}>
-            <Photo alt="Foto: playeras PCP negra, roja y blanca" className={styles.darkPlaceholder} />
-          </div>
+          sideImage ? (
+            <div className={styles.heroPhoto}>
+              <img src={sideImage} alt="Productos de la tienda PCP Shooting" className={styles.heroImg} />
+            </div>
+          ) : undefined
         }
       >
         <div className={styles.heroActions}>
@@ -144,6 +149,11 @@ export default function TiendaPage() {
       </ul>
 
       <div className={`container ${styles.main}`}>
+        {catsLoading && categories === undefined && (
+          <section className={styles.products} aria-label="Categorías">
+            <CategoryTilesSkeleton />
+          </section>
+        )}
         {byCategory && (
           <section id="categorias" className={styles.products} aria-labelledby="categorias-titulo">
             <div className={styles.count}>
@@ -159,7 +169,7 @@ export default function TiendaPage() {
             <div className={styles.count}>
               <h2 id="productos-titulo">{byCategory ? 'Todos los productos' : 'Productos'}</h2>
               <p>
-                {visible.length} producto{visible.length === 1 ? '' : 's'}
+                {loading && !products ? 'Cargando productos…' : `${visible.length} producto${visible.length === 1 ? '' : 's'}`}
               </p>
             </div>
             <div className={styles.filters}>
@@ -174,7 +184,7 @@ export default function TiendaPage() {
             </div>
           </div>
 
-          {!byCategory && (
+          {!byCategory && products && (
             <ChipGroup label="Categorías">
               {/* Solo las categorías que tienen productos (la API puede no tener todas). */}
               {CATEGORIES.filter((c) => c.id === 'todo' || c.id === category || (products ?? []).some((p) => p.category === c.id)).map((c) => (
@@ -188,7 +198,7 @@ export default function TiendaPage() {
           <div className={styles.mobileSearch}>{search}</div>
 
           {loading && !products ? (
-            <LoadingScreen />
+            <ProductGridSkeleton />
           ) : error ? (
             <EmptyState
               title="No pudimos cargar la tienda"

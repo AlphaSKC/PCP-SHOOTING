@@ -40,6 +40,7 @@ public sealed class PortadasPostgresTests(PostgresEscriturasFixture fixture) : I
             await db.Database.ExecuteSqlRawAsync("DROP TABLE \"CargasPortadaPagina\", \"PortadasPagina\"");
             var ops = new PortadasPagina().UpOperations.Where(o => o is not SqlOperation s || !s.Sql.Contains("storage.buckets")).ToArray();
             foreach (var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(ops,db.Model)) await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+            foreach (var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new ImagenLateralPortadas().UpOperations,db.Model)) await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
             Assert.Equal(2,await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                 WHERE n.nspname=current_schema() AND c.relname IN ('PortadasPagina','CargasPortadaPagina') AND c.relrowsecurity
