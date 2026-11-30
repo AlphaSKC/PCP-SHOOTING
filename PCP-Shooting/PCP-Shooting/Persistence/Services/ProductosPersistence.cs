@@ -11,7 +11,7 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
     public async Task<IReadOnlyList<OpcionProductoConsulta>> ConsultarOpcionesAsync(Guid id,CancellationToken ct)=>
         (await ConsultasOpciones.CargarAsync(db,[id],false,ct)).GetValueOrDefault(id)??Array.Empty<OpcionProductoConsulta>();
     public Task<Producto?> BuscarPorSkuAsync(string sku, CancellationToken cancellationToken = default) =>
-        db.Productos.AsNoTracking().Include(p => p.Fotos).Include(p => p.CategoriaTienda).Include(p => p.Marca).SingleOrDefaultAsync(producto => producto.Sku == sku, cancellationToken);
+        db.Productos.AsNoTracking().Include(p => p.Fotos).Include(p => p.CategoriaTienda).ThenInclude(c=>c!.CategoriaPadre).Include(p => p.Marca).SingleOrDefaultAsync(producto => producto.Sku == sku, cancellationToken);
 
     public Task<IReadOnlyList<ExistenciaTalla>> ConsultarTallasAsync(Guid productoId, CancellationToken ct) => TallasProducto(productoId, ct);
     private async Task<IReadOnlyList<ExistenciaTalla>> TallasProducto(Guid id, CancellationToken ct) => (await ConsultasTallas.CargarAsync(db, [id], ct))[id];
@@ -42,7 +42,9 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
             p.EsVendible ? db.MovimientosInventario.Where(m => m.ProductoId == p.Id).Sum(m => (long?)m.VariacionCantidad) ?? 0 : null,
             p.EsVendible ? (db.MovimientosInventario.Where(m => m.ProductoId == p.Id).Sum(m => (long?)m.VariacionCantidad) ?? 0) <= 0 : null,
             p.UsaTallas, null,
-            p.CategoriaTienda != null && p.CategoriaTienda.Activa ? new CategoriaTiendaReferencia(p.CategoriaTienda.Id, p.CategoriaTienda.Nombre, p.CategoriaTienda.Slug) : null,
+            p.CategoriaTienda != null && p.CategoriaTienda.Activa && (p.CategoriaTienda.CategoriaPadreId==null || p.CategoriaTienda.CategoriaPadre!.Activa)
+                ? new CategoriaTiendaReferencia(p.CategoriaTienda.Id, p.CategoriaTienda.Nombre, p.CategoriaTienda.Slug)
+                    {Padre=p.CategoriaTienda.CategoriaPadre==null ? null : new CategoriaTiendaReferencia(p.CategoriaTienda.CategoriaPadre.Id,p.CategoriaTienda.CategoriaPadre.Nombre,p.CategoriaTienda.CategoriaPadre.Slug)} : null,
             p.Marca != null && p.Marca.Activo ? new MarcaTiendaReferencia(p.Marca.Id, p.Marca.Nombre, p.Marca.Slug, p.Marca.LogoUrl, p.Marca.Orden) : null)
             { NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Imagenes=p.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() });
 
@@ -50,7 +52,7 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
     {
         await using var lectura = db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct) : null;
-        var consulta = Filtrar(filtro);
+        var consulta = Filtrar(filtro,true);
         if (filtro.Activo.HasValue)
             consulta = consulta.Where(p => p.Activo == filtro.Activo.Value);
 
@@ -63,7 +65,7 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
         return pagina with { Elementos = pagina.Elementos.Select(p => p with { Tallas = tallas.GetValueOrDefault(p.Id),Opciones=opciones.GetValueOrDefault(p.Id)??Array.Empty<OpcionProductoConsulta>() }).ToArray() };
     }
 
-    private IQueryable<Producto> Filtrar(FiltroProductos filtro)
+    private IQueryable<Producto> Filtrar(FiltroProductos filtro,bool gestion=false)
     {
         var consulta = db.Productos.AsNoTracking();
         var busqueda = filtro.Busqueda?.Trim().ToUpperInvariant();
@@ -75,7 +77,12 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
         if (filtro.Categoria.HasValue)
             consulta = consulta.Where(p => p.Categoria == filtro.Categoria.Value);
         if (filtro.CategoriaTienda is not null)
-            consulta = consulta.Where(p => p.CategoriaTienda != null && p.CategoriaTienda.Activa && p.CategoriaTienda.Slug == filtro.CategoriaTienda);
+            consulta = consulta.Where(p => p.CategoriaTienda != null &&
+                (gestion || p.CategoriaTienda.Activa && (p.CategoriaTienda.CategoriaPadreId==null || p.CategoriaTienda.CategoriaPadre!.Activa)) &&
+                (p.CategoriaTienda.CategoriaPadreId==null && p.CategoriaTienda.Slug==filtro.CategoriaTienda ||
+                    p.CategoriaTienda.CategoriaPadre!=null && p.CategoriaTienda.CategoriaPadre.Slug==filtro.CategoriaTienda));
+        if(filtro.Subcategoria is not null)
+            consulta=consulta.Where(p=>p.CategoriaTienda!=null && p.CategoriaTienda.CategoriaPadreId!=null && p.CategoriaTienda.Slug==filtro.Subcategoria);
         if (filtro.Marca is not null)
             consulta = consulta.Where(p => p.Marca != null && p.Marca.Activo && p.Marca.Slug == filtro.Marca);
         if (filtro.EsVendible.HasValue)

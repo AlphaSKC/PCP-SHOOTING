@@ -16,6 +16,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Carta de alimentos](ALIMENTOS.md) | Consulta pública de alimentos/bebidas con precio, imagen y stock; gestión existente y dependencias. |
 | [Órdenes de alimentos](ORDENES-ALIMENTOS.md) | A01: preparación, registro manual del cobro y entrega con inventario; desactivado para producción y pendientes OQ-05. |
 | [Categorías y marcas de tienda](TIENDA-CATEGORIAS.md) | F24: gestión de categorías, relaciones con productos, slugs, carrusel e imágenes. |
+| [Subcategorías de tienda](SUBCATEGORIAS-TIENDA.md) | F28: un nivel de tipos, slugs por padre, hojas, visibilidad heredada, conteos y filtros. |
 | [Contenido institucional](CONTENIDO-SITIO.md) | Textos de Nosotros, contacto y redes, edición administrativa y publicación. |
 | [Galería](GALERIA.md) | API y gestión de álbumes/fotos, Storage público, publicación y verificaciones pendientes. |
 | [Diseño de galería](GALERIA-DISENO.md) | Diseño aceptado de álbumes/fotos, Storage público, API y conexión de pantallas. |

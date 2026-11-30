@@ -1,5 +1,7 @@
 # F24 · Categorías y marcas de tienda
 
+**Ampliación F28, 30 nov:** [subcategorías de un nivel](SUBCATEGORIAS-TIENDA.md), slugs por padre, productos en hojas, visibilidad heredada y filtros raíz/tipo. La guía enlazada concreta el contrato actualizado; las categorías anteriores se conservan como raíces.
+
 Backend desarrollado según el contrato de F24 en ROADMAP.md; migraciones aplicadas en Supabase el 27 nov 2026. Integración frontend a cargo de Thiago, pendiente publicar la API y probar el recorrido real. Este documento concreta compatibilidad, validaciones y persistencia; el contrato de rutas solicitado permanece en el roadmap.
 
 ## Modelo y compatibilidad
@@ -21,17 +23,17 @@ Una categoría inactiva desaparece del listado público; sus referencias públic
 | POST `/api/administracion/tienda/categorias` | Administrador activo | Crea; 201 con fila completa. |
 | PUT `/api/administracion/tienda/categorias/{id}` | Administrador activo | Edita; 200 con nueva versión. |
 | POST `/api/administracion/tienda/categorias/{id}/imagen` | Administrador activo + Bearer | Multipart; devuelve `imagenUrl` y `version`. |
-| DELETE `/api/administracion/tienda/categorias/{id}` | Administrador activo | 204 si no tiene productos; 409 si hay asignaciones, aunque estén inactivas. |
+| DELETE `/api/administracion/tienda/categorias/{id}` | Administrador activo | 204 si no tiene productos ni hijas; 409 si hay asignaciones o subcategorías, aunque estén inactivas. |
 
 Listas ordenadas por orden, nombre y UUID. Lista vacía válida. Datos públicos sin versión; respuestas sin caché. Recepción/Cliente no gestionan categorías; sin sesión 401, rol no autorizado/inactivo 403.
 
-Crear/editar acepta `{ nombre, slug, descripcion, orden, activa }`, y al editar `version`. Nombre obligatorio hasta 60, descripción opcional hasta 300, orden entero no negativo, slug obligatorio hasta 60 con minúsculas ASCII/números/guiones internos. Se recortan espacios de nombre/descripción. Reservados `carrito`, `checkout`, `pedido`, `producto`: 409. Slug duplicado: 409. Versión ausente/inválida: 400; versión antigua: 409; categoría inexistente: 404. PUT conserva la imagen existente: se modifica mediante la carga de archivo.
+Crear/editar acepta `{ nombre, slug, descripcion, orden, activa }`, al editar `version` y desde F28 `categoriaPadreId` opcional. Nombre obligatorio hasta 60, descripción opcional hasta 300, orden entero no negativo, slug obligatorio hasta 60 con minúsculas ASCII/números/guiones internos. Se recortan espacios de nombre/descripción. Reservados `carrito`, `checkout`, `pedido`, `producto`: 409. Slug duplicado en su ámbito (raíces o mismo padre): 409. Versión ausente/inválida: 400; versión antigua: 409; categoría inexistente: 404. PUT conserva la imagen existente: se modifica mediante la carga de archivo.
 
 Eliminar no cambia productos ni los mueve automáticamente: primero reasignarlos o quitar su categoría, o desactivar la categoría. El borrado elimina también sus registros de carga reservada, dentro de la misma transacción; se conservan archivos públicos y auditoría según el mecanismo de imágenes existente. Un reintento de carga después de eliminar devuelve 404.
 
 ## Productos y marcas existentes
 
-POST/PUT `/api/productos` añade `categoriaTiendaId` y `marcaId`, UUID nulos permitidos; 400 si el destino no existe. Se permite asignar destinos inactivos para preparar contenido; no se exponen como referencias públicas. PUT sigue reemplazando ambos campos, por lo que el editor debe reenviarlos. GET `/api/administracion/productos` devuelve ambos IDs incluso si el destino está inactivo.
+POST/PUT `/api/productos` añade `categoriaTiendaId` y `marcaId`, UUID nulos permitidos; 400 si el destino no existe. Desde F28 la categoría debe ser una hoja (sin hijas), de lo contrario 409. Se permite asignar destinos inactivos para preparar contenido; no se exponen como referencias públicas. PUT sigue reemplazando ambos campos, por lo que el editor debe reenviarlos. GET `/api/administracion/productos` devuelve ambos IDs incluso si el destino está inactivo.
 
 GET `/api/productos` y GET `/api/productos/{sku}` añaden:
 

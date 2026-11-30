@@ -17,6 +17,8 @@ public sealed class OperacionExceptionHandler(IProblemDetailsService problems) :
                 { ConstraintName: "CK_ImagenProducto_Eliminada" } } => StatusCodes.Status409Conflict,
             Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException
                 { ConstraintName: "CK_FotoProducto_Principal" } } => StatusCodes.Status409Conflict,
+            Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException
+                { ConstraintName: "CK_CategoriaTienda_Jerarquia" or "CK_CategoriaTienda_Hoja" } } => StatusCodes.Status409Conflict,
             _ => 0
         };
         if (status == 0) return false;
@@ -27,7 +29,9 @@ public sealed class OperacionExceptionHandler(IProblemDetailsService problems) :
             ProblemDetails = new ProblemDetails { Status = status, Title = exception is Microsoft.EntityFrameworkCore.DbUpdateException
                 ? exception.InnerException is Npgsql.PostgresException { ConstraintName: "CK_FotoProducto_Principal" }
                     ? "Conserva una imagen principal o reemplázala; no se puede vaciar la galería."
-                    : "La imagen está compartida o fue eliminada; usa otra imagen u oculta el producto." : exception.Message }
+                    : exception.InnerException is Npgsql.PostgresException { ConstraintName: "CK_CategoriaTienda_Jerarquia" or "CK_CategoriaTienda_Hoja" }
+                        ? "La jerarquía cambió o la categoría no es una hoja; recarga y selecciona una categoría final."
+                        : "La imagen está compartida o fue eliminada; usa otra imagen u oculta el producto." : exception.Message }
         });
     }
 }

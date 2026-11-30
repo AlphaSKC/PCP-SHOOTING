@@ -32,6 +32,7 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             var sku = datos.Sku.Trim();
             Exigir(!await db.Set<OpcionProducto>().AnyAsync(o=>o.Sku==sku,ct),409,"El SKU ya está asignado a una opción.");
             Exigir(datos.CategoriaTiendaId is null || await db.Set<CategoriaTienda>().AnyAsync(c => c.Id == datos.CategoriaTiendaId, ct), 400, "Categoría de tienda inexistente.");
+            Exigir(datos.CategoriaTiendaId is null || !await db.Set<CategoriaTienda>().AnyAsync(c=>c.CategoriaPadreId==datos.CategoriaTiendaId,ct),409,"Asigna el producto a una categoría final; la seleccionada tiene subcategorías.");
             Exigir(datos.MarcaId is null || await db.MarcasAliadas.AnyAsync(m => m.Id == datos.MarcaId, ct), 400, "Marca inexistente.");
             Exigir(!await db.Productos.AnyAsync(p => p.Sku == sku && (!id.HasValue || p.Id != id.Value), ct),
                 409, "El SKU ya está registrado.");

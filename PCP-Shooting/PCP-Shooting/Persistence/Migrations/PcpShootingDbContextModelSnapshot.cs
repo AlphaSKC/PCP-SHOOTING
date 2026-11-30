@@ -534,6 +534,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime>("ActualizadoEnUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CategoriaPadreId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Descripcion")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
@@ -562,15 +565,22 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Slug")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"CategoriaPadreId\" IS NULL");
 
                     b.HasIndex("Activa", "Orden");
+
+                    b.HasIndex("CategoriaPadreId", "Slug")
+                        .IsUnique()
+                        .HasFilter("\"CategoriaPadreId\" IS NOT NULL");
 
                     b.ToTable("CategoriasTienda", null, t =>
                         {
                             t.HasCheckConstraint("CK_CategoriaTienda_Nombre", "length(trim(\"Nombre\")) > 0");
 
                             t.HasCheckConstraint("CK_CategoriaTienda_Orden", "\"Orden\" >= 0");
+
+                            t.HasCheckConstraint("CK_CategoriaTienda_Padre", "\"CategoriaPadreId\" IS NULL OR \"CategoriaPadreId\"<>\"Id\"");
 
                             t.HasCheckConstraint("CK_CategoriaTienda_Slug", "\"Slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND \"Slug\" NOT IN ('carrito','checkout','pedido','producto')");
                         });
@@ -2627,6 +2637,16 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CategoriaTienda", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.CategoriaTienda", "CategoriaPadre")
+                        .WithMany("Subcategorias")
+                        .HasForeignKey("CategoriaPadreId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CategoriaPadre");
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConsumiblePaquete", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.Paquete", "Paquete")
@@ -2921,6 +2941,11 @@ namespace PCP_Shooting.Persistence.Migrations
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.Apartado", b =>
                 {
                     b.Navigation("Lineas");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CategoriaTienda", b =>
+                {
+                    b.Navigation("Subcategorias");
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.EliminacionProducto", b =>

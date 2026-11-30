@@ -15,6 +15,7 @@ public class FiltroProductos : FiltroPagina, IValidatableObject
     [EnumDataType(typeof(CategoriaProducto))]
     public CategoriaProducto? Categoria { get; set; }
     [StringLength(60), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")] public string? CategoriaTienda { get; init; }
+    [StringLength(60), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")] public string? Subcategoria { get; init; }
     [StringLength(80), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")] public string? Marca { get; init; }
 
     [Range(typeof(decimal), "0", "9999999999.99")]
@@ -25,6 +26,8 @@ public class FiltroProductos : FiltroPagina, IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if(Subcategoria is not null && string.IsNullOrWhiteSpace(CategoriaTienda))
+            yield return new ValidationResult("Para filtrar una subcategoría indica también categoriaTienda (el padre).",new[]{nameof(Subcategoria)});
         if (PrecioMinimo.HasValue && PrecioMaximo.HasValue && PrecioMinimo > PrecioMaximo)
             yield return new ValidationResult("El precio máximo debe ser mayor o igual al mínimo.",
                 new[] { nameof(PrecioMaximo) });
