@@ -23,6 +23,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Backend .NET 10 y publicación](DOTNET10.md) | SDK, herramientas EF, comprobaciones y preparación del despliegue en Azure. |
 | [Ampliaciones para frontend](FRONTEND-CONTRATOS.md) | Líneas, calendario, clientes, existencias, movimientos con autor y CSV legibles (solicitudes F). |
 | [Playeras por talla](TALLAS.md) | F09: S/M/L/XL, activación, movimientos, pedidos y pagos por talla. |
+| [Opciones por producto](OPCIONES-PRODUCTO.md) | F29: variantes con SKU/precio/stock propios, versiones, pedidos históricos y compatibilidad con tallas. |
 | [Autenticación del backend](AUTH-BACKEND.md) | Supabase Auth, tokens JWT, perfiles, roles y primer administrador. |
 | [Mercado Pago](MERCADO-PAGO.md) | Checkout de pedidos/reservas, webhook, conciliación manual, configuración y pruebas. |
 | [Imágenes de productos](IMAGENES-API.md) | Subida de imágenes, permisos, Storage y reintentos. |

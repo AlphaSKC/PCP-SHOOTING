@@ -11,6 +11,7 @@ public sealed class ProductosService(IProductosPersistence productos) : IProduct
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sku);
         var producto = await productos.BuscarPorSkuAsync(sku.Trim(), cancellationToken);
+        var opciones=producto?.NombreOpcion is null ? Array.Empty<OpcionProductoConsulta>() : await productos.ConsultarOpcionesAsync(producto.Id,cancellationToken);
 
         return producto is null || !producto.Activo || producto.Categoria == PCP_Shooting.Persistence.Models.CategoriaProducto.Consumible
             ? null
@@ -19,7 +20,9 @@ public sealed class ProductosService(IProductosPersistence productos) : IProduct
                 producto.UsaTallas, producto.UsaTallas && producto.EsVendible ? await productos.ConsultarTallasAsync(producto.Id, cancellationToken) : null,
                 producto.CategoriaTienda is { Activa: true } categoria ? new CategoriaTiendaReferencia(categoria.Id, categoria.Nombre, categoria.Slug) : null,
                 producto.Marca is { Activo: true } marca ? new MarcaTiendaReferencia(marca.Id, marca.Nombre, marca.Slug, marca.LogoUrl, marca.Orden) : null)
-                { Imagenes=producto.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() };
+                { NombreOpcion=producto.NombreOpcion,VersionOpciones=producto.VersionOpciones,
+                    Opciones=opciones,Precio=producto.NombreOpcion is null ? producto.Precio : opciones.Select(o=>(decimal?)o.Precio).Min(),
+                    Imagenes=producto.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() };
     }
 
     public Task<PaginaConsulta<ProductoCatalogo>> ListarCatalogoAsync(FiltroProductos filtro, CancellationToken ct)

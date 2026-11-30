@@ -24,7 +24,8 @@ public sealed class PedidosService(IPedidosPersistence pedidos) : IPedidosServic
         }
 
         var detalles = pedido.Detalles.Select(detalle => new DetallePedidoConsulta(
-            detalle.ProductoId, detalle.Cantidad, detalle.PrecioUnitario, detalle.Talla)).ToArray();
+            detalle.ProductoId, detalle.Cantidad, detalle.PrecioUnitario, detalle.Talla)
+            {OpcionId=detalle.OpcionId,OpcionSku=detalle.OpcionSku,OpcionValor=detalle.OpcionValor,NombreOpcion=detalle.NombreOpcion}).ToArray();
         var total = detalles.Sum(detalle => detalle.Cantidad * detalle.PrecioUnitario);
         var importeConfirmado = pedido.Pagos
             .Where(pago => pago.Estado == EstadoPago.Confirmado)

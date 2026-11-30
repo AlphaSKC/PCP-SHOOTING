@@ -836,6 +836,21 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("integer");
 
+                    b.Property<string>("NombreOpcion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("OpcionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OpcionSku")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("OpcionValor")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<Guid>("PedidoId")
                         .HasColumnType("uuid");
 
@@ -853,11 +868,13 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.HasIndex("PedidoId");
 
-                    b.HasIndex("ProductoId");
+                    b.HasIndex("ProductoId", "OpcionId");
 
                     b.ToTable("DetallesPedido", t =>
                         {
                             t.HasCheckConstraint("CK_Detalle_Cantidad", "\"Cantidad\" > 0");
+
+                            t.HasCheckConstraint("CK_Detalle_Opcion", "\"OpcionId\" IS NULL OR (\"Talla\" IS NULL AND \"OpcionSku\" IS NOT NULL AND \"OpcionValor\" IS NOT NULL AND \"NombreOpcion\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Detalle_Precio", "\"PrecioUnitario\" >= 0");
 
@@ -1638,6 +1655,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<string>("Motivo")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("OpcionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ProductoId")
                         .HasColumnType("uuid");
 
@@ -1665,13 +1685,63 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.HasIndex("ProductoId", "RegistradoEnUtc");
 
+                    b.HasIndex("ProductoId", "OpcionId", "RegistradoEnUtc");
+
                     b.HasIndex("ProductoId", "Talla", "RegistradoEnUtc");
 
                     b.ToTable("MovimientosInventario", t =>
                         {
+                            t.HasCheckConstraint("CK_Movimiento_Opcion", "\"OpcionId\" IS NULL OR (\"Talla\" IS NULL AND \"DetalleOrdenAlimentosId\" IS NULL)");
+
                             t.HasCheckConstraint("CK_Movimiento_Talla", "\"Talla\" IS NULL OR \"Talla\" IN (0,1,2,3)");
 
                             t.HasCheckConstraint("CK_Movimiento_Variacion", "(\"Tipo\" = 0 AND \"VariacionCantidad\" > 0) OR (\"Tipo\" = 1 AND \"VariacionCantidad\" < 0) OR (\"Tipo\" = 2 AND \"VariacionCantidad\" <> 0)");
+                        });
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OpcionProducto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Precio")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Sku")
+                        .IsUnique();
+
+                    b.HasIndex("ProductoId", "Valor");
+
+                    b.ToTable("OpcionesProducto", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Opcion_Orden", "\"Orden\" BETWEEN 0 AND 99");
+
+                            t.HasCheckConstraint("CK_Opcion_Precio", "\"Precio\">0");
+
+                            t.HasCheckConstraint("CK_Opcion_Textos", "length(trim(\"Sku\"))>0 AND length(trim(\"Valor\"))>0");
                         });
                 });
 
@@ -2207,6 +2277,10 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("NombreOpcion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("NotasMarkdown")
                         .HasMaxLength(10000)
                         .HasColumnType("character varying(10000)");
@@ -2227,6 +2301,12 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<Guid>("VersionOpciones")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoriaTiendaId");
@@ -2245,6 +2325,8 @@ namespace PCP_Shooting.Persistence.Migrations
                             t.HasCheckConstraint("CK_Producto_Categoria", "\"Categoria\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Producto_Consumible", "\"Categoria\" <> 4 OR NOT \"EsVendible\"");
+
+                            t.HasCheckConstraint("CK_Producto_Opciones", "\"NombreOpcion\" IS NULL OR (NOT \"UsaTallas\" AND \"Categoria\" IN (0,2,3) AND length(trim(\"NombreOpcion\"))>0)");
 
                             t.HasCheckConstraint("CK_Producto_Precio", "\"Precio\" IS NULL OR \"Precio\" >= 0");
 
@@ -2610,6 +2692,12 @@ namespace PCP_Shooting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("PCP_Shooting.Persistence.Models.OpcionProducto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId", "OpcionId")
+                        .HasPrincipalKey("ProductoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Pedido");
 
                     b.Navigation("Producto");
@@ -2694,9 +2782,24 @@ namespace PCP_Shooting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("PCP_Shooting.Persistence.Models.OpcionProducto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId", "OpcionId")
+                        .HasPrincipalKey("ProductoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("DetallePedido");
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OpcionProducto", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.Producto", null)
+                        .WithMany("Opciones")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionOrdenAlimentos", b =>
@@ -2847,6 +2950,8 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("Fotos");
 
                     b.Navigation("Imagenes");
+
+                    b.Navigation("Opciones");
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ReservaWeb", b =>

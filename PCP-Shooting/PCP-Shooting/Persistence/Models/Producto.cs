@@ -21,6 +21,9 @@ public sealed class Producto
     public int? StockMinimo { get; set; }
     public bool EsVendible { get; set; }
     public bool UsaTallas { get; set; }
+    public string? NombreOpcion { get; set; }
+    public Guid VersionOpciones { get; set; } = Guid.NewGuid();
+    public ICollection<OpcionProducto> Opciones { get; } = new List<OpcionProducto>();
     public decimal? Precio { get; set; }
     public JsonElement? EspecificacionesTecnicas { get; set; }
 }

@@ -22,6 +22,7 @@ public sealed class InventarioPersistence(PcpShootingDbContext db) : IInventario
         if (filtro.ProductoId.HasValue) consulta = consulta.Where(m => m.ProductoId == filtro.ProductoId);
         if (filtro.Tipo.HasValue) consulta = consulta.Where(m => m.Tipo == filtro.Tipo);
         if (filtro.Talla.HasValue) consulta = consulta.Where(m => m.Talla == filtro.Talla);
+        if (filtro.OpcionId.HasValue) consulta=consulta.Where(m=>m.OpcionId==filtro.OpcionId);
         if (filtro.DesdeUtc.HasValue) consulta = consulta.Where(m => m.RegistradoEnUtc >= filtro.DesdeUtc.Value.UtcDateTime);
         if (filtro.HastaUtc.HasValue) consulta = consulta.Where(m => m.RegistradoEnUtc < filtro.HastaUtc.Value.UtcDateTime);
         var busqueda = filtro.Busqueda?.Trim().ToUpperInvariant();
@@ -34,7 +35,10 @@ public sealed class InventarioPersistence(PcpShootingDbContext db) : IInventario
         return filas.OrderByDescending(f => f.Movimiento.RegistradoEnUtc).ThenBy(f => f.Movimiento.Id)
             .Select(f => new MovimientoConsulta(f.Movimiento.Id, f.Movimiento.RegistradoEnUtc, f.Movimiento.Tipo.ToString(),
                 f.Movimiento.VariacionCantidad, f.Movimiento.Motivo, f.Movimiento.ProductoId, f.Movimiento.Producto.Sku,
-                f.Movimiento.Producto.Nombre, f.ActorId, db.PerfilesUsuario.Where(p => p.Id == f.ActorId).Select(p => p.Nombre).FirstOrDefault(), f.Movimiento.Talla));
+                f.Movimiento.Producto.Nombre, f.ActorId, db.PerfilesUsuario.Where(p => p.Id == f.ActorId).Select(p => p.Nombre).FirstOrDefault(), f.Movimiento.Talla)
+                { OpcionId=f.Movimiento.OpcionId,
+                    OpcionSku=db.Set<OpcionProducto>().Where(o=>o.Id==f.Movimiento.OpcionId).Select(o=>o.Sku).FirstOrDefault(),
+                    OpcionValor=db.Set<OpcionProducto>().Where(o=>o.Id==f.Movimiento.OpcionId).Select(o=>o.Valor).FirstOrDefault() });
     }
 
     public Task<PaginaConsulta<MovimientoConsulta>> ConsultarMovimientosAsync(FiltroMovimientosInventario filtro, CancellationToken ct) =>

@@ -5,6 +5,7 @@ namespace PCP_Shooting.Domain.Models;
 
 public sealed class FiltroMovimientosInventario : FiltroFechas
 {
+    public Guid? OpcionId { get; init; }
     public Guid? ProductoId { get; init; }
     public Guid? ActorId { get; init; }
     [EnumDataType(typeof(TallaPlayera))] public TallaPlayera? Talla { get; init; }

@@ -64,6 +64,18 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfiguration(new OpcionProductoConfiguration());
+        modelBuilder.Entity<Producto>().Property(p=>p.NombreOpcion).HasMaxLength(40);
+        modelBuilder.Entity<Producto>().Property(p=>p.VersionOpciones).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
+        modelBuilder.Entity<Producto>().ToTable(t=>t.HasCheckConstraint("CK_Producto_Opciones","\"NombreOpcion\" IS NULL OR (NOT \"UsaTallas\" AND \"Categoria\" IN (0,2,3) AND length(trim(\"NombreOpcion\"))>0)"));
+        modelBuilder.Entity<MovimientoInventario>().HasOne<OpcionProducto>().WithMany().HasForeignKey(m=>new{m.ProductoId,m.OpcionId}).HasPrincipalKey(o=>new{o.ProductoId,o.Id});
+        modelBuilder.Entity<DetallePedido>().HasOne<OpcionProducto>().WithMany().HasForeignKey(d=>new{d.ProductoId,d.OpcionId}).HasPrincipalKey(o=>new{o.ProductoId,o.Id});
+        modelBuilder.Entity<MovimientoInventario>().HasIndex(m=>new{m.ProductoId,m.OpcionId,m.RegistradoEnUtc});
+        modelBuilder.Entity<MovimientoInventario>().ToTable(t=>t.HasCheckConstraint("CK_Movimiento_Opcion","\"OpcionId\" IS NULL OR (\"Talla\" IS NULL AND \"DetalleOrdenAlimentosId\" IS NULL)"));
+        modelBuilder.Entity<DetallePedido>().ToTable(t=>t.HasCheckConstraint("CK_Detalle_Opcion","\"OpcionId\" IS NULL OR (\"Talla\" IS NULL AND \"OpcionSku\" IS NOT NULL AND \"OpcionValor\" IS NOT NULL AND \"NombreOpcion\" IS NOT NULL)"));
+        modelBuilder.Entity<DetallePedido>().Property(d=>d.OpcionSku).HasMaxLength(80);
+        modelBuilder.Entity<DetallePedido>().Property(d=>d.OpcionValor).HasMaxLength(60);
+        modelBuilder.Entity<DetallePedido>().Property(d=>d.NombreOpcion).HasMaxLength(40);
         var alimentos=new OrdenesAlimentosConfiguration();
         modelBuilder.ApplyConfiguration<OrdenAlimentos>(alimentos);
         modelBuilder.ApplyConfiguration<DetalleOrdenAlimentos>(alimentos);

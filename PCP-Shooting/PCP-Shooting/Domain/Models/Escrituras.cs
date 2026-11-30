@@ -30,6 +30,7 @@ public sealed class CrearPedido
 
 public sealed class PartidaPedido
 {
+    public Guid? OpcionId { get; init; }
     public Guid ProductoId { get; init; }
     [EnumDataType(typeof(TallaPlayera))] public TallaPlayera? Talla { get; init; }
     [Range(1, 100000)] public int Cantidad { get; init; }
@@ -43,6 +44,7 @@ public sealed class RegistrarPago
 
 public sealed class RegistrarMovimiento
 {
+    public Guid? OpcionId { get; init; }
     public Guid IdOperacion { get; init; }
     [EnumDataType(typeof(TallaPlayera))] public TallaPlayera? Talla { get; init; }
     [EnumDataType(typeof(TipoMovimientoInventario))] public TipoMovimientoInventario Tipo { get; init; }
