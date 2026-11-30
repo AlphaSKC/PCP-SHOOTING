@@ -2,7 +2,7 @@
 
 Última actualización: **30 de noviembre de 2026**.
 
-**A01 · Base de órdenes de alimentos implementada, 27 nov:** preparación sin pago previo, registro manual del cobro local y entrega con descuento único de inventario. Migración aplicada. **Escrituras desactivadas para producción** (`Alimentos:OrdenesHabilitadas=false`) hasta resolver protección de stock durante preparación, faltantes/no recogidos y permisos de barra; no cierra OQ-05 ni integra Mercado Pago. [Contrato](ORDENES-ALIMENTOS.md). Frontend a cargo de Thiago, sin cambios en este bloque.
+**A01 · Base de órdenes de alimentos implementada, 27 nov:** preparación sin pago previo, registro manual del cobro local y entrega con descuento único de inventario. Migración aplicada. **Escrituras desactivadas para producción** (`Alimentos:OrdenesHabilitadas=false`). Kevin definió el 30 nov apartados de stock, resolución no recogido por Merma/Reintegrar y rol Barra limitado; **pendientes de implementar**, con faltantes de pedidos aceptados/pagados todavía por responder. No cierra OQ-05 ni integra Mercado Pago. [Contrato y actualización](ORDENES-ALIMENTOS.md). Frontend a cargo de Thiago.
 
 Este documento reúne el estado actual y el orden de trabajo del equipo. Las guías de cada módulo explican los contratos de la API. Una pantalla con datos de demostración no significa que su integración esté terminada.
 
@@ -430,6 +430,10 @@ Hay tres momentos con consecuencias distintas:
 **Qué queda pendiente:** inscripción/pago, cupos, inscritos/asistencia, relación con reservas/líneas y reporte F15. Catálogo y gestión informativa disponibles según [EVENTOS.md](EVENTOS.md); frontend por integrar. **Cierre:** acordar el flujo operativo y sus reglas, documentar contrato y después implementar; no tratar datos de demostración como eventos reales. OQ-04 permanece abierta.
 
 ### OQ-05 · Alimentos: cobro, preparación y entrega
+
+**Decisiones de Kevin · 30 nov:** confirmado cobro al entregar (descartada su propuesta intermedia de preparar solo después de pagar). Apartar las unidades desde que el pedido se acepta y durante preparación/entrega. Para no recogidos, Barra elige por producto/cantidad **Merma** (salida física) o **Reintegrar a disponibles** (liberar apartado, sin nueva entrada física); admitir ambas opciones en órdenes mixtas, con auditoría e idempotencia. Nuevo rol **Barra** limitado a consulta operativa de alimentos, preparación/estados, entrega y esa resolución; no hereda permisos generales de Recepción ni se le concede cobro. Opciones visibles en el frontend por Thiago; backend aún por implementar. [Reglas completas](DEFINICIONES-CLIENTE-2026-11-27.md#aclaración-de-kevin--30-nov-2026--reglas-acordadas-pendientes-de-implementar).
+
+La definición de protección de stock/no recogidos/rol deja de ser una pregunta abierta y pasa a desarrollo pendiente; **no se considera funcionalidad terminada**. Pregunta 2 pendiente: tratamiento de faltantes de pedidos ya aceptados/pagados (sustitución, diferencias de precio y alternativa rechazada). Horario 4.5 conserva su interpretación provisional documentada, sin asumir horario reducido. Mantener A01 desactivado; F26 pausado por Kevin mientras se aclaran estas reglas.
 
 **Desarrollo A01, 27 nov:** base implementada con rutas propias, estados de preparación/pago separados, registro manual de cobro local y entrega transaccional/idempotente con inventario. Se publica **desactivada para producción** hasta acordar protección de stock durante preparación y casos de faltantes/no recogidos. Crear comprueba existencias sin reservarlas; no garantiza suministro a todas las órdenes abiertas. No se creó rol Barra ni cancelaciones/reembolsos. El equipo/Thiago deben coordinar además la transición desde alimentos en `/api/pedidos`, que conserva su comportamiento anterior. [Contrato](ORDENES-ALIMENTOS.md). OQ-05 sigue abierta.
 

@@ -45,6 +45,19 @@ Se desbloquea el diseño de cupo por persona, inscripciones múltiples, apartado
 
 ## Alimentos y bebidas · OQ-05
 
+### Aclaración de Kevin · 30 nov 2026 · reglas acordadas, pendientes de implementar
+
+Se mantiene preparar sin pago previo y **cobrar al entregar**. Kevin corrigió expresamente su propuesta intermedia de preparar solo tras pagar; esa propuesta no se aplica.
+
+- Apartar las unidades del pedido aceptado mientras se prepara y hasta entregar/resolverlo, para que no se ofrezcan a otros pedidos. El apartado reduce la disponibilidad para nuevas ventas sin descontar dos veces: al entregar se libera el apartado y se registra la salida física una sola vez.
+- Para un pedido **no recogido**, Barra decide por producto/cantidad entre **Merma** (elaborados/no reutilizables: salida física definitiva) y **Reintegrar a disponibles** (por ejemplo refrescos sin consumir: liberar el apartado, sin crear una entrada física duplicada). Una misma orden puede contener ambos destinos. El frontend debe ofrecer esas opciones; el backend valida cantidades y evita resolverlas dos veces.
+- Registrar el cierre como no recogido, operador, fecha y destino/cantidades de cada partida. La resolución del inventario no confirma pagos, no genera cobros automáticos ni reembolsos y conserva su historial de pago.
+- Crear un rol **Barra** con acceso limitado a alimentos: consultar las órdenes necesarias para prepararlas, avanzar estados, entregar y resolver no recogidos mediante esas opciones. No hereda el acceso general de Recepción. El registro del cobro sigue con los permisos existentes; Kevin no otorgó a Barra permisos de cobro, gestión de usuarios ni edición general del catálogo/inventario.
+
+**Pendiente de respuesta:** cómo resolver un producto faltante de una orden ya aceptada/pagada, incluidos sustituciones, diferencias de precio y rechazo de alternativa (pregunta 2 enviada al cliente). La interpretación del horario 4.5 también conserva la aclaración pendiente indicada debajo. Esta actualización registra decisiones de Kevin, no nuevas respuestas textuales del cliente ni funcionalidades ya implementadas. A01 permanece apagado y F26 pausado mientras se aclara este flujo.
+
+### Respuestas originales recibidas · 27 nov
+
 - 4.1: pago en línea y en el local.
 - 4.2: en el local aceptan tarjeta y transferencia; **no se confirmó efectivo**.
 - 4.3: se prepara sin exigir pago previo; en la modalidad local se cobra al entregar. El cobro en línea debe convivir con esta modalidad, sin pedir un segundo pago si ya fue confirmado.
