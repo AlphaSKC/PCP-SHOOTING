@@ -219,6 +219,7 @@ public sealed class PerfilesFactory : WebApplicationFactory<Program>
 {
     public static readonly Guid AdminId = Guid.NewGuid();
     public static readonly Guid RecepcionId = Guid.NewGuid();
+    public static readonly Guid BarraId = Guid.NewGuid();
     public static readonly Guid ClienteId = Guid.NewGuid();
     public static readonly Guid InactivoId = Guid.NewGuid();
     private readonly DbContextOptions<PcpShootingDbContext> options =
@@ -278,6 +279,7 @@ public sealed class IdentidadSimuladaHandler(
         {
             "admin" => PerfilesFactory.AdminId,
             "recepcion" => PerfilesFactory.RecepcionId,
+            "barra" => PerfilesFactory.BarraId,
             "cliente" => PerfilesFactory.ClienteId,
             "inactivo" => PerfilesFactory.InactivoId,
             _ => Guid.NewGuid()

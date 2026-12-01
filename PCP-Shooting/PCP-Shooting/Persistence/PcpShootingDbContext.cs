@@ -145,7 +145,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.Entity<PerfilUsuario>().Property(p => p.Telefono).HasMaxLength(30);
         modelBuilder.Entity<PerfilUsuario>().ToTable(table =>
         {
-            table.HasCheckConstraint("CK_Perfil_Rol", "\"Rol\" IN (0, 1, 2)");
+            table.HasCheckConstraint("CK_Perfil_Rol", "\"Rol\" IN (0, 1, 2, 3)");
             table.HasCheckConstraint("CK_Perfil_Nombre", "length(trim(\"Nombre\")) > 0");
         });
         modelBuilder.Entity<Producto>().ToTable(table =>

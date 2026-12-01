@@ -47,7 +47,7 @@ Se desbloquea el diseño de cupo por persona, inscripciones múltiples, apartado
 
 ### Aclaración de Kevin · 30 nov 2026 · reglas acordadas, pendientes de implementar
 
-**Estado de implementación al 1 dic:** A02 aparta inventario al aceptar y lo consume al entregar; **A03 ya resuelve no recogidos por merma/reintegración**, con pago preservado, historial y reintentos. Migraciones aplicadas; [contrato A03](NO-RECOGIDOS-ALIMENTOS.md). Rol Barra sigue pendiente; A01 continúa apagado. Las reglas siguientes conservan su origen como decisiones del 30 nov.
+**Estado de implementación al 1 dic:** A02 aparta inventario al aceptar y lo consume al entregar; A03 resuelve no recogidos por merma/reintegración; **A04 incorpora el rol Barra limitado** a esas operaciones y cocina, sin cobro/mostrador ni permisos generales de Recepción. Migraciones aplicadas; [contrato y permisos de Barra](ROL-BARRA.md). API por publicar/frontend por integrar; A01 continúa apagado. Las reglas siguientes conservan su origen como decisiones del 30 nov.
 
 Se mantiene preparar sin pago previo y **cobrar al entregar**. Kevin corrigió expresamente su propuesta intermedia de preparar solo tras pagar; esa propuesta no se aplica.
 

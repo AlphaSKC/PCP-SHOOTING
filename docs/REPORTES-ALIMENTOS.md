@@ -7,7 +7,7 @@
 
 Se utiliza una ruta propia porque el estado de cocina, el cobro, la entrega y las visitas sin cuenta no caben en el contrato anterior de pedidos. Thiago debe añadir esta fuente al panel de reportes; no se modifica el frontend en esta entrega. No sumar importes de ambos orígenes como si fueran órdenes nuevas: durante la transición una compra debe registrarse en un único flujo. La API no puede identificar dos registros independientes de la misma compra ni conciliarlos automáticamente.
 
-Ambas rutas requieren **Administrador activo**, con JWT: 401 sin sesión, 403 Cliente/Recepción/inactivo. No se otorgan permisos al futuro rol Barra. Lectura disponible aunque `Alimentos:OrdenesHabilitadas=false`; no activa escrituras, modifica inventario ni registra auditoría de cambios.
+Ambas rutas requieren **Administrador activo**, con JWT: 401 sin sesión, 403 Cliente/Recepción/Barra/inactivo. A04 no concede acceso a reportes a Barra. Lectura disponible aunque `Alimentos:OrdenesHabilitadas=false`; no activa escrituras, modifica inventario ni registra auditoría de cambios.
 
 ## Filtros
 

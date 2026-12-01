@@ -2,7 +2,7 @@
 
 ## Acción operativa
 
-`POST /api/administracion/ordenes-alimentos/{id}/no-recogido`, con JWT de Administrador/Recepción activos y el módulo de alimentos habilitado. Sin sesión 401; Cliente/inactivo 403; módulo apagado 503. **El rol Barra aún está pendiente**: no se le conceden permisos de Recepción ni se crea un rol en este bloque. La implementación de Barra ampliará esta operación con su alcance limitado.
+`POST /api/administracion/ordenes-alimentos/{id}/no-recogido`, con JWT de Administrador/Recepción/**Barra** activos y el módulo de alimentos habilitado. Sin sesión 401; Cliente/inactivo 403; módulo apagado 503. **A04, 1 dic:** Barra ya puede usar esta operación y las acciones de cocina/entrega, con permiso específico; no recibe cobro/mostrador ni permisos generales de Recepción. [Asignación y matriz de permisos](ROL-BARRA.md).
 
 El personal declara manualmente que una orden abierta no fue recogida y decide el destino de **todas sus unidades**. Puede resolver desde Recibido, EnPreparacion o Listo, pagada o sin pagar; no se inventa un plazo automático de recogida. No se permite resolver una orden Entregada ni volver a resolver una NoRecogido. No hay cancelación por el cliente, entrega parcial ni reapertura.
 
@@ -69,4 +69,4 @@ Enviar ruta/cuerpo anteriores con una clave de operación estable para reintento
 
 Migración **`20261201155432_NoRecogidosAlimentos` aplicada en Supabase**: nuevo estado 4 y operación NoRecogido, fecha/actor/motivo en la orden, FK Restrict al actor, cantidades con default cero y restricciones de distribución. Órdenes anteriores conservan datos/pagos/apartados y no se cierran automáticamente. Mismas tablas privadas/RLS de A01, sin bucket ni secretos nuevos.
 
-Alimentos sigue desactivado en producción. Pendiente publicar API, conectar las opciones por Thiago y crear el rol Barra limitado. La pregunta de faltantes en órdenes aceptadas/pagadas y el horario conservan su estado pendiente. Esta ruta no sustituye esa definición ni activa reembolsos o sustituciones. No se hicieron órdenes, cobros ni movimientos reales del cliente para probarla.
+Alimentos sigue desactivado en producción. Pendiente publicar API y conectar las opciones y el rol Barra por Thiago. La pregunta de faltantes en órdenes aceptadas/pagadas y el horario conservan su estado pendiente. Esta ruta no sustituye esa definición ni activa reembolsos o sustituciones. No se hicieron órdenes, cobros ni movimientos reales del cliente para probarla.

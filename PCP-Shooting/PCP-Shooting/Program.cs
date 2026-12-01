@@ -110,6 +110,8 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser().AddRequirements(new AccesoPerfilRequirement()));
     options.AddPolicy("Administrador", policy =>
         policy.RequireAuthenticatedUser().AddRequirements(new AccesoPerfilRequirement(RolUsuario.Administrador)));
+    options.AddPolicy("OperacionAlimentos", policy => policy.RequireAuthenticatedUser()
+        .AddRequirements(new AccesoPerfilRequirement(RolUsuario.Administrador,RolUsuario.Recepcion,RolUsuario.Barra)));
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAdministracionService, AdministracionService>();

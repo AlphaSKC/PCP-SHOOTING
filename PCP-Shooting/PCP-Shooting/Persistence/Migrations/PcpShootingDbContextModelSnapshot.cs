@@ -2256,7 +2256,7 @@ namespace PCP_Shooting.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Perfil_Nombre", "length(trim(\"Nombre\")) > 0");
 
-                            t.HasCheckConstraint("CK_Perfil_Rol", "\"Rol\" IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_Perfil_Rol", "\"Rol\" IN (0, 1, 2, 3)");
                         });
                 });
 
