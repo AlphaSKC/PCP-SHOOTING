@@ -9,6 +9,35 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj) : IReportesService
 {
+    public async Task<ReporteOrdenesAlimentos> OrdenesAlimentosAsync(FiltroReporteOrdenesAlimentos filtro,bool exportar,CancellationToken ct)
+    {
+        Validar(filtro);
+        var ordenes=db.Set<OrdenAlimentos>().AsNoTracking();
+        if(filtro.UsuarioId.HasValue) ordenes=ordenes.Where(o=>o.ClienteId==filtro.UsuarioId);
+        if(filtro.EsMostrador.HasValue) ordenes=ordenes.Where(o=>o.EsMostrador==filtro.EsMostrador);
+        if(filtro.Pagada.HasValue) ordenes=ordenes.Where(o=>(o.PagoConfirmadoEnUtc!=null)==filtro.Pagada);
+        if(filtro.Estado.HasValue) ordenes=ordenes.Where(o=>o.Estado==filtro.Estado);
+        if(filtro.MetodoCobro.HasValue) ordenes=ordenes.Where(o=>o.MetodoCobro==filtro.MetodoCobro);
+        var fechadas=ordenes.Select(o=>new{o,fecha=filtro.Fecha==FechaReporteAlimentos.Cobro ? o.PagoConfirmadoEnUtc : filtro.Fecha==FechaReporteAlimentos.Entrega ? o.EntregadaEnUtc : filtro.Fecha==FechaReporteAlimentos.NoRecogido ? o.NoRecogidoEnUtc : (DateTime?)o.CreadaEnUtc}).Where(x=>x.fecha!=null);
+        if(filtro.DesdeUtc.HasValue) fechadas=fechadas.Where(x=>x.fecha>=filtro.DesdeUtc.Value.UtcDateTime);
+        if(filtro.HastaUtc.HasValue) fechadas=fechadas.Where(x=>x.fecha<filtro.HastaUtc.Value.UtcDateTime);
+        var partidas=fechadas.SelectMany(x=>x.o.Detalles,(x,d)=>new{x.o,x.fecha,d});
+        if(filtro.ProductoId.HasValue) partidas=partidas.Where(x=>x.d.ProductoId==filtro.ProductoId);
+        // Sumar partidas, no el total de la orden repetido por cada alimento.
+        var confirmado=await partidas.Where(x=>x.o.PagoConfirmadoEnUtc!=null).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
+        var entregado=await partidas.Where(x=>x.o.Estado==EstadoOrdenAlimentos.Entregado).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
+        var pendiente=await partidas.Where(x=>x.o.PagoConfirmadoEnUtc==null && x.o.Estado!=EstadoOrdenAlimentos.NoRecogido).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
+        var unidadesMerma=await partidas.SumAsync(x=>(long?)x.d.CantidadMerma,ct)??0;
+        var unidadesReintegradas=await partidas.SumAsync(x=>(long?)x.d.CantidadReintegrada,ct)??0;
+        var valorMerma=await partidas.SumAsync(x=>(decimal?)(x.d.CantidadMerma*x.d.PrecioUnitario),ct)??0m;
+        var filas=partidas.OrderByDescending(x=>x.fecha).ThenBy(x=>x.o.Id).ThenBy(x=>x.d.Id)
+            .Select(x=>new OrdenAlimentosReporte(x.d.Id,x.o.Id,x.o.ClienteId,x.o.NombreRecogida,x.o.EsMostrador,
+                x.d.ProductoId,x.d.Sku,x.d.Nombre,x.o.CreadaEnUtc,x.o.Estado,x.o.PagoConfirmadoEnUtc!=null,
+                x.o.MetodoCobro,x.o.PagoConfirmadoEnUtc,x.o.EntregadaEnUtc,x.d.Cantidad,x.d.PrecioUnitario,x.d.Cantidad*x.d.PrecioUnitario,x.o.NoRecogidoEnUtc,x.d.CantidadMerma,x.d.CantidadReintegrada));
+        var pagina=await CrearAsync(filas,filtro,exportar,confirmado,ct);
+        return new(pagina.Datos,confirmado,entregado,pendiente,unidadesMerma,unidadesReintegradas,valorMerma);
+    }
+
     public async Task<Reporte<AlimentoReporte>> AlimentosAsync(FiltroReporteAlimentos filtro, bool exportar, CancellationToken ct)
     {
         Validar(filtro);

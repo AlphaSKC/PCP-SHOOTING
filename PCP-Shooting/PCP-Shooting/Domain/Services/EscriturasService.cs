@@ -42,7 +42,7 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             Exigir(producto is not null, 404, "Producto inexistente.");
             if(producto!.Categoria!=datos.Categoria)
                 Exigir(!await db.Set<DetalleOrdenAlimentos>().AnyAsync(d=>d.ProductoId==producto.Id &&
-                    db.Set<OrdenAlimentos>().Any(o=>o.Id==d.OrdenId && o.Estado!=EstadoOrdenAlimentos.Entregado),ct),
+                    db.Set<OrdenAlimentos>().Any(o=>o.Id==d.OrdenId && o.Estado!=EstadoOrdenAlimentos.Entregado && o.Estado!=EstadoOrdenAlimentos.NoRecogido),ct),
                     409,"No se puede cambiar la categoría de un producto con órdenes de alimentos sin entregar.");
             Exigir(datos.Categoria == CategoriaProducto.Consumible || !await db.ConsumiblesPaquete.AnyAsync(c => c.ProductoId == producto!.Id, ct),
                 409, "No se puede cambiar la categoría de un consumible asociado a paquetes.");
@@ -290,8 +290,9 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
         return pedido!;
     }
 
-    private Task<long> Existencia(Guid productoId, CancellationToken ct, TallaPlayera? talla = null,Guid? opcionId=null) =>
-        db.MovimientosInventario.Where(m => m.ProductoId == productoId && m.Talla == talla && m.OpcionId==opcionId).SumAsync(m => (long)m.VariacionCantidad, ct);
+    private async Task<long> Existencia(Guid productoId, CancellationToken ct, TallaPlayera? talla = null,Guid? opcionId=null) =>
+        (await db.MovimientosInventario.Where(m => m.ProductoId == productoId && m.Talla == talla && m.OpcionId==opcionId).SumAsync(m => (long?)m.VariacionCantidad, ct)??0)-
+        (talla is null && opcionId is null ? await db.Set<DetalleOrdenAlimentos>().Where(d=>d.ProductoId==productoId).SumAsync(d=>(long?)d.CantidadApartada,ct)??0 : 0);
 
     private async Task<OpcionProducto?> SeleccionarOpcion(Producto producto,Guid? id,CancellationToken ct,bool venta)
     {

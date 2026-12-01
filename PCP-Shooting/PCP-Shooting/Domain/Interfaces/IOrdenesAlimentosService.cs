@@ -10,4 +10,5 @@ public interface IOrdenesAlimentosService
     Task<OrdenAlimentosConsulta> CambiarEstadoAsync(Guid actor,Guid id,CambiarEstadoOrdenAlimentos datos,CancellationToken ct);
     Task<OrdenAlimentosConsulta> CobrarAsync(Guid actor,Guid id,RegistrarCobroAlimentos datos,CancellationToken ct);
     Task<OrdenAlimentosConsulta> EntregarAsync(Guid actor,Guid id,MutacionOrdenAlimentos datos,CancellationToken ct);
+    Task<OrdenAlimentosConsulta> ResolverNoRecogidoAsync(Guid actor,Guid id,ResolverNoRecogidoAlimentos datos,CancellationToken ct);
 }

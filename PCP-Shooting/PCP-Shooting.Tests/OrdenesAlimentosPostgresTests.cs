@@ -39,6 +39,10 @@ public sealed class OrdenesAlimentosPostgresTests(PostgresEscriturasFixture fixt
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosInventario\" DROP COLUMN \"DetalleOrdenAlimentosId\"; DROP TABLE \"OperacionesOrdenAlimentos\",\"DetallesOrdenAlimentos\",\"OrdenesAlimentos\"");
             foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new BaseOrdenesAlimentos().UpOperations,db.Model))
                 await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+            foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new ApartadosInventarioAlimentos().UpOperations,db.Model))
+                await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+            foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new NoRecogidosAlimentos().UpOperations,db.Model))
+                await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
             Assert.Equal(3,await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                 WHERE n.nspname=current_schema() AND c.relname IN ('OrdenesAlimentos','DetallesOrdenAlimentos','OperacionesOrdenAlimentos')

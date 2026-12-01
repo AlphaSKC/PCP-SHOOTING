@@ -11,7 +11,7 @@ El emisor configurado es https://itucrxtwphlecugsbauf.supabase.co/auth/v1. Su en
 3. Si devuelve 404, crear el perfil con PUT /api/perfiles/yo y el cuerpo con nombre y telefono.
 4. Leer rol y activo de la respuesta de la API.
 
-Los roles salen como texto Cliente, Recepcion o Administrador. Se conservan los identificadores internos 0, 2 y 1 respectivamente. El mapeo del frontend existente reconoce estos nombres. El rol del perfil propio lo controla el servidor. Las actualizaciones públicas de nombre y teléfono conservan el rol y estado existentes.
+Los roles salen como texto Cliente, Recepcion, Administrador o **Barra** (A04, 1 dic). Se conservan los identificadores internos 0, 2 y 1 y se añade Barra=3. Thiago debe incorporar Barra al selector, tipos y navegación del frontend; no se modificó frontend en A04. El rol del perfil propio lo controla el servidor. Las actualizaciones públicas de nombre y teléfono conservan el rol y estado existentes. [Asignación y permisos exactos de Barra](ROL-BARRA.md).
 
 Una respuesta 401 indica un token inválido o ausente. Una respuesta 403 indica que falta permiso o que el perfil está desactivado. El 404 del primer acceso indica que falta crear el perfil.
 

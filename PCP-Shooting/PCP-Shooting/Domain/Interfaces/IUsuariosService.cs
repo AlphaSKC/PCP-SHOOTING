@@ -8,7 +8,8 @@ public enum RolUsuario
 {
     Cliente = 0,
     Administrador = 1,
-    Recepcion = 2
+    Recepcion = 2,
+    Barra = 3
 }
 
 public sealed record UsuarioActual(Guid Id, RolUsuario Rol);

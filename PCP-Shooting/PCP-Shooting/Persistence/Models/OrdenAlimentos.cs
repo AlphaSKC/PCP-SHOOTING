@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace PCP_Shooting.Persistence.Models;
 
 [JsonConverter(typeof(JsonStringEnumConverter<EstadoOrdenAlimentos>))]
-public enum EstadoOrdenAlimentos { Recibido=0, EnPreparacion=1, Listo=2, Entregado=3 }
+public enum EstadoOrdenAlimentos { Recibido=0, EnPreparacion=1, Listo=2, Entregado=3, NoRecogido=4 }
 [JsonConverter(typeof(JsonStringEnumConverter<MetodoCobroAlimentos>))]
 public enum MetodoCobroAlimentos { Tarjeta=0, Transferencia=1 }
 
@@ -24,6 +24,9 @@ public sealed class OrdenAlimentos
     public DateTime? EnPreparacionEnUtc { get; set; }
     public DateTime? ListaEnUtc { get; set; }
     public DateTime? EntregadaEnUtc { get; set; }
+    public DateTime? NoRecogidoEnUtc { get; set; }
+    public Guid? ResueltoPorId { get; set; }
+    public string? MotivoNoRecogido { get; set; }
     public DateTime? PagoConfirmadoEnUtc { get; set; }
     public decimal ImporteConfirmado { get; set; }
     public MetodoCobroAlimentos? MetodoCobro { get; set; }
@@ -33,6 +36,9 @@ public sealed class OrdenAlimentos
 
 public sealed class DetalleOrdenAlimentos
 {
+    public int CantidadApartada { get; set; }
+    public int CantidadMerma { get; set; }
+    public int CantidadReintegrada { get; set; }
     public Guid Id { get; set; }
     public Guid OrdenId { get; set; }
     public Guid ProductoId { get; set; }

@@ -4,17 +4,25 @@ Implementada el 27 nov 2026. Este módulo separa la preparación de la confirmac
 
 ## Activación y alcance
 
-**Actualización acordada con Kevin · 30 nov (todavía sin implementar):** conservar cobro al entregar, apartar unidades durante preparación/entrega y permitir a un nuevo rol limitado Barra resolver pedidos no recogidos por partida/cantidad como Merma o Reintegrar a disponibles. En pedidos mixtos la decisión es por producto, no obligatoriamente para toda la orden. Merma descuenta físicamente; reintegrar solo libera unidades apartadas, sin duplicar stock. Cada resolución debe ser auditada y ejecutarse una sola vez; no altera el pago ni autoriza reembolsos. El frontend debe presentar las opciones; implementación backend y conexión por Thiago pendientes. [Reglas y alcance del rol](DEFINICIONES-CLIENTE-2026-11-27.md#aclaración-de-kevin--30-nov-2026--reglas-acordadas-pendientes-de-implementar).
+**Actualización acordada con Kevin · 30 nov:** conservar cobro al entregar, apartar unidades durante preparación/entrega y permitir a un nuevo rol limitado Barra resolver pedidos no recogidos por partida/cantidad como Merma o Reintegrar a disponibles. **A02/A03/A04 implementados el 1 dic:** apartados, no recogidos y [rol Barra limitado](ROL-BARRA.md). En pedidos mixtos se decide por producto/cantidad sin alterar el pago ni autorizar reembolsos. [Contrato A03 y flujo para Thiago](NO-RECOGIDOS-ALIMENTOS.md).
 
-La propuesta intermedia de preparar únicamente después de pagar fue corregida por Kevin y queda descartada. El código descrito debajo sigue siendo la base actual: aún no aparta stock, no tiene resolución de no recogidos ni rol Barra. Faltantes de pedidos aceptados/pagados siguen pendientes de la respuesta del cliente (pregunta 2). No se habilitó el módulo ni se cambió Azure.
+La propuesta intermedia de preparar únicamente después de pagar fue corregida por Kevin y queda descartada. El código aparta stock al aceptar, resuelve no recogidos y permite su operación a Barra con alcance limitado. Faltantes de pedidos aceptados/pagados siguen pendientes de la respuesta del cliente (pregunta 2). No se habilitó el módulo ni se cambió Azure.
 
 **Desactivado para producción por defecto:** `Alimentos:OrdenesHabilitadas=false` en appsettings. Las escrituras devuelven 503 mientras está desactivado. En pruebas controladas se activa con `Alimentos__OrdenesHabilitadas=true` (reiniciar la aplicación según el entorno). No se activó en Azure ni se modificaron User Secrets para habilitarlo.
 
-La activación operativa requiere resolver OQ-05: protección de existencias mientras se preparan órdenes, tratamiento de faltantes/no recogidos y acceso de barra. Crear comprueba las existencias actuales **sin apartarlas ni descontarlas**; entregar vuelve a comprobarlas. Esto impide entregar por encima de existencias, pero **no garantiza stock a todas las solicitudes aceptadas para preparar**. No se inventó una regla de reservas de stock, sustituciones, cancelaciones o reembolsos. La bandera es de habilitación del módulo, no un horario de cocina ni un botón diario de apertura/cierre.
+La activación operativa sigue pendiente de OQ-05: resolver faltantes y comprobar el recorrido real con frontend/personal. Crear comprueba la disponibilidad y **aparta** todas las partidas en la misma transacción, sin generar salida física ni confirmar pago. Entregar usa el apartado propio y descuenta una sola vez; A03 permite cerrar como NoRecogido y distribuir merma/reintegración. La bandera es de habilitación del módulo, no un horario de cocina ni un botón diario de apertura/cierre; apagarla no libera apartados existentes.
 
 La carta pública y las lecturas de órdenes siguen disponibles con sus permisos. No se exige reserva para pedir alimentos. Las órdenes web requieren cuenta activa; Recepción puede crear una orden local para un cliente registrado o para una visita sin cuenta, identificada por nombre de recogida. No hay pedidos web anónimos ni entrega en la línea de tiro.
 
 ## Rutas
+
+### F26 · Consulta pública de habilitación · 1 dic 2026
+
+`GET /api/ordenes-alimentos/estado` devuelve **200** con `{ "habilitadas": false }` o `{ "habilitadas": true }`. Es pública, sin cuenta ni Bearer; solo expone ese booleano. Usa la misma opción `Alimentos:OrdenesHabilitadas` que comprueban las escrituras, sin consultar pedidos, perfiles ni inventario, y responde con `Cache-Control: no-store`. No es una comprobación de salud, de stock, de horario ni de disponibilidad bancaria.
+
+No activa/desactiva el módulo: en Azure se mantiene la configuración actual y siguen pendientes los faltantes y la comprobación operativa antes de habilitar A01. Barra ya está implementado en A04. Si se cambia la variable del entorno, reiniciar la aplicación para que lectura y escrituras usen el mismo valor. F26 no requiere migración ni secretos nuevos.
+
+**Para Thiago:** reemplazar el POST inválido que detecta 503/400 por este GET. Si devuelve false, mostrar solo la carta y el aviso del panel; si true, puede ofrecer el flujo de pedidos con sus permisos actuales. Un error de red no equivale a false: mostrar que no se pudo comprobar el estado. Crear/cambiar/cobrar/entregar mantienen sus validaciones y pueden rechazar una operación aunque antes se haya leído true. Sin cambios de frontend en F26; pendiente publicar API y conectar esta lectura.
 
 Las rutas nuevas son independientes de `/api/alimentos/{sku}` para no reservar ni romper un SKU llamado `ordenes`.
 
@@ -29,8 +37,9 @@ Las rutas nuevas son independientes de `/api/alimentos/{sku}` para no reservar n
 | POST `/api/administracion/ordenes-alimentos/{id}/estado` | Avanza a EnPreparacion o Listo. |
 | POST `/api/administracion/ordenes-alimentos/{id}/cobro` | Registra el cobro local completo confirmado por el operador. |
 | POST `/api/administracion/ordenes-alimentos/{id}/entrega` | Entrega y descuenta inventario una sola vez. |
+| POST `/api/administracion/ordenes-alimentos/{id}/no-recogido` | A03: cierra una orden abierta con merma/reintegración por partida; Administrador/Recepción, sin modificar pago. [Cuerpo, reintentos y permisos](NO-RECOGIDOS-ALIMENTOS.md). |
 
-El rol Barra no se creó ni obtiene permisos por equivalencia. Todas las lecturas llevan `Cache-Control: no-store`. Los filtros son `pagina` (1 por defecto), `tamanoPagina` (20, máximo 100), `estado`, `pagada`, `desdeUtc` inclusivo y `hastaUtc` exclusivo sobre la fecha de creación. Orden por creación descendente y UUID como desempate. Estados, fechas y paginación inválidos devuelven 400. Respuesta paginada habitual `{ elementos, total, pagina, tamanoPagina }`.
+**A04:** Barra puede consultar bandeja/detalle operativos y preparar, marcar Listo, entregar o resolver no recogidos. No puede crear mostrador ni cobrar; esas dos rutas siguen limitadas a Administrador/Recepción. No obtiene gestión de carta/inventario ni permisos generales de Recepción. `referenciaCobro` se oculta para Barra, incluyendo reintentos. [Contrato por rol y conexión frontend](ROL-BARRA.md). Todas las lecturas llevan `Cache-Control: no-store`. Los filtros son `pagina` (1 por defecto), `tamanoPagina` (20, máximo 100), `estado`, `pagada`, `desdeUtc` inclusivo y `hastaUtc` exclusivo sobre la fecha de creación. Orden por creación descendente y UUID como desempate. Estados, fechas y paginación inválidos devuelven 400. Respuesta paginada habitual `{ elementos, total, pagina, tamanoPagina }`.
 
 ## Alta
 
@@ -82,6 +91,29 @@ Solo `Tarjeta` o `Transferencia`. Importe exacto del total, sin pagos parciales 
 
 Hasta completar el flujo no se puede cambiar la categoría de sus productos. Ocultar un producto o cambiar su precio no cancela las órdenes existentes. F22 bloquea el borrado de productos con partidas de estas órdenes, cualquiera que sea su estado.
 
+## A02 · Apartados de inventario · 1 dic 2026
+
+Cada partida incluye **`cantidadApartada`** en el detalle/listado de orden. Al crear una orden web o de mostrador, disponibilidad = saldo físico de movimientos − suma de CantidadApartada de todas las órdenes del producto. Si falta alguna partida, se rechaza la orden completa con 409. La operación de creación es Serializable e idempotente: repetir idOperacion no aparta de nuevo ni restaura el apartado de una orden ya entregada.
+
+Preparar, marcar Listo y registrar cobro conservan el apartado. Cada mutación verifica saldo físico menos apartados de **otras órdenes**, para no rechazar la entrega del dueño del apartado cuando disponible para nuevas ventas sea cero. Entregar deja CantidadApartada en cero y registra las salidas físicas en la misma transacción que el estado/operación/auditoría. Con diez unidades, tres apartadas y una entrega de esas tres: antes físico 10/apartado 3/disponible 7; después físico 7/apartado 0/disponible 7. No se descuenta dos veces.
+
+Los ajustes manuales y las ventas/pagos del flujo anterior `/api/pedidos` también descuentan apartados al validar disponibilidad; no pueden consumir las unidades reservadas. Esto incluye confirmaciones procesadas por Mercado Pago mediante el servicio común. La importación F30 no admite alimentos y no modifica estos saldos. No se protegen frente a pérdidas físicas no registradas ni escritura administrativa directa fuera de la API: si se detecta un faltante al continuar, responde 409, conserva el pago/orden y exige revisión; no inventa sustituciones ni reembolsos.
+
+### Lecturas para frontend
+
+- `/api/alimentos`, su detalle y el catálogo público reutilizado muestran `existencia` **disponible para nuevos pedidos** y `agotado` acorde al apartado. No cambian campos ni rutas.
+- `/api/inventario` y `/api/reportes/inventario` conservan `existencia` **física**, y añaden `apartada` y `disponible`. El CSV de inventario añade esas dos columnas al final. Filtros ConExistencias/BajoMinimo y las alertas conservan su significado de saldo físico; no cambian silenciosamente a disponibilidad.
+- `/api/inventario/{id}/existencia` mantiene su número de existencia física; los movimientos siguen mostrando únicamente entradas/salidas/ajustes físicos. Un apartado no se presenta como salida ni como cobro.
+- La orden añade `cantidadApartada` por partida (cero tras entrega); permisos actuales conservados. El frontend debe distinguir estos saldos y recargar la carta/inventario tras operar; no se modificó frontend aquí.
+
+### Migración, órdenes anteriores y límites
+
+Migración **`20261201154233_ApartadosInventarioAlimentos` aplicada en Supabase**: campo entero con valor predeterminado cero, CHECK entre cero y Cantidad e índice por producto con apartados positivos. Tablas, RLS y permisos privados de A01 conservados. Sin nuevos secretos/bucket.
+
+Las órdenes anteriores conservan sus partidas con apartado cero; **no se asigna stock automáticamente ni se inventan movimientos para órdenes antiguas**. Al avanzar estado, cobrar o entregar se intenta conseguir el apartado completo en esa transacción. Si no alcanza devuelve 409 sin confirmar el cobro ni avanzar. Antes de habilitar el módulo, revisar órdenes abiertas anteriores y coordinar la publicación de todos los escritores de stock; una API antigua no conoce esta protección.
+
+No hay vencimiento automático del apartado ni cancelación por el cliente. **A03 agrega resolución de no recogidos, merma y reintegración** mediante su operación validada, no edición directa de cantidades. Ocultar un producto o apagar A01 no libera apartados. F27 expone las métricas comerciales y las unidades resueltas, sin registrar apartados como venta ni merma. El módulo sigue apagado para producción.
+
 ## Persistencia y límites de la entrega
 
 Entidades en Persistence/Models: `OrdenAlimentos`, `DetalleOrdenAlimentos`, `OperacionOrdenAlimentos`. Relaciones Restrict, totales/precios decimal(12,2), comprobaciones de estado/pago/entrega y UUID de versión. `MovimientoInventario.DetalleOrdenAlimentosId` es nullable para conservar los movimientos existentes, con FK e índice único para evitar dos descuentos de la misma partida. Las tablas nuevas tienen RLS y permisos directos revocados para `anon` y `authenticated`. Auditoría por solicitud, actor, entidad y campos.
@@ -90,4 +122,4 @@ Migración `20261128030835_BaseOrdenesAlimentos` aplicada en Supabase. No se cre
 
 **El flujo anterior de `/api/pedidos` permanece separado:** sigue admitiendo sus ventas alimenticias existentes y descuenta al confirmar pago. Este desarrollo no migra pedidos antiguos ni redirige el carrito automáticamente. Antes de activar A01, Thiago/equipo deben conectar alimentos a las rutas nuevas y acordar la transición de pedidos anteriores/mixtos, evitando crear la misma compra en ambos sistemas.
 
-El reporte actual F15 sigue incluyendo partidas alimenticias de pedidos generales; **no agrega todavía estas órdenes de cocina**. No se da por completo el módulo comercial de alimentos. Siguen pendientes: pago online, protección del stock durante preparación, resolución de faltantes y no recogidos, permisos de barra, horarios/subcategorías, política visible y métricas/reportes propios. Frontend a cargo de Thiago; no se modificó en este bloque.
+El reporte F15 `/api/reportes/alimentos` sigue incluyendo solo partidas alimenticias de pedidos generales. **F27, 1 dic: implementado un reporte propio `/api/reportes/ordenes-alimentos`**, con cobros, entregas, pendientes, snapshots, filtros y CSV; A03 añade no recogidos, unidades de merma/reintegradas y valoración de merma a precio de venta histórico. [Contrato y significado de totales](REPORTES-ALIMENTOS.md). No une ni duplica ambos flujos; Thiago debe conectar la fuente y sus métricas. No se da por completo el módulo comercial de alimentos. Siguen pendientes: pago online, resolución de faltantes, horarios/subcategorías y política visible. Apartados/disponibilidad se exponen en inventario. Rol Barra implementado en A04, por conectar en frontend; no se modificó frontend en estos bloques.

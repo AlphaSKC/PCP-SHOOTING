@@ -11,7 +11,8 @@ public sealed class OrdenesAlimentosConfiguration : IEntityTypeConfiguration<Ord
     {
         b.ToTable("OrdenesAlimentos",t=>
         {
-            t.HasCheckConstraint("CK_OrdenAlimentos_Estado","\"Estado\" IN (0,1,2,3)");
+            t.HasCheckConstraint("CK_OrdenAlimentos_Estado","\"Estado\" IN (0,1,2,3,4)");
+            t.HasCheckConstraint("CK_OrdenAlimentos_NoRecogido","(\"Estado\"=4 AND \"NoRecogidoEnUtc\" IS NOT NULL AND \"ResueltoPorId\" IS NOT NULL AND \"MotivoNoRecogido\" IS NOT NULL AND length(trim(\"MotivoNoRecogido\"))>0) OR (\"Estado\"<>4 AND \"NoRecogidoEnUtc\" IS NULL AND \"ResueltoPorId\" IS NULL AND \"MotivoNoRecogido\" IS NULL)");
             t.HasCheckConstraint("CK_OrdenAlimentos_Total","\"Total\" > 0 AND \"ImporteConfirmado\" >= 0 AND \"ImporteConfirmado\" <= \"Total\"");
             t.HasCheckConstraint("CK_OrdenAlimentos_Pago","(\"PagoConfirmadoEnUtc\" IS NULL AND \"ImporteConfirmado\"=0 AND \"MetodoCobro\" IS NULL AND \"ReferenciaCobro\" IS NULL) OR (\"PagoConfirmadoEnUtc\" IS NOT NULL AND \"ImporteConfirmado\"=\"Total\" AND \"MetodoCobro\" IN (0,1) AND \"MetodoCobro\" IS NOT NULL AND length(trim(\"ReferenciaCobro\"))>0 AND \"ReferenciaCobro\" IS NOT NULL)");
             t.HasCheckConstraint("CK_OrdenAlimentos_Entrega","(\"Estado\"=3 AND \"EntregadaEnUtc\" IS NOT NULL AND \"PagoConfirmadoEnUtc\" IS NOT NULL) OR (\"Estado\"<>3 AND \"EntregadaEnUtc\" IS NULL)");
@@ -22,6 +23,8 @@ public sealed class OrdenesAlimentosConfiguration : IEntityTypeConfiguration<Ord
         b.Property(o=>o.SolicitudHash).HasMaxLength(64); b.Property(o=>o.ReferenciaCobro).HasMaxLength(150);
         b.Property(o=>o.Total).HasPrecision(12,2); b.Property(o=>o.ImporteConfirmado).HasPrecision(12,2);
         b.Property(o=>o.Version).IsConcurrencyToken();
+        b.Property(o=>o.MotivoNoRecogido).HasMaxLength(500);
+        b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(o=>o.ResueltoPorId);
         b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(o=>o.ClienteId);
         b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(o=>o.CreadaPorId);
         b.HasMany(o=>o.Detalles).WithOne().HasForeignKey(d=>d.OrdenId);
@@ -33,15 +36,20 @@ public sealed class OrdenesAlimentosConfiguration : IEntityTypeConfiguration<Ord
         {
             t.HasCheckConstraint("CK_DetalleAlimentos_Cantidad","\"Cantidad\" BETWEEN 1 AND 100");
             t.HasCheckConstraint("CK_DetalleAlimentos_Precio","\"PrecioUnitario\">0");
+            t.HasCheckConstraint("CK_DetalleAlimentos_Apartada","\"CantidadApartada\" BETWEEN 0 AND \"Cantidad\"");
+            t.HasCheckConstraint("CK_DetalleAlimentos_Resolucion","\"CantidadMerma\">=0 AND \"CantidadReintegrada\">=0 AND (\"CantidadMerma\"::bigint+\"CantidadReintegrada\" IN (0,\"Cantidad\")) AND (\"CantidadMerma\"+\"CantidadReintegrada\"=0 OR \"CantidadApartada\"=0)");
         });
         b.Property(d=>d.Sku).HasMaxLength(80); b.Property(d=>d.Nombre).HasMaxLength(200);
         b.Property(d=>d.PrecioUnitario).HasPrecision(12,2);
+        b.Property(d=>d.CantidadApartada).HasDefaultValue(0);
+        b.Property(d=>d.CantidadMerma).HasDefaultValue(0); b.Property(d=>d.CantidadReintegrada).HasDefaultValue(0);
+        b.HasIndex(d=>d.ProductoId).HasFilter("\"CantidadApartada\">0").HasDatabaseName("IX_DetallesAlimentos_ProductoApartado");
         b.HasOne<Producto>().WithMany().HasForeignKey(d=>d.ProductoId);
         b.HasIndex(d=>new{d.OrdenId,d.ProductoId}).IsUnique();
     }
     public void Configure(EntityTypeBuilder<OperacionOrdenAlimentos> b)
     {
-        b.ToTable("OperacionesOrdenAlimentos",t=>t.HasCheckConstraint("CK_OperacionAlimentos_Tipo","\"Tipo\" IN ('EnPreparacion','Listo','Cobro','Entrega')"));
+        b.ToTable("OperacionesOrdenAlimentos",t=>t.HasCheckConstraint("CK_OperacionAlimentos_Tipo","\"Tipo\" IN ('EnPreparacion','Listo','Cobro','Entrega','NoRecogido')"));
         b.Property(o=>o.Tipo).HasMaxLength(20); b.Property(o=>o.SolicitudHash).HasMaxLength(64);
         b.HasOne<OrdenAlimentos>().WithMany().HasForeignKey(o=>o.OrdenId);
         b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(o=>o.ActorId);

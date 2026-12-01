@@ -47,6 +47,8 @@ Se desbloquea el diseño de cupo por persona, inscripciones múltiples, apartado
 
 ### Aclaración de Kevin · 30 nov 2026 · reglas acordadas, pendientes de implementar
 
+**Estado de implementación al 1 dic:** A02 aparta inventario al aceptar y lo consume al entregar; A03 resuelve no recogidos por merma/reintegración; **A04 incorpora el rol Barra limitado** a esas operaciones y cocina, sin cobro/mostrador ni permisos generales de Recepción. Migraciones aplicadas; [contrato y permisos de Barra](ROL-BARRA.md). API por publicar/frontend por integrar; A01 continúa apagado. Las reglas siguientes conservan su origen como decisiones del 30 nov.
+
 Se mantiene preparar sin pago previo y **cobrar al entregar**. Kevin corrigió expresamente su propuesta intermedia de preparar solo tras pagar; esa propuesta no se aplica.
 
 - Apartar las unidades del pedido aceptado mientras se prepara y hasta entregar/resolverlo, para que no se ofrezcan a otros pedidos. El apartado reduce la disponibilidad para nuevas ventas sin descontar dos veces: al entregar se libera el apartado y se registra la salida física una sola vez.
@@ -54,7 +56,7 @@ Se mantiene preparar sin pago previo y **cobrar al entregar**. Kevin corrigió e
 - Registrar el cierre como no recogido, operador, fecha y destino/cantidades de cada partida. La resolución del inventario no confirma pagos, no genera cobros automáticos ni reembolsos y conserva su historial de pago.
 - Crear un rol **Barra** con acceso limitado a alimentos: consultar las órdenes necesarias para prepararlas, avanzar estados, entregar y resolver no recogidos mediante esas opciones. No hereda el acceso general de Recepción. El registro del cobro sigue con los permisos existentes; Kevin no otorgó a Barra permisos de cobro, gestión de usuarios ni edición general del catálogo/inventario.
 
-**Pendiente de respuesta:** cómo resolver un producto faltante de una orden ya aceptada/pagada, incluidos sustituciones, diferencias de precio y rechazo de alternativa (pregunta 2 enviada al cliente). La interpretación del horario 4.5 también conserva la aclaración pendiente indicada debajo. Esta actualización registra decisiones de Kevin, no nuevas respuestas textuales del cliente ni funcionalidades ya implementadas. A01 permanece apagado y F26 pausado mientras se aclara este flujo.
+**Pendiente de respuesta:** cómo resolver un producto faltante de una orden ya aceptada/pagada, incluidos sustituciones, diferencias de precio y rechazo de alternativa (pregunta 2 enviada al cliente). La interpretación del horario 4.5 también conserva la aclaración pendiente indicada debajo. Esta actualización registra decisiones de Kevin, no nuevas respuestas textuales del cliente ni funcionalidades ya implementadas. A01 permanece apagado. F26 fue pausado durante la aclaración y se retomó el 1 dic como consulta de configuración, sin activar A01 ni implementar estas reglas.
 
 ### Respuestas originales recibidas · 27 nov
 

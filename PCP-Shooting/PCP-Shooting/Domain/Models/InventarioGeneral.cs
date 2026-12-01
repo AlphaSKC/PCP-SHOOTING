@@ -26,4 +26,7 @@ public sealed class FiltroInventario : FiltroAlertasInventario
 public sealed record ExistenciaProducto(
     Guid ProductoId, string Sku, string Nombre, CategoriaProducto Categoria,
     bool Activo, bool EsVendible, string? ImagenUrl,
-    long Existencia, int? StockMinimo, bool BajoMinimo, bool UsaTallas = false);
+    long Existencia, int? StockMinimo, bool BajoMinimo, bool UsaTallas = false,long Apartada=0)
+{
+    public long Disponible => Existencia-Apartada;
+}

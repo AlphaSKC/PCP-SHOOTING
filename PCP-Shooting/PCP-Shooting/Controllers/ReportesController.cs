@@ -13,6 +13,17 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReportesController(IReportesService reportes) : ControllerBase
 {
+    [HttpGet("ordenes-alimentos")]
+    public async Task<IActionResult> OrdenesAlimentos([FromQuery] FiltroReporteOrdenesAlimentos filtro,CancellationToken ct,
+        [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")
+    {
+        var reporte=await reportes.OrdenesAlimentosAsync(filtro,formato=="csv",ct);
+        if(formato!="csv") return Ok(reporte);
+        return Responder(new Reporte<OrdenAlimentosReporte>(reporte.Datos,reporte.ImporteConfirmado),formato,"ordenes-alimentos",
+            ["Id","OrdenId","FolioOrden","ClienteId","NombreRecogida","EsMostrador","ProductoId","Sku","NombreProducto","CreadaEnUtc","Estado","Pagada","MetodoCobro","PagoConfirmadoEnUtc","EntregadaEnUtc","Cantidad","PrecioUnitario","TotalPartida","NoRecogidoEnUtc","CantidadMerma","CantidadReintegrada"],
+            a=>[a.Id,a.OrdenId,a.FolioOrden,a.ClienteId,a.NombreRecogida,a.EsMostrador,a.ProductoId,a.Sku,a.NombreProducto,a.CreadaEnUtc,a.Estado,a.Pagada,a.MetodoCobro,a.PagoConfirmadoEnUtc,a.EntregadaEnUtc,a.Cantidad,a.PrecioUnitario,a.Total,a.NoRecogidoEnUtc,a.CantidadMerma,a.CantidadReintegrada]);
+    }
+
     [HttpGet("alimentos")]
     public async Task<IActionResult> Alimentos([FromQuery] FiltroReporteAlimentos filtro, CancellationToken ct,
         [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
@@ -67,8 +78,8 @@ public sealed class ReportesController(IReportesService reportes) : ControllerBa
         [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
     {
         var reporte = await reportes.InventarioAsync(filtro, formato == "csv", ct);
-        return Responder(reporte, formato, "inventario", ["ProductoId", "Sku", "Nombre", "Categoria", "Activo", "EsVendible", "Existencia", "StockMinimo", "BajoMinimo"],
-            p => [p.ProductoId, p.Sku, p.Nombre, p.Categoria, p.Activo, p.EsVendible, p.Existencia, p.StockMinimo, p.BajoMinimo]);
+        return Responder(reporte, formato, "inventario", ["ProductoId", "Sku", "Nombre", "Categoria", "Activo", "EsVendible", "Existencia", "StockMinimo", "BajoMinimo", "Apartada", "Disponible"],
+            p => [p.ProductoId, p.Sku, p.Nombre, p.Categoria, p.Activo, p.EsVendible, p.Existencia, p.StockMinimo, p.BajoMinimo,p.Apartada,p.Disponible]);
     }
 
     private IActionResult Responder<T>(Reporte<T> reporte, string formato, string nombre,

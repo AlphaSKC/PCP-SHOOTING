@@ -22,7 +22,8 @@ public sealed class UsuariosService : IUsuariosService
 
         var rol = principal.IsInRole(nameof(RolUsuario.Administrador))
             ? RolUsuario.Administrador
-            : principal.IsInRole(nameof(RolUsuario.Recepcion)) ? RolUsuario.Recepcion : RolUsuario.Cliente;
+            : principal.IsInRole(nameof(RolUsuario.Recepcion)) ? RolUsuario.Recepcion
+            : principal.IsInRole(nameof(RolUsuario.Barra)) ? RolUsuario.Barra : RolUsuario.Cliente;
 
         return new UsuarioActual(id, rol);
     }

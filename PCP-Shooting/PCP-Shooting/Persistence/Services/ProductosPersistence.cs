@@ -39,8 +39,8 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
     private IQueryable<ProductoCatalogo> ProyectarCatalogo(IQueryable<Producto> consulta) =>
         consulta.Select(p => new ProductoCatalogo(p.Id, p.Sku, p.Nombre, p.Descripcion,
             p.EsVendible, p.Precio, p.EspecificacionesTecnicas, p.Categoria, p.ImagenUrl, p.NotasMarkdown,
-            p.EsVendible ? db.MovimientosInventario.Where(m => m.ProductoId == p.Id).Sum(m => (long?)m.VariacionCantidad) ?? 0 : null,
-            p.EsVendible ? (db.MovimientosInventario.Where(m => m.ProductoId == p.Id).Sum(m => (long?)m.VariacionCantidad) ?? 0) <= 0 : null,
+            p.EsVendible ? (db.MovimientosInventario.Where(m => m.ProductoId == p.Id).Sum(m => (long?)m.VariacionCantidad) ?? 0)-(db.Set<DetalleOrdenAlimentos>().Where(d=>d.ProductoId==p.Id).Sum(d=>(long?)d.CantidadApartada)??0) : null,
+            p.EsVendible ? (db.MovimientosInventario.Where(m => m.ProductoId == p.Id).Sum(m => (long?)m.VariacionCantidad) ?? 0)-(db.Set<DetalleOrdenAlimentos>().Where(d=>d.ProductoId==p.Id).Sum(d=>(long?)d.CantidadApartada)??0) <= 0 : null,
             p.UsaTallas, null,
             p.CategoriaTienda != null && p.CategoriaTienda.Activa && (p.CategoriaTienda.CategoriaPadreId==null || p.CategoriaTienda.CategoriaPadre!.Activa)
                 ? new CategoriaTiendaReferencia(p.CategoriaTienda.Id, p.CategoriaTienda.Nombre, p.CategoriaTienda.Slug)
