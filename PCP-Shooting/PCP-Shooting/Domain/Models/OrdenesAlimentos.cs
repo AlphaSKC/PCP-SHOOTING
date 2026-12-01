@@ -19,6 +19,12 @@ public class MutacionOrdenAlimentos
     public Guid IdOperacion { get; init; }
     public Guid Version { get; init; }
 }
+public sealed class ResolverNoRecogidoAlimentos : MutacionOrdenAlimentos
+{
+    [Required,StringLength(500)] public string Motivo { get; init; }="";
+    [Required,MinLength(1),MaxLength(50)] public IReadOnlyList<PartidaNoRecogidaAlimentos> Partidas { get; init; }=[];
+}
+public sealed record PartidaNoRecogidaAlimentos(Guid DetalleId,int CantidadMerma,int CantidadReintegrada);
 public sealed class CambiarEstadoOrdenAlimentos : MutacionOrdenAlimentos
 {
     [EnumDataType(typeof(EstadoOrdenAlimentos))] public EstadoOrdenAlimentos Estado { get; init; }
@@ -34,8 +40,9 @@ public sealed class FiltroOrdenesAlimentos : FiltroFechas
     [EnumDataType(typeof(EstadoOrdenAlimentos))] public EstadoOrdenAlimentos? Estado { get; init; }
     public bool? Pagada { get; init; }
 }
-public sealed record PartidaOrdenAlimentosConsulta(Guid Id,Guid ProductoId,string Sku,string Nombre,int Cantidad,decimal PrecioUnitario,int CantidadApartada=0);
+public sealed record PartidaOrdenAlimentosConsulta(Guid Id,Guid ProductoId,string Sku,string Nombre,int Cantidad,decimal PrecioUnitario,int CantidadApartada=0,int CantidadMerma=0,int CantidadReintegrada=0);
 public sealed record OrdenAlimentosConsulta(Guid Id,Guid? ClienteId,bool EsMostrador,string NombreRecogida,string? Notas,
     string Estado,decimal Total,string EstadoPago,decimal ImporteConfirmado,MetodoCobroAlimentos? MetodoCobro,string? ReferenciaCobro,
     DateTime CreadaEnUtc,DateTime ActualizadaEnUtc,DateTime? EnPreparacionEnUtc,DateTime? ListaEnUtc,
-    DateTime? PagoConfirmadoEnUtc,DateTime? EntregadaEnUtc,Guid Version,IReadOnlyList<PartidaOrdenAlimentosConsulta> Partidas);
+    DateTime? PagoConfirmadoEnUtc,DateTime? EntregadaEnUtc,Guid Version,IReadOnlyList<PartidaOrdenAlimentosConsulta> Partidas,
+    DateTime? NoRecogidoEnUtc=null,Guid? ResueltoPorId=null,string? MotivoNoRecogido=null);

@@ -3,7 +3,7 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Models;
 
-public enum FechaReporteAlimentos { Creacion=0,Cobro=1,Entrega=2 }
+public enum FechaReporteAlimentos { Creacion=0,Cobro=1,Entrega=2,NoRecogido=3 }
 public sealed class FiltroReporteOrdenesAlimentos : FiltroFechas
 {
     public Guid? UsuarioId { get; init; }
@@ -17,12 +17,12 @@ public sealed class FiltroReporteOrdenesAlimentos : FiltroFechas
 public sealed record OrdenAlimentosReporte(Guid Id,Guid OrdenId,Guid? ClienteId,string NombreRecogida,bool EsMostrador,
     Guid ProductoId,string Sku,string NombreProducto,DateTime CreadaEnUtc,EstadoOrdenAlimentos Estado,
     bool Pagada,MetodoCobroAlimentos? MetodoCobro,DateTime? PagoConfirmadoEnUtc,DateTime? EntregadaEnUtc,
-    int Cantidad,decimal PrecioUnitario,decimal Total)
+    int Cantidad,decimal PrecioUnitario,decimal Total,DateTime? NoRecogidoEnUtc=null,int CantidadMerma=0,int CantidadReintegrada=0)
 {
     public string FolioOrden => "ALI-"+OrdenId.ToString("N")[..8].ToUpperInvariant();
 }
 public sealed record ReporteOrdenesAlimentos(PaginaConsulta<OrdenAlimentosReporte> Datos,decimal ImporteConfirmado,
-    decimal ImporteEntregado,decimal ImportePendiente);
+    decimal ImporteEntregado,decimal ImportePendiente,long UnidadesMerma=0,long UnidadesReintegradas=0,decimal ValorMermaPrecioVenta=0);
 
 public sealed class FiltroReporteAlimentos : FiltroFechas
 {

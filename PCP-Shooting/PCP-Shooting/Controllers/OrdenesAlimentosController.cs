@@ -26,4 +26,5 @@ public sealed class OperacionAlimentosController(IOrdenesAlimentosService servic
     [HttpPost("{id:guid}/estado")] public async Task<ActionResult<OrdenAlimentosConsulta>> Estado(Guid id,CambiarEstadoOrdenAlimentos datos,CancellationToken ct)=>Ok(await servicio.CambiarEstadoAsync(Actor,id,datos,ct));
     [HttpPost("{id:guid}/cobro")] public async Task<ActionResult<OrdenAlimentosConsulta>> Cobro(Guid id,RegistrarCobroAlimentos datos,CancellationToken ct)=>Ok(await servicio.CobrarAsync(Actor,id,datos,ct));
     [HttpPost("{id:guid}/entrega")] public async Task<ActionResult<OrdenAlimentosConsulta>> Entrega(Guid id,MutacionOrdenAlimentos datos,CancellationToken ct)=>Ok(await servicio.EntregarAsync(Actor,id,datos,ct));
+    [HttpPost("{id:guid}/no-recogido")] public async Task<ActionResult<OrdenAlimentosConsulta>> NoRecogido(Guid id,ResolverNoRecogidoAlimentos datos,CancellationToken ct)=>Ok(await servicio.ResolverNoRecogidoAsync(Actor,id,datos,ct));
 }

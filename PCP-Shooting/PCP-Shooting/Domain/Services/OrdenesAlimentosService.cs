@@ -58,7 +58,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     {
         await Autorizar(actor,operativa,ct);
         var orden=await Consulta().AsNoTracking().SingleOrDefaultAsync(o=>o.Id==id && (operativa || o.ClienteId==actor),ct);
-        return orden is null ? throw new OperacionException(404,"Orden inexistente.") : Dto(orden);
+        return orden is null ? throw new OperacionException(404,"Orden inexistente.") : Dto(orden,operativa);
     }
 
     public async Task<PaginaConsulta<OrdenAlimentosConsulta>> ListarAsync(Guid actor,FiltroOrdenesAlimentos filtro,bool operativa,CancellationToken ct)
@@ -72,7 +72,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         await using var lectura=db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct) : null;
         var pagina=await PaginacionConsulta.CrearAsync(consulta.OrderByDescending(o=>o.CreadaEnUtc).ThenBy(o=>o.Id),filtro,ct);
-        return new(pagina.Elementos.Select(Dto).ToArray(),pagina.Total,pagina.Pagina,pagina.TamanoPagina);
+        return new(pagina.Elementos.Select(o=>Dto(o,operativa)).ToArray(),pagina.Total,pagina.Pagina,pagina.TamanoPagina);
     }
 
     public Task<OrdenAlimentosConsulta> CambiarEstadoAsync(Guid actor,Guid id,CambiarEstadoOrdenAlimentos datos,CancellationToken ct)
@@ -133,18 +133,45 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
                 if(anterior is not null)
                     Exigir(anterior.OrdenId==id && anterior.ActorId==actor && anterior.Tipo==tipo && anterior.SolicitudHash==hash,409,"El IdOperacion corresponde a otra operación.");
                 var orden=await Consulta().SingleOrDefaultAsync(o=>o.Id==id,ct) ?? throw new OperacionException(404,"Orden inexistente.");
-                if(anterior is not null) return Dto(orden);
+                if(anterior is not null) return Dto(orden,true);
                 Exigir(orden.Version==datos.Version,409,"La orden cambió; recarga antes de continuar.");
                 await aplicar(orden);
                 orden.Version=Guid.NewGuid(); orden.ActualizadaEnUtc=Ahora();
                 db.Add(new OperacionOrdenAlimentos {Id=datos.IdOperacion,OrdenId=id,ActorId=actor,Tipo=tipo,SolicitudHash=hash,CreadaEnUtc=Ahora()});
-                return Dto(orden);
+                return Dto(orden,true);
             },ct);
         }
         catch(DbUpdateConcurrencyException) { throw new OperacionException(409,"La orden cambió; recarga antes de continuar."); }
     }
 
     private IQueryable<OrdenAlimentos> Consulta()=>db.Set<OrdenAlimentos>().Include(o=>o.Detalles);
+    public Task<OrdenAlimentosConsulta> ResolverNoRecogidoAsync(Guid actor,Guid id,ResolverNoRecogidoAlimentos datos,CancellationToken ct)
+    {
+        Validar(datos);
+        Exigir(!string.IsNullOrWhiteSpace(datos.Motivo) && datos.Partidas is {Count: >0 and <=50} &&
+            datos.Partidas.All(p=>p is not null && p.DetalleId!=Guid.Empty && p.CantidadMerma is >=0 and <=100 && p.CantidadReintegrada is >=0 and <=100),400,"Indica motivo y cantidades válidas para cada partida.");
+        Exigir(datos.Partidas.Select(p=>p.DetalleId).Distinct().Count()==datos.Partidas.Count,400,"No repitas partidas.");
+        var hash=Hash(new{datos.Version,motivo=datos.Motivo.Trim(),partidas=datos.Partidas.OrderBy(p=>p.DetalleId).ToArray()});
+        return Mutar(actor,id,datos,"NoRecogido",hash,async orden=>
+        {
+            Exigir(orden.Estado is EstadoOrdenAlimentos.Recibido or EstadoOrdenAlimentos.EnPreparacion or EstadoOrdenAlimentos.Listo,409,"Solo se resuelven como no recogidas órdenes abiertas.");
+            Exigir(datos.Partidas.Count==orden.Detalles.Count && orden.Detalles.All(d=>datos.Partidas.Any(p=>p.DetalleId==d.Id && p.CantidadMerma+p.CantidadReintegrada==d.Cantidad)),400,"Incluye todas las partidas de esta orden y distribuye exactamente cada cantidad entre merma y reintegración.");
+            foreach(var p in datos.Partidas.Where(p=>p.CantidadMerma>0))
+            {
+                var d=orden.Detalles.Single(d=>d.Id==p.DetalleId);
+                Exigir(await Stock(d.ProductoId,ct,orden.Id)>=p.CantidadMerma,409,"La merma consumiría stock inexistente o apartado para otra orden. Requiere revisión; no se resolvió ninguna partida.");
+            }
+            var ahora=Ahora();
+            foreach(var p in datos.Partidas)
+            {
+                var d=orden.Detalles.Single(d=>d.Id==p.DetalleId);
+                d.CantidadApartada=0;d.CantidadMerma=p.CantidadMerma;d.CantidadReintegrada=p.CantidadReintegrada;
+                if(p.CantidadMerma>0) db.Add(new MovimientoInventario{Id=Guid.NewGuid(),ProductoId=d.ProductoId,DetalleOrdenAlimentosId=d.Id,
+                    Tipo=TipoMovimientoInventario.Salida,VariacionCantidad=-p.CantidadMerma,RegistradoEnUtc=ahora,Motivo=$"Merma por orden no recogida {orden.Id}"});
+            }
+            orden.Estado=EstadoOrdenAlimentos.NoRecogido;orden.NoRecogidoEnUtc=ahora;orden.ResueltoPorId=actor;orden.MotivoNoRecogido=datos.Motivo.Trim();
+        },ct);
+    }
     private async Task<long> Stock(Guid id,CancellationToken ct,Guid? excluirOrden=null)=>
         (await db.MovimientosInventario.Where(m=>m.ProductoId==id).SumAsync(m=>(long?)m.VariacionCantidad,ct)??0)-
         (await db.Set<DetalleOrdenAlimentos>().Where(d=>d.ProductoId==id && (!excluirOrden.HasValue || d.OrdenId!=excluirOrden)).SumAsync(d=>(long?)d.CantidadApartada,ct)??0);
@@ -166,8 +193,9 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     private static void Validar(object datos)=>Validator.ValidateObject(datos,new ValidationContext(datos),true);
     private static void Exigir(bool cumple,int estado,string mensaje) { if(!cumple) throw new OperacionException(estado,mensaje); }
     private static string Hash(object datos)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(datos)))).ToLowerInvariant();
-    private static OrdenAlimentosConsulta Dto(OrdenAlimentos o)=>new(o.Id,o.ClienteId,o.EsMostrador,o.NombreRecogida,o.Notas,o.Estado.ToString(),o.Total,
+    private static OrdenAlimentosConsulta Dto(OrdenAlimentos o,bool operativa=false)=>new(o.Id,o.ClienteId,o.EsMostrador,o.NombreRecogida,o.Notas,o.Estado.ToString(),o.Total,
         o.PagoConfirmadoEnUtc.HasValue?"Confirmado":"Pendiente",o.ImporteConfirmado,o.MetodoCobro,o.ReferenciaCobro,o.CreadaEnUtc,o.ActualizadaEnUtc,
         o.EnPreparacionEnUtc,o.ListaEnUtc,o.PagoConfirmadoEnUtc,o.EntregadaEnUtc,o.Version,
-        o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario,d.CantidadApartada)).ToArray());
+        o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario,d.CantidadApartada,d.CantidadMerma,d.CantidadReintegrada)).ToArray(),
+        o.NoRecogidoEnUtc,operativa?o.ResueltoPorId:null,operativa?o.MotivoNoRecogido:null);
 }

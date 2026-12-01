@@ -16,10 +16,10 @@ Ambas rutas requieren **Administrador activo**, con JWT: 401 sin sesión, 403 Cl
 | `usuarioId` | UUID del cliente registrado (`ClienteId` de A01). Se conserva el nombre del filtro de reportes anteriores; no usar `clienteId` como parámetro. Excluye visitas sin cuenta al aplicarlo. |
 | `productoId` | UUID del producto. Filtra partidas, no conserva las otras partidas de la orden. |
 | `esMostrador` | true/false según el origen. Mostrador puede tener cliente registrado o visita sin cuenta; no equivale a cliente anónimo. |
-| `estado` | Recibido, EnPreparacion, Listo o Entregado. |
+| `estado` | Recibido, EnPreparacion, Listo, Entregado o NoRecogido (A03). |
 | `pagada` | true: cobro confirmado; false: sin confirmación. |
 | `metodoCobro` | Tarjeta o Transferencia; excluye órdenes sin ese método registrado. |
-| `fecha` | Creacion (predeterminada), Cobro o Entrega. Determina la fecha utilizada para filtrar **y ordenar**. |
+| `fecha` | Creacion (predeterminada), Cobro, Entrega o NoRecogido (A03). Determina la fecha utilizada para filtrar **y ordenar**; excluye filas sin esa fecha. |
 | `desdeUtc`, `hastaUtc` | Intervalo desde inclusive/hasta exclusivo; aceptar fechas con zona/offset. Hasta debe ser posterior a Desde. |
 | `pagina`, `tamanoPagina` | Predeterminados 1 y 20; límites comunes 1–100 por página. |
 | `formato` | json (predeterminado) o csv. |
@@ -47,11 +47,11 @@ SKU, nombre y precio proceden de los **snapshots de la partida**; no del catálo
 
 - **ImporteConfirmado:** suma de `cantidad × precioUnitario` de las partidas filtradas cuyo cobro fue confirmado. No repite el total de la orden por cada producto. A01 admite cobro completo, sin pagos parciales.
 - **ImporteEntregado:** valor de las partidas filtradas de órdenes entregadas; **se superpone con ImporteConfirmado**, no se suma a él como ingreso adicional.
-- **ImportePendiente:** valor de las partidas filtradas sin cobro confirmado. No es ingreso recibido ni autorización para cargar al cliente.
+- **ImportePendiente:** valor de las partidas filtradas sin cobro confirmado **y todavía abiertas**. A03 excluye las órdenes NoRecogido sin pagar: su cierre no genera cobro ni deuda automática. No es ingreso recibido ni autorización para cargar al cliente.
 
 Los tres importes se calculan sobre **todo el conjunto filtrado**, no solo la página. Si se filtra un producto, únicamente cuentan sus partidas. Las fechas determinan el conjunto: con `fecha=Cobro` el pendiente será cero; para entregas ocurridas en el período elegir `fecha=Entrega`, no inferirlo del valor Entregado bajo otra base temporal.
 
-No es un cierre contable conciliado con banco/Mercado Pago. Son consultas separadas del estado actual de las órdenes, igual que los reportes existentes; no ofrece una exportación histórica inmutable ni un corte transaccional común entre todas las consultas ante cambios concurrentes. Las métricas de merma, no recogidos y apartados se incorporarán cuando esas operaciones estén implementadas.
+No es un cierre contable conciliado con banco/Mercado Pago. Son consultas separadas del estado actual de las órdenes, igual que los reportes existentes; no ofrece una exportación histórica inmutable ni un corte transaccional común entre todas las consultas ante cambios concurrentes. **A03 añade** noRecogidoEnUtc/cantidadMerma/cantidadReintegrada por fila, y unidadesMerma/unidadesReintegradas/valorMermaPrecioVenta globales; la valoración usa precio de venta histórico, no costo de insumos. CSV añade esas tres columnas al final. Cobros confirmados de no recogidos permanecen en el importe confirmado; no se reembolsan ni se cuentan como entrega. [Contrato de resolución y métricas](NO-RECOGIDOS-ALIMENTOS.md#reporte-f27). Apartados/disponibilidad se consultan en inventario.
 
 ## CSV
 
