@@ -47,7 +47,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
                     producto.Precio is >0 and <=9999999999.99m && decimal.Round(producto.Precio.Value,2)==producto.Precio,409,"Solo se pueden pedir alimentos disponibles con precio válido.");
                 Exigir(await Stock(partida.ProductoId,ct)>=partida.Cantidad,409,"Existencias insuficientes para solicitar uno de los alimentos.");
                 orden.Detalles.Add(new DetalleOrdenAlimentos {Id=Guid.NewGuid(),OrdenId=orden.Id,ProductoId=producto!.Id,
-                    Sku=producto.Sku,Nombre=producto.Nombre,Cantidad=partida.Cantidad,PrecioUnitario=producto.Precio!.Value});
+                    Sku=producto.Sku,Nombre=producto.Nombre,Cantidad=partida.Cantidad,CantidadApartada=partida.Cantidad,PrecioUnitario=producto.Precio!.Value});
             }
             orden.Total=orden.Detalles.Sum(d=>d.Cantidad*d.PrecioUnitario);
             Exigir(orden.Total<=9999999999.99m,400,"El importe de la orden excede el máximo permitido.");
@@ -81,6 +81,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         return Mutar(actor,id,datos,datos.Estado.ToString(),Hash(new{datos.Version,datos.Estado}),async orden=>
         {
             Exigir((int)datos.Estado==(int)orden.Estado+1,409,"El estado debe avanzar de Recibido a EnPreparacion y después a Listo.");
+            await AsegurarApartado(orden,ct);
             orden.Estado=datos.Estado;
             if(datos.Estado==EstadoOrdenAlimentos.EnPreparacion) orden.EnPreparacionEnUtc=Ahora();
             else orden.ListaEnUtc=Ahora();
@@ -96,6 +97,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         {
             Exigir(orden.Estado==EstadoOrdenAlimentos.Listo && orden.PagoConfirmadoEnUtc is null,409,"El cobro local se registra cuando está Listo y no tiene pago confirmado.");
             Exigir(datos.Importe==orden.Total,400,"El cobro debe cubrir exactamente el total de la orden.");
+            await AsegurarApartado(orden,ct);
             orden.MetodoCobro=datos.Metodo; orden.ReferenciaCobro=datos.Referencia.Trim();
             orden.ImporteConfirmado=orden.Total; orden.PagoConfirmadoEnUtc=Ahora();
             await Task.CompletedTask;
@@ -107,13 +109,15 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         {
             Exigir(orden.Estado==EstadoOrdenAlimentos.Listo && orden.PagoConfirmadoEnUtc.HasValue && orden.ImporteConfirmado==orden.Total,
                 409,"Para entregar, la orden debe estar Lista y tener el pago completo confirmado.");
-            foreach(var partida in orden.Detalles)
-                Exigir(await Stock(partida.ProductoId,ct)>=partida.Cantidad,409,"Existencias insuficientes al entregar. No se descontó ningún producto; requiere revisión de Recepción.");
+            await AsegurarApartado(orden,ct);
             var ahora=Ahora();
             foreach(var partida in orden.Detalles)
+            {
+                partida.CantidadApartada=0;
                 db.MovimientosInventario.Add(new MovimientoInventario {Id=Guid.NewGuid(),ProductoId=partida.ProductoId,
                     DetalleOrdenAlimentosId=partida.Id,Tipo=TipoMovimientoInventario.Salida,VariacionCantidad=-partida.Cantidad,
                     RegistradoEnUtc=ahora,Motivo=$"Entrega de orden de alimentos {orden.Id}"});
+            }
             orden.Estado=EstadoOrdenAlimentos.Entregado; orden.EntregadaEnUtc=ahora;
         },ct);
 
@@ -141,8 +145,16 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     }
 
     private IQueryable<OrdenAlimentos> Consulta()=>db.Set<OrdenAlimentos>().Include(o=>o.Detalles);
-    private async Task<long> Stock(Guid id,CancellationToken ct)=>
-        await db.MovimientosInventario.Where(m=>m.ProductoId==id).SumAsync(m=>(long?)m.VariacionCantidad,ct)??0;
+    private async Task<long> Stock(Guid id,CancellationToken ct,Guid? excluirOrden=null)=>
+        (await db.MovimientosInventario.Where(m=>m.ProductoId==id).SumAsync(m=>(long?)m.VariacionCantidad,ct)??0)-
+        (await db.Set<DetalleOrdenAlimentos>().Where(d=>d.ProductoId==id && (!excluirOrden.HasValue || d.OrdenId!=excluirOrden)).SumAsync(d=>(long?)d.CantidadApartada,ct)??0);
+    private async Task AsegurarApartado(OrdenAlimentos orden,CancellationToken ct)
+    {
+        // Incluye el apartado propio; valida todas las partidas antes de modificar cualquiera.
+        foreach(var d in orden.Detalles)
+            Exigir(await Stock(d.ProductoId,ct,orden.Id)>=d.Cantidad,409,"Existencias insuficientes para mantener el apartado. Requiere revisión de Recepción; no se cambió la orden.");
+        foreach(var d in orden.Detalles) d.CantidadApartada=d.Cantidad;
+    }
     private async Task<PerfilUsuario> Autorizar(Guid id,bool personal,CancellationToken ct)
     {
         var perfil=await db.PerfilesUsuario.AsNoTracking().SingleOrDefaultAsync(p=>p.Id==id && p.Activo,ct);
@@ -157,5 +169,5 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     private static OrdenAlimentosConsulta Dto(OrdenAlimentos o)=>new(o.Id,o.ClienteId,o.EsMostrador,o.NombreRecogida,o.Notas,o.Estado.ToString(),o.Total,
         o.PagoConfirmadoEnUtc.HasValue?"Confirmado":"Pendiente",o.ImporteConfirmado,o.MetodoCobro,o.ReferenciaCobro,o.CreadaEnUtc,o.ActualizadaEnUtc,
         o.EnPreparacionEnUtc,o.ListaEnUtc,o.PagoConfirmadoEnUtc,o.EntregadaEnUtc,o.Version,
-        o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario)).ToArray());
+        o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario,d.CantidadApartada)).ToArray());
 }

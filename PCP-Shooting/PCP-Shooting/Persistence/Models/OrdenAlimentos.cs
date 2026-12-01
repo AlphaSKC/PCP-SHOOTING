@@ -33,6 +33,7 @@ public sealed class OrdenAlimentos
 
 public sealed class DetalleOrdenAlimentos
 {
+    public int CantidadApartada { get; set; }
     public Guid Id { get; set; }
     public Guid OrdenId { get; set; }
     public Guid ProductoId { get; set; }

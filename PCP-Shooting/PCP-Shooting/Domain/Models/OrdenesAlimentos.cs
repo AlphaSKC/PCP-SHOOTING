@@ -34,7 +34,7 @@ public sealed class FiltroOrdenesAlimentos : FiltroFechas
     [EnumDataType(typeof(EstadoOrdenAlimentos))] public EstadoOrdenAlimentos? Estado { get; init; }
     public bool? Pagada { get; init; }
 }
-public sealed record PartidaOrdenAlimentosConsulta(Guid Id,Guid ProductoId,string Sku,string Nombre,int Cantidad,decimal PrecioUnitario);
+public sealed record PartidaOrdenAlimentosConsulta(Guid Id,Guid ProductoId,string Sku,string Nombre,int Cantidad,decimal PrecioUnitario,int CantidadApartada=0);
 public sealed record OrdenAlimentosConsulta(Guid Id,Guid? ClienteId,bool EsMostrador,string NombreRecogida,string? Notas,
     string Estado,decimal Total,string EstadoPago,decimal ImporteConfirmado,MetodoCobroAlimentos? MetodoCobro,string? ReferenciaCobro,
     DateTime CreadaEnUtc,DateTime ActualizadaEnUtc,DateTime? EnPreparacionEnUtc,DateTime? ListaEnUtc,

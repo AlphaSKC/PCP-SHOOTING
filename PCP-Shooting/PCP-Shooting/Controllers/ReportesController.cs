@@ -78,8 +78,8 @@ public sealed class ReportesController(IReportesService reportes) : ControllerBa
         [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
     {
         var reporte = await reportes.InventarioAsync(filtro, formato == "csv", ct);
-        return Responder(reporte, formato, "inventario", ["ProductoId", "Sku", "Nombre", "Categoria", "Activo", "EsVendible", "Existencia", "StockMinimo", "BajoMinimo"],
-            p => [p.ProductoId, p.Sku, p.Nombre, p.Categoria, p.Activo, p.EsVendible, p.Existencia, p.StockMinimo, p.BajoMinimo]);
+        return Responder(reporte, formato, "inventario", ["ProductoId", "Sku", "Nombre", "Categoria", "Activo", "EsVendible", "Existencia", "StockMinimo", "BajoMinimo", "Apartada", "Disponible"],
+            p => [p.ProductoId, p.Sku, p.Nombre, p.Categoria, p.Activo, p.EsVendible, p.Existencia, p.StockMinimo, p.BajoMinimo,p.Apartada,p.Disponible]);
     }
 
     private IActionResult Responder<T>(Reporte<T> reporte, string formato, string nombre,

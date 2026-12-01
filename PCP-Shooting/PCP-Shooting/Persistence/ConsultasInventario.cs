@@ -22,6 +22,7 @@ internal static class ConsultasInventario
         {
             ProductoId = p.Id, p.Sku, p.Nombre, p.Categoria, p.Activo, p.EsVendible,
             p.ImagenUrl, p.StockMinimo, p.UsaTallas,
+            Apartada=db.Set<Models.DetalleOrdenAlimentos>().Where(d=>d.ProductoId==p.Id).Sum(d=>(long?)d.CantidadApartada)??0,
             Existencia = db.MovimientosInventario.Where(m => m.ProductoId == p.Id)
                 .Sum(m => (long?)m.VariacionCantidad) ?? 0
         });
@@ -37,7 +38,7 @@ internal static class ConsultasInventario
         return consulta.OrderBy(p => p.Nombre).ThenBy(p => p.Sku).ThenBy(p => p.ProductoId)
             .Select(p => new ExistenciaProducto(p.ProductoId, p.Sku, p.Nombre, p.Categoria,
                 p.Activo, p.EsVendible, p.ImagenUrl, p.Existencia, p.StockMinimo,
-                p.StockMinimo.HasValue && p.Existencia <= p.StockMinimo.Value, p.UsaTallas));
+                p.StockMinimo.HasValue && p.Existencia <= p.StockMinimo.Value, p.UsaTallas,p.Apartada));
     }
 
 }

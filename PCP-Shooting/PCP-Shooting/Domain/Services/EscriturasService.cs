@@ -290,8 +290,9 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
         return pedido!;
     }
 
-    private Task<long> Existencia(Guid productoId, CancellationToken ct, TallaPlayera? talla = null,Guid? opcionId=null) =>
-        db.MovimientosInventario.Where(m => m.ProductoId == productoId && m.Talla == talla && m.OpcionId==opcionId).SumAsync(m => (long)m.VariacionCantidad, ct);
+    private async Task<long> Existencia(Guid productoId, CancellationToken ct, TallaPlayera? talla = null,Guid? opcionId=null) =>
+        (await db.MovimientosInventario.Where(m => m.ProductoId == productoId && m.Talla == talla && m.OpcionId==opcionId).SumAsync(m => (long?)m.VariacionCantidad, ct)??0)-
+        (talla is null && opcionId is null ? await db.Set<DetalleOrdenAlimentos>().Where(d=>d.ProductoId==productoId).SumAsync(d=>(long?)d.CantidadApartada,ct)??0 : 0);
 
     private async Task<OpcionProducto?> SeleccionarOpcion(Producto producto,Guid? id,CancellationToken ct,bool venta)
     {

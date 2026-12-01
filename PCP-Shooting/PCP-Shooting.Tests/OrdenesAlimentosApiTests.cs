@@ -18,6 +18,7 @@ public sealed class OrdenesAlimentosApiTests
         var producto=await Producto(app); var id=Guid.NewGuid(); var datos=new {idOperacion=id,partidas=new[]{new{productoId=producto,cantidad=1}}};
         var respuesta=await cliente.PostAsJsonAsync("/api/ordenes-alimentos",datos); Assert.Equal(HttpStatusCode.OK,respuesta.StatusCode);
         var orden=await respuesta.Content.ReadFromJsonAsync<JsonElement>(); Assert.Equal(25m,orden.GetProperty("total").GetDecimal());
+        Assert.Equal(1,orden.GetProperty("partidas")[0].GetProperty("cantidadApartada").GetInt32());
         Assert.Equal(HttpStatusCode.OK,(await cliente.PostAsJsonAsync("/api/ordenes-alimentos",datos)).StatusCode);
         foreach(var estado in new[]{"EnPreparacion","Listo"})
         {
@@ -32,6 +33,10 @@ public sealed class OrdenesAlimentosApiTests
         var entregar=new {idOperacion=entrega,version=orden.GetProperty("version").GetGuid()};
         Assert.Equal(HttpStatusCode.OK,(await recepcion.PostAsJsonAsync($"/api/administracion/ordenes-alimentos/{id}/entrega",entregar)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,(await recepcion.PostAsJsonAsync($"/api/administracion/ordenes-alimentos/{id}/entrega",entregar)).StatusCode);
+        Assert.Equal(0L,await Stock(app,producto));
+        orden=await cliente.GetFromJsonAsync<JsonElement>($"/api/ordenes-alimentos/{id}");
+        Assert.Equal(0,orden.GetProperty("partidas")[0].GetProperty("cantidadApartada").GetInt32());
+        Assert.Equal(HttpStatusCode.OK,(await cliente.PostAsJsonAsync("/api/ordenes-alimentos",datos)).StatusCode);
         Assert.Equal(0L,await Stock(app,producto));
     }
 

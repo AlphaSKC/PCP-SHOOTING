@@ -33,9 +33,12 @@ public sealed class OrdenesAlimentosConfiguration : IEntityTypeConfiguration<Ord
         {
             t.HasCheckConstraint("CK_DetalleAlimentos_Cantidad","\"Cantidad\" BETWEEN 1 AND 100");
             t.HasCheckConstraint("CK_DetalleAlimentos_Precio","\"PrecioUnitario\">0");
+            t.HasCheckConstraint("CK_DetalleAlimentos_Apartada","\"CantidadApartada\" BETWEEN 0 AND \"Cantidad\"");
         });
         b.Property(d=>d.Sku).HasMaxLength(80); b.Property(d=>d.Nombre).HasMaxLength(200);
         b.Property(d=>d.PrecioUnitario).HasPrecision(12,2);
+        b.Property(d=>d.CantidadApartada).HasDefaultValue(0);
+        b.HasIndex(d=>d.ProductoId).HasFilter("\"CantidadApartada\">0").HasDatabaseName("IX_DetallesAlimentos_ProductoApartado");
         b.HasOne<Producto>().WithMany().HasForeignKey(d=>d.ProductoId);
         b.HasIndex(d=>new{d.OrdenId,d.ProductoId}).IsUnique();
     }

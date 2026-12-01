@@ -47,6 +47,8 @@ Se desbloquea el diseño de cupo por persona, inscripciones múltiples, apartado
 
 ### Aclaración de Kevin · 30 nov 2026 · reglas acordadas, pendientes de implementar
 
+**Estado de implementación al 1 dic:** A02 ya aparta inventario al aceptar, mantiene las reservas durante preparación/cobro y las consume al entregar sin doble descuento. Migración aplicada; [contrato, compatibilidad y lecturas](ORDENES-ALIMENTOS.md#a02--apartados-de-inventario--1-dic-2026). No recogidos/merma/reintegración y rol Barra siguen pendientes; A01 continúa apagado. Las reglas siguientes conservan su origen como decisiones del 30 nov.
+
 Se mantiene preparar sin pago previo y **cobrar al entregar**. Kevin corrigió expresamente su propuesta intermedia de preparar solo tras pagar; esa propuesta no se aplica.
 
 - Apartar las unidades del pedido aceptado mientras se prepara y hasta entregar/resolverlo, para que no se ofrezcan a otros pedidos. El apartado reduce la disponibilidad para nuevas ventas sin descontar dos veces: al entregar se libera el apartado y se registra la salida física una sola vez.

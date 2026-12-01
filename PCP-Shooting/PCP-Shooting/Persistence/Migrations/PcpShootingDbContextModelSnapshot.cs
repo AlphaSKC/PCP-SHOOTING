@@ -807,6 +807,11 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CantidadApartada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -829,13 +834,17 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductoId");
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("IX_DetallesAlimentos_ProductoApartado")
+                        .HasFilter("\"CantidadApartada\">0");
 
                     b.HasIndex("OrdenId", "ProductoId")
                         .IsUnique();
 
                     b.ToTable("DetallesOrdenAlimentos", null, t =>
                         {
+                            t.HasCheckConstraint("CK_DetalleAlimentos_Apartada", "\"CantidadApartada\" BETWEEN 0 AND \"Cantidad\"");
+
                             t.HasCheckConstraint("CK_DetalleAlimentos_Cantidad", "\"Cantidad\" BETWEEN 1 AND 100");
 
                             t.HasCheckConstraint("CK_DetalleAlimentos_Precio", "\"PrecioUnitario\">0");
