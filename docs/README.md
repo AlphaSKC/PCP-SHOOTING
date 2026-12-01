@@ -15,6 +15,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Eventos informativos](EVENTOS.md) | Gestión administrativa, consulta pública y alcance pendiente de inscripciones/pagos. |
 | [Carta de alimentos](ALIMENTOS.md) | Consulta pública de alimentos/bebidas con precio, imagen y stock; gestión existente y dependencias. |
 | [Órdenes de alimentos](ORDENES-ALIMENTOS.md) | A01: preparación, cobro y entrega; desactivado con pendientes OQ-05. F26: consulta pública de habilitación. |
+| [Reportes de alimentos](REPORTES-ALIMENTOS.md) | F27: reporte propio de órdenes A01, cobros/entregas/pendientes, filtros, snapshots y CSV; conserva F15 anterior. |
 | [Categorías y marcas de tienda](TIENDA-CATEGORIAS.md) | F24: gestión de categorías, relaciones con productos, slugs, carrusel e imágenes. |
 | [Subcategorías de tienda](SUBCATEGORIAS-TIENDA.md) | F28: un nivel de tipos, slugs por padre, hojas, visibilidad heredada, conteos y filtros. |
 | [Contenido institucional](CONTENIDO-SITIO.md) | Textos de Nosotros, contacto y redes, edición administrativa y publicación. |
