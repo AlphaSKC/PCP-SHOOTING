@@ -16,6 +16,14 @@ La carta pública y las lecturas de órdenes siguen disponibles con sus permisos
 
 ## Rutas
 
+### F26 · Consulta pública de habilitación · 1 dic 2026
+
+`GET /api/ordenes-alimentos/estado` devuelve **200** con `{ "habilitadas": false }` o `{ "habilitadas": true }`. Es pública, sin cuenta ni Bearer; solo expone ese booleano. Usa la misma opción `Alimentos:OrdenesHabilitadas` que comprueban las escrituras, sin consultar pedidos, perfiles ni inventario, y responde con `Cache-Control: no-store`. No es una comprobación de salud, de stock, de horario ni de disponibilidad bancaria.
+
+No activa/desactiva el módulo: en Azure se mantiene la configuración actual y sigue pendiente implementar apartados/no recogidos/Barra antes de habilitar A01 para operar. Si se cambia la variable del entorno, reiniciar la aplicación para que lectura y escrituras usen el mismo valor. No requiere migración ni secretos nuevos.
+
+**Para Thiago:** reemplazar el POST inválido que detecta 503/400 por este GET. Si devuelve false, mostrar solo la carta y el aviso del panel; si true, puede ofrecer el flujo de pedidos con sus permisos actuales. Un error de red no equivale a false: mostrar que no se pudo comprobar el estado. Crear/cambiar/cobrar/entregar mantienen sus validaciones y pueden rechazar una operación aunque antes se haya leído true. Sin cambios de frontend en F26; pendiente publicar API y conectar esta lectura.
+
 Las rutas nuevas son independientes de `/api/alimentos/{sku}` para no reservar ni romper un SKU llamado `ordenes`.
 
 | Método y ruta | Permiso y resultado |

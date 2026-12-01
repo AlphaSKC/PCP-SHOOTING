@@ -4,6 +4,7 @@ using PCP_Shooting.Persistence.Models;
 namespace PCP_Shooting.Domain.Models;
 
 public sealed class OrdenesAlimentosOptions { public bool OrdenesHabilitadas { get; set; } }
+public sealed record EstadoOrdenesAlimentos(bool Habilitadas);
 public sealed class CrearOrdenAlimentos
 {
     public Guid IdOperacion { get; init; }
