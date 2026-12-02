@@ -49,10 +49,11 @@ public sealed class ReportesController(IReportesService reportes) : ControllerBa
         [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
     {
         var reporte = await reportes.ReservasAsync(filtro, formato == "csv", ct);
-        return Responder(reporte, formato, "reservas",
-            ["Id", "Folio", "UsuarioId", "NombreCliente", "TelefonoCliente", "NombrePaquete", "Fecha", "Hora", "ZonaHoraria", "InicioUtc", "Estado", "CantidadParticipantes", "TotalReserva", "PagoConfirmadoEnUtc"],
+        if(formato!="csv")return Ok(reporte);
+        return Responder(new Reporte<ReservaReporte>(reporte.Datos,reporte.ImporteConfirmado), formato, "reservas",
+            ["Id", "Folio", "UsuarioId", "NombreCliente", "TelefonoCliente", "NombrePaquete", "Fecha", "Hora", "ZonaHoraria", "InicioUtc", "Estado", "CantidadParticipantes", "TotalReserva", "PagoConfirmadoEnUtc","EstadoAsistencia","AsistenciaRegistradaEnUtc","AsistenciaRegistradaPorId","LlegadaConQr"],
             r => [r.Id, r.Folio, r.UsuarioId, r.NombreCliente, r.TelefonoCliente, r.NombrePaquete, r.Fecha, r.Hora,
-                r.ZonaHoraria, r.InicioUtc, r.Estado, r.CantidadParticipantes, r.Total, r.PagoConfirmadoEnUtc]);
+                r.ZonaHoraria, r.InicioUtc, r.Estado, r.CantidadParticipantes, r.Total, r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr]);
     }
 
     [HttpGet("pedidos")]

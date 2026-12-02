@@ -47,11 +47,16 @@ public sealed class FiltroReporteReservas : FiltroFechas
 {
     public Guid? UsuarioId { get; init; }
     [EnumDataType(typeof(EstadoReservaWeb))] public EstadoReservaWeb? Estado { get; init; }
+    [EnumDataType(typeof(EstadoAsistenciaReserva))] public EstadoAsistenciaReserva? EstadoAsistencia { get; init; }
 }
+
+public sealed record ResumenAsistenciaReservas(long Pendientes,long Utilizadas,long NoAsistio);
+public sealed record ReporteReservas(PaginaConsulta<ReservaReporte> Datos,decimal ImporteConfirmado,ResumenAsistenciaReservas Asistencia);
 
 public sealed record ReservaReporte(Guid Id, Guid UsuarioId, string NombreCliente, string? TelefonoCliente,
     string NombrePaquete, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria, DateTime InicioUtc,
-    EstadoReservaWeb Estado, int CantidadParticipantes, decimal Total, DateTime? PagoConfirmadoEnUtc)
+    EstadoReservaWeb Estado, int CantidadParticipantes, decimal Total, DateTime? PagoConfirmadoEnUtc,
+    EstadoAsistenciaReserva EstadoAsistencia,DateTime? AsistenciaRegistradaEnUtc,Guid? AsistenciaRegistradaPorId,bool LlegadaConQr)
 {
     public string Folio => Id.ToString("N")[..8].ToUpperInvariant();
 }
