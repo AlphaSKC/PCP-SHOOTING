@@ -672,6 +672,50 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConfiguracionFidelidad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("ActualizadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Recompensa")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("VisitasRequeridas")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConfiguracionFidelidad", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Fidelidad_Config", "\"VisitasRequeridas\" BETWEEN 2 AND 30 AND \"Version\" BETWEEN 1 AND 9007199254740991");
+
+                            t.HasCheckConstraint("CK_Fidelidad_Unica", "\"Id\"='22ab281e-a9f7-45cc-9ad7-b641a902c149'");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("22ab281e-a9f7-45cc-9ad7-b641a902c149"),
+                            Activa = false,
+                            ActualizadoEnUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Recompensa = "",
+                            Version = 1L,
+                            VisitasRequeridas = 10
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConfiguracionOperativa", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1702,6 +1746,52 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.MovimientoFidelidad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Cambio")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("ReservaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Secuencia")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ReservaId");
+
+                    b.HasIndex("UsuarioId", "Secuencia")
+                        .IsUnique();
+
+                    b.ToTable("MovimientosFidelidad", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Fidelidad_Movimiento", "\"Tipo\" IN (2,3) AND \"Cambio\" BETWEEN -30 AND 30 AND \"Cambio\"<>0 AND \"Secuencia\">0");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.MovimientoInventario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1805,6 +1895,37 @@ namespace PCP_Shooting.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Opcion_Textos", "length(trim(\"Sku\"))>0 AND length(trim(\"Valor\"))>0");
                         });
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionFidelidad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<JsonElement>("Resultado")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("UsuarioId", "FechaUtc");
+
+                    b.ToTable("OperacionesFidelidad", (string)null);
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionOrdenAlimentos", b =>
@@ -2418,6 +2539,35 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RecompensaFidelidad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("GeneradaEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VisitasRequeridas")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "GeneradaEnUtc");
+
+                    b.ToTable("RecompensasFidelidad", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Fidelidad_Recompensa", "\"VisitasRequeridas\" BETWEEN 2 AND 30");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ReservaWeb", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2601,6 +2751,32 @@ namespace PCP_Shooting.Persistence.Migrations
                             t.HasCheckConstraint("CK_Contacto_Motivo", "\"Motivo\" IN ('reservacion','grupos','tienda','cotizacion','otro')");
 
                             t.HasCheckConstraint("CK_Contacto_Nombre", "length(trim(\"Nombre\")) BETWEEN 2 AND 150");
+                        });
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.TarjetaFidelidad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Secuencia")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Sellos")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("TotalVisitas")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TarjetasFidelidad", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Fidelidad_Saldo", "\"Sellos\" BETWEEN 0 AND 29 AND \"TotalVisitas\">=0 AND \"Secuencia\">=0");
                         });
                 });
 
@@ -2863,6 +3039,26 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("Pago");
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.MovimientoFidelidad", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", null)
+                        .WithMany()
+                        .HasForeignKey("ReservaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.TarjetaFidelidad", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.MovimientoInventario", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.DetalleOrdenAlimentos", null)
@@ -2897,6 +3093,21 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.Producto", null)
                         .WithMany("Opciones")
                         .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionFidelidad", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.TarjetaFidelidad", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -2993,6 +3204,15 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("Marca");
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RecompensaFidelidad", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.TarjetaFidelidad", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ReservaWeb", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.Apartado", null)
@@ -3015,6 +3235,15 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("CreadoPor");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.TarjetaFidelidad", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.AlbumGaleria", b =>

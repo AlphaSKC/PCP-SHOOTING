@@ -64,6 +64,12 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var fidelidad=new FidelidadConfiguration();
+        modelBuilder.ApplyConfiguration<ConfiguracionFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<TarjetaFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<MovimientoFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<RecompensaFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<OperacionFidelidad>(fidelidad);
         modelBuilder.Entity<LoteImportacionProductos>().ToTable("LotesImportacionProductos");
         modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.Id).ValueGeneratedNever();
         modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.SolicitudHash).HasMaxLength(64);
