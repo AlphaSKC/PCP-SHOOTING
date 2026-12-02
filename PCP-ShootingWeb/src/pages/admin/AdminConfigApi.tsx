@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { Button, ButtonLink, DataTable, EmptyState, FormAlert, SelectField, TextareaField, TextField, type Column } from '@/components/ui';
+import { Button, ButtonLink, DataTable, EmptyState, FormAlert, SelectField, Switch, TextareaField, TextField, type Column } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   DAY_NAMES,
@@ -39,6 +39,17 @@ import {
   type NoticeTemplates,
 } from '@/features/admin/avisosConfigApi';
 import { when } from '@/features/admin/format';
+import {
+  DEFAULT_REQUIRED,
+  REQUIRED_MAX,
+  REQUIRED_MIN,
+  REWARD_MAX,
+  getLoyaltyConfig,
+  saveLoyaltyConfig,
+  validateLoyaltyConfig,
+  type LoyaltyConfig,
+} from '@/features/fidelidad/api';
+import { LoyaltyCard } from '@/features/fidelidad/LoyaltyCard';
 import { AdminBody, Section } from '@/features/admin/ui';
 import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
@@ -49,7 +60,12 @@ type Msg = { tone: 'error' | 'success'; text: string } | null;
 const errorText = (e: unknown, fallback: string) =>
   e instanceof ApiError ? (e.status === 409 ? 'Alguien más cambió estos datos. Recargamos la información: revisa y vuelve a guardar.' : e.message) : fallback;
 const num = (v: string) => Number(v.replace(/\D/g, '') || 0);
-const ROLE_LABEL: Record<ApiRole, string> = { Administrador: 'Administrador', Recepcion: 'Recepción', Cliente: 'Cliente' };
+const ROLE_LABEL: Record<ApiRole, string> = { Administrador: 'Administrador', Recepcion: 'Recepción', Barra: 'Barra', Cliente: 'Cliente' };
+const STAFF_ROLES: { value: ApiRole; label: string }[] = [
+  { value: 'Recepcion', label: 'Recepción' },
+  { value: 'Barra', label: 'Barra (solo pedidos de alimentos)' },
+  { value: 'Administrador', label: 'Administrador' },
+];
 
 /* ---------------- Horario y reglas ---------------- */
 
@@ -429,14 +445,17 @@ function StaffSection() {
           <span className={shared.muted}>Tú</span>
         ) : (
           <span className={shared.stack}>
-            <button
-              type="button"
-              className={shared.linkBtn}
+            <SelectField
+              label={`Rol de ${p.nombre}`}
+              hideLabel
+              value={p.rol}
               disabled={busyId === p.id}
-              onClick={() => void change(p, p.rol === 'Administrador' ? 'Recepcion' : 'Administrador', `${p.nombre} ahora es ${p.rol === 'Administrador' ? 'Recepción' : 'Administrador'}.`)}
-            >
-              Hacer {p.rol === 'Administrador' ? 'Recepción' : 'Administrador'}
-            </button>
+              onChange={(e) => {
+                const rol = e.target.value as ApiRole;
+                if (rol !== p.rol) void change(p, rol, `${p.nombre} ahora es ${ROLE_LABEL[rol]}.`);
+              }}
+              options={STAFF_ROLES}
+            />
             <button
               type="button"
               className={shared.linkBtn}
@@ -461,7 +480,7 @@ function StaffSection() {
         <DataTable caption="Usuarios del staff" columns={cols} rows={staff ?? []} rowKey={(p) => p.id} empty={<p className={shared.muted}>Cargando…</p>} />
       )}
       <p className={shared.muted}>
-        <strong>Administrador:</strong> ve y edita todo. <strong>Recepción:</strong> pedidos, alimentos, bloqueos y (próximamente) reservas y llegadas.
+        <strong>Administrador:</strong> ve y edita todo. <strong>Recepción:</strong> reservas, pedidos, alimentos (con cobro y mostrador) y bloqueos. <strong>Barra:</strong> solo el tablero de pedidos de alimentos: preparar, marcar listo, entregar (si ya está cobrado) y no recogidos; no cobra ni ve referencias de pago.
       </p>
       <p className={shared.muted}>
         Para dar acceso, la persona primero <strong>crea su cuenta</strong> en el sitio y confirma su correo. Después búscala aquí.
@@ -472,7 +491,7 @@ function StaffSection() {
           label="Darle el rol"
           value={role}
           onChange={(e) => setRole(e.target.value as ApiRole)}
-          options={[{ value: 'Recepcion', label: 'Recepción' }, { value: 'Administrador', label: 'Administrador' }]}
+          options={STAFF_ROLES}
         />
       </div>
       <div>
@@ -615,6 +634,114 @@ function TemplatesSection() {
   );
 }
 
+/* ---------------- Tarjeta de fidelidad (F32) ---------------- */
+
+/** Visitas requeridas, recompensa y encendido. La vista previa usa sellos de muestra y lo indica. */
+function LoyaltySection() {
+  const [saved, setSaved] = useState<LoyaltyConfig | null>(null);
+  const [c, setC] = useState<(Omit<LoyaltyConfig, 'required'> & { required: string }) | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'pending' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const fresh = await getLoyaltyConfig();
+      if (!fresh) return setState('pending');
+      setSaved(fresh);
+      setC({ ...fresh, required: String(fresh.required) });
+      setState('ready');
+    } catch (e) {
+      setLoadError(errorText(e, 'No pudimos cargar la tarjeta de fidelidad.'));
+      setState('error');
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  const required = c ? Number(c.required) : DEFAULT_REQUIRED;
+  const dirty = !!c && !!saved && (c.active !== saved.active || c.required !== String(saved.required) || c.reward !== saved.reward);
+  const previewRequired = Number.isInteger(required) && required >= REQUIRED_MIN && required <= REQUIRED_MAX ? required : DEFAULT_REQUIRED;
+
+  async function onSave() {
+    if (!c) return;
+    const next = { ...c, required };
+    const problem = validateLoyaltyConfig(next);
+    if (problem) return setMsg({ tone: 'error', text: problem });
+    setBusy(true);
+    setMsg(null);
+    try {
+      const fresh = await saveLoyaltyConfig(next);
+      setSaved(fresh);
+      setC({ ...fresh, required: String(fresh.required) });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) await load();
+      setMsg({ tone: 'error', text: errorText(e, 'No pudimos guardar la tarjeta de fidelidad.') });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="Tarjeta de fidelidad">
+      {state === 'pending' ? (
+        <>
+          <p className={shared.muted}>
+            <strong>Tarjeta de fidelidad: pendiente.</strong> La API todavía no publica esta configuración (F32); se activa cuando esté disponible.
+          </p>
+          <p className={shared.muted}>
+            Cada visita autorizada con el QR de la reserva suma un sello a la cuenta del cliente (máximo uno por día). Al juntar {DEFAULT_REQUIRED} sellos, la visita {DEFAULT_REQUIRED + 1} lleva la recompensa que definas aquí.
+          </p>
+          <LoyaltyCard required={DEFAULT_REQUIRED} stamps={4} reward="" badge="Vista previa · ejemplo" />
+        </>
+      ) : state === 'error' ? (
+        <EmptyState title="No pudimos cargar la tarjeta" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
+      ) : !c ? (
+        <p className={shared.muted}>Cargando tarjeta de fidelidad…</p>
+      ) : (
+        <>
+          <p className={shared.muted}>
+            Cada visita autorizada con el QR de la reserva suma un sello a la cuenta del cliente (máximo uno por día; los sellos no vencen). Al completar la tarjeta, la recompensa queda pendiente hasta que el personal la entrega.
+          </p>
+          {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
+          <Switch label="Tarjeta activa" showLabel checked={c.active} disabled={busy} onChange={(active) => setC({ ...c, active })} />
+          <TextField
+            label="Visitas para completar la tarjeta"
+            type="number"
+            inputMode="numeric"
+            min={REQUIRED_MIN}
+            max={REQUIRED_MAX}
+            hint={`Entre ${REQUIRED_MIN} y ${REQUIRED_MAX}. La recompensa se entrega en la visita siguiente (con ${previewRequired}, en la ${previewRequired + 1}).`}
+            value={c.required}
+            onChange={(e) => setC({ ...c, required: e.target.value })}
+          />
+          <TextareaField
+            label="Recompensa"
+            rows={2}
+            maxLength={REWARD_MAX}
+            placeholder="Por ejemplo: una tirada gratis"
+            hint={`Vacía = «Recompensa por definir». ${c.reward.length}/${REWARD_MAX}`}
+            value={c.reward}
+            onChange={(e) => setC({ ...c, reward: e.target.value })}
+          />
+          <LoyaltyCard required={previewRequired} stamps={Math.min(4, previewRequired)} reward={c.reward} inactive={!c.active} badge="Vista previa · sellos de muestra" />
+          <div className={shared.actions}>
+            <Button size="lg" loading={busy} disabled={!dirty} onClick={() => void onSave()}>
+              Guardar tarjeta
+            </Button>
+            {dirty && saved && (
+              <Button variant="secondary" size="lg" disabled={busy} onClick={() => { setC({ ...saved, required: String(saved.required) }); setMsg(null); }}>
+                Descartar cambios
+              </Button>
+            )}
+          </div>
+          {saved?.updatedUtc && <p className={shared.muted}>Última actualización: {when(saved.updatedUtc)}</p>}
+        </>
+      )}
+    </Section>
+  );
+}
+
 /* ---------------- Página ---------------- */
 
 /** Configuración conectada a la API (horario, líneas, bloqueos, staff y plantillas de avisos). */
@@ -635,7 +762,7 @@ export default function AdminConfigApi() {
   return (
     <>
       <title>Configuración · Panel PCP</title>
-      <AdminPageHeader title="Configuración" subtitle="Horarios, líneas, bloqueos, staff y avisos" actions={<ButtonLink to="/" variant="secondary">Ver sitio</ButtonLink>} />
+      <AdminPageHeader title="Configuración" subtitle="Horarios, líneas, bloqueos, staff, avisos y fidelidad" actions={<ButtonLink to="/" variant="secondary">Ver sitio</ButtonLink>} />
       <AdminBody>
         <div className={styles.grid}>
           <div className={styles.col}>
@@ -670,6 +797,8 @@ export default function AdminConfigApi() {
             </Section>
 
             <TemplatesSection />
+
+            <LoyaltySection />
           </div>
         </div>
       </AdminBody>

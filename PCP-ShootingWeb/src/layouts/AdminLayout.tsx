@@ -24,10 +24,9 @@ export default function AdminLayout() {
   const items = adminNav.filter((item) => item.roles.includes(user.role));
   const isPinned = adminTabBar.some((to) => (to === '/admin' ? pathname === to : pathname.startsWith(to)));
 
+  const pinned = items.filter((item) => adminTabBar.includes(item.to));
   const tabs: TabBarItem[] = [
-    ...items
-      .filter((item) => adminTabBar.includes(item.to))
-      .map(({ label, to, icon, end }) => ({ label, to, icon, end })),
+    ...(pinned.length ? pinned : items.slice(0, 3)).map(({ label, to, icon, end }) => ({ label, to, icon, end })),
     { label: 'Más', icon: IconGrid, onClick: () => setMenuOpen(true), active: !isPinned },
   ];
 

@@ -124,7 +124,9 @@
     'head head'
     'member waiver'
     'reservas reservas'
+    'loyalty loyalty'
     'events orders'
+    'food food'
     'data data';
   gap: 24px 20px;
 }
@@ -365,6 +367,34 @@
 
 .orders {
   grid-area: orders;
+}
+
+.food {
+  grid-area: food;
+}
+
+/* F32 · Mi tarjeta PCP: tarjeta a la izquierda, explicación e historial a la derecha. */
+.loyalty {
+  grid-area: loyalty;
+}
+
+.loyaltyBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.loyaltyInfo {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 1023px) {
+  .loyaltyBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .data {

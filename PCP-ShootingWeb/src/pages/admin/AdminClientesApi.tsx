@@ -24,6 +24,7 @@ import { STATE_VIEW } from '@/features/admin/reservasAdminApi';
 import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv, waLink } from '@/features/admin/store';
 import { AdminBody, DemoNote, Panel, Split } from '@/features/admin/ui';
+import { ClientLoyalty } from '@/features/fidelidad/ClientLoyalty';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 
@@ -288,6 +289,9 @@ export default function AdminClientesApi() {
                             </>
                           )}
                         </div>
+
+                        {/* F32: Clientes es solo de Administrador, que puede ajustar y canjear. */}
+                        <ClientLoyalty userId={selected.id} name={selected.name} canAdjust />
 
                         <div className={styles.subsection}>
                           <h3 className={styles.subTitle}>{`Reservas (${history.reservationsTotal})`}</h3>

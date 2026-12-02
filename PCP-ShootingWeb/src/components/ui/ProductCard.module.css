@@ -348,3 +348,17 @@
     padding: 0;
   }
 }
+
+/* F29: «Desde» antes del precio cuando las opciones cuestan distinto. */
+.priceFrom {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+a.addButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}

@@ -27,6 +27,7 @@ import {
   MAX_QTY,
   NOTES_MAX,
   PICKUP_MAX,
+  REASON_MAX,
   REFERENCE_MAX,
   advanceFoodOrder,
   chargeFoodOrder,
@@ -35,16 +36,19 @@ import {
   isDisabledError,
   listFoodOrders,
   listPendingFoodOrders,
+  isOpenOrder,
   ordersEnabled,
+  resolveNotCollected,
   type ApiFoodOrder,
   type ChargeMethod,
 } from '@/features/alimentos/ordenesApi';
 import { StatusTracker } from '@/features/alimentos/StatusTracker';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { canCharge } from '@/features/auth/types';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 
-type View = 'pendientes' | 'entregados';
+type View = 'pendientes' | 'entregados' | 'no_recogidos';
 const REFRESH_MS = 20 * 1000;
 
 const errorText = (e: unknown, fallback: string) =>
@@ -52,10 +56,54 @@ const errorText = (e: unknown, fallback: string) =>
 
 /** Qué toca hacer con la orden (para la columna «Siguiente paso»). */
 function nextStep(o: ApiFoodOrder): string {
+  if (o.status === 'no_recogido') return 'Cerrada';
   if (o.status === 'recibido') return 'Preparar';
   if (o.status === 'en_preparacion') return 'Marcar listo';
   if (o.status === 'listo') return o.paid ? 'Entregar' : 'Cobrar';
   return '—';
+}
+
+/**
+ * A03 · Cerrar como no recogida: por cada producto se decide cuántas unidades se tiran (merma) y cuántas regresan al
+ * inventario (si el producto sigue en buen estado). Motivo obligatorio. El pago no cambia.
+ */
+function NotCollectedForm({ order, busy, disabled, onCancel, onConfirm }: { order: ApiFoodOrder; busy: boolean; disabled: boolean; onCancel: () => void; onConfirm: (reason: string, waste: Record<string, number>) => void }) {
+  const [reason, setReason] = useState('');
+  const [waste, setWaste] = useState<Record<string, number>>(() => Object.fromEntries(order.lines.map((l) => [l.id, 0])));
+  const totalWaste = order.lines.reduce((s, l) => s + (waste[l.id] ?? 0), 0);
+  const totalUnits = order.lines.reduce((s, l) => s + l.quantity, 0);
+  return (
+    <div className={styles.subsection}>
+      <h3 className={styles.subTitle}>Cerrar como no recogido</h3>
+      <p className={styles.muted}>
+        Por cada producto indica cuántas piezas <strong>se tiran (merma)</strong>; el resto <strong>regresa al inventario</strong> (solo si sigue en buen estado, p. ej. refrescos cerrados). El pago no cambia{order.paid ? ' (ya cobrado, no se reembolsa aquí)' : ''}.
+      </p>
+      <ul className={styles.list}>
+        {order.lines.map((l) => {
+          const w = waste[l.id] ?? 0;
+          return (
+            <li key={l.id} className={styles.row}>
+              <span className={styles.stack}>
+                <strong>{l.name} × {l.quantity}</strong>
+                <span>Merma: {w} · Regresan al inventario: {l.quantity - w}</span>
+              </span>
+              <QuantityStepper label={`Merma de ${l.name}`} value={w} min={0} max={l.quantity} onChange={(v) => setWaste((m) => ({ ...m, [l.id]: v }))} />
+            </li>
+          );
+        })}
+      </ul>
+      <TextareaField label="Motivo" placeholder="El cliente no regresó por su pedido" rows={2} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <p className={styles.muted}>
+        Resumen: <strong>{totalWaste}</strong> pieza{totalWaste === 1 ? '' : 's'} a merma y <strong>{totalUnits - totalWaste}</strong> de regreso al inventario. No se puede deshacer.
+      </p>
+      <Button size="lg" fullWidth variant="dark" loading={busy} disabled={disabled || !reason.trim()} onClick={() => onConfirm(reason, waste)}>
+        Cerrar como no recogido
+      </Button>
+      <Button variant="text" disabled={busy} onClick={onCancel}>
+        Cancelar
+      </Button>
+    </div>
+  );
 }
 
 /** Orden en mostrador: cliente con cuenta (búsqueda) o visita por nombre; productos de la carta con existencias. */
@@ -194,7 +242,11 @@ function CounterOrder({ products, enabled, onDone, onCancel }: { products: FoodP
  * Recibido → En preparación → Listo → cobro (tarjeta o transferencia, registro manual) → Entregado (descuenta inventario).
  */
 export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
+  // Barra (A04): prepara, entrega y cierra no recogidos; no cobra ni crea órdenes de mostrador.
+  const { user } = useAuth();
+  const charge = canCharge(user?.role);
   const [view, setView] = useState<View>('pendientes');
+  const [closing, setClosing] = useState(false);
   const [orders, setOrders] = useState<ApiFoodOrder[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
@@ -216,7 +268,8 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
 
   const load = useCallback(async () => {
     try {
-      const list = view === 'pendientes' ? await listPendingFoodOrders() : (await listFoodOrders('entregado')).items;
+      const list =
+        view === 'pendientes' ? await listPendingFoodOrders() : (await listFoodOrders(view === 'entregados' ? 'entregado' : 'no_recogido')).items;
       setOrders(list);
       setStatus('ready');
       return list;
@@ -238,14 +291,16 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
     return () => window.clearInterval(t);
   }, [view, load]);
   useEffect(() => {
-    void ordersEnabled(true).then(setEnabled);
-    void listFoodProducts().then(setProducts, () => setProducts([]));
-  }, []);
+    void ordersEnabled(charge).then(setEnabled);
+    // La carta con existencias solo se usa para la orden de mostrador (Barra no tiene acceso a productos).
+    if (charge) void listFoodProducts().then(setProducts, () => setProducts([]));
+  }, [charge]);
 
   const selected = orders.find((o) => o.id === selectedId) ?? null;
   useEffect(() => {
     setError(null);
     setReference('');
+    setClosing(false);
   }, [selectedId]);
 
   const kpis = useMemo(
@@ -266,12 +321,13 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
       const updated = await run(opFor(key));
       ops.current.delete(key);
       setOrders((list) => list.map((x) => (x.id === updated.id ? updated : x)));
-      if (updated.status === 'entregado' && view === 'pendientes') {
+      if (!isOpenOrder(updated)) setClosing(false);
+      if (!isOpenOrder(updated) && view === 'pendientes') {
         setOrders((list) => list.filter((x) => x.id !== updated.id));
         setSelectedId(null);
       }
       if (action === 'cobro') setReference('');
-      void listFoodProducts().then(setProducts, () => undefined);
+      if (charge) void listFoodProducts().then(setProducts, () => undefined);
     } catch (e) {
       if (isDisabledError(e)) setEnabled(false);
       if (e instanceof ApiError && e.status === 409) {
@@ -327,9 +383,11 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
         actions={
           <>
             <ButtonLink to="/alimentos" variant="secondary" target="_blank">Ver carta</ButtonLink>
-            <Button iconStart={<IconPlus size={16} />} onClick={() => { setSelectedId(null); setCreating(true); revealEditor(); }}>
-              Orden en mostrador
-            </Button>
+            {charge && (
+              <Button iconStart={<IconPlus size={16} />} onClick={() => { setSelectedId(null); setCreating(true); revealEditor(); }}>
+                Orden en mostrador
+              </Button>
+            )}
           </>
         }
       />
@@ -352,6 +410,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
               <ChipGroup label="Ver">
                 <Chip selected={view === 'pendientes'} onClick={() => setView('pendientes')}>Por atender</Chip>
                 <Chip selected={view === 'entregados'} onClick={() => setView('entregados')}>Entregados</Chip>
+                <Chip selected={view === 'no_recogidos'} onClick={() => setView('no_recogidos')}>No recogidos</Chip>
               </ChipGroup>
               {status === 'error' ? (
                 <EmptyState title="No pudimos cargar los pedidos" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
@@ -365,7 +424,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                   rowKey={(o) => o.id}
                   onRowClick={open}
                   selectedKey={selectedId}
-                  empty={view === 'pendientes' ? 'No hay pedidos por atender. Se actualiza solo cada 20 segundos.' : 'Aún no hay pedidos entregados.'}
+                  empty={view === 'pendientes' ? 'No hay pedidos por atender. Se actualiza solo cada 20 segundos.' : view === 'entregados' ? 'Aún no hay pedidos entregados.' : 'No hay pedidos cerrados como no recogidos.'}
                 />
               )}
             </div>
@@ -386,14 +445,19 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
               />
             ) : selected ? (
               <Panel title={`Orden ${selected.folio}`} id="editor" actions={<StatusBadge status={selected.status} />}>
-                <StatusTracker status={selected.status} />
+                {selected.status === 'no_recogido' ? null : <StatusTracker status={selected.status} />}
                 <p className={styles.muted}>
                   {selected.pickupName} · {selected.counter ? 'mostrador' : 'web'} · recibida {when(selected.createdUtc)}
                 </p>
                 <ul className={styles.list}>
                   {selected.lines.map((l) => (
                     <li key={l.id} className={styles.row}>
-                      <span>{l.name} × {l.quantity}</span>
+                      <span className={styles.stack}>
+                        <span>{l.name} × {l.quantity}</span>
+                        {selected.status === 'no_recogido' && (
+                          <span>Merma: {l.waste} · Regresaron al inventario: {l.returned}</span>
+                        )}
+                      </span>
                       <strong>{money(l.unitPrice * l.quantity)}</strong>
                     </li>
                   ))}
@@ -409,17 +473,20 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                 )}
                 {error && <FormAlert>{error}</FormAlert>}
 
-                {selected.status === 'recibido' && (
+                {selected.status === 'recibido' && !closing && (
                   <Button size="lg" fullWidth loading={busy} disabled={off} onClick={() => void act(selected, 'prep', (op) => advanceFoodOrder(selected, op, 'en_preparacion'))}>
                     Empezar preparación
                   </Button>
                 )}
-                {selected.status === 'en_preparacion' && (
+                {selected.status === 'en_preparacion' && !closing && (
                   <Button size="lg" fullWidth loading={busy} disabled={off} onClick={() => void act(selected, 'listo', (op) => advanceFoodOrder(selected, op, 'listo'))}>
                     Marcar como listo
                   </Button>
                 )}
-                {selected.status === 'listo' && !selected.paid && (
+                {selected.status === 'listo' && !selected.paid && !charge && (
+                  <FormAlert inline>Falta registrar el cobro: lo hace Recepción o Administración. Después podrás entregarla.</FormAlert>
+                )}
+                {selected.status === 'listo' && !selected.paid && charge && !closing && (
                   <div className={styles.subsection}>
                     <h3 className={styles.subTitle}>Registrar cobro</h3>
                     <ChipGroup label="Método de cobro">
@@ -446,10 +513,11 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                     </Button>
                   </div>
                 )}
-                {selected.status === 'listo' && selected.paid && (
+                {selected.status === 'listo' && selected.paid && !closing && (
                   <>
                     <p className={styles.muted}>
-                      Cobrado con {selected.chargeMethod?.toLowerCase()} · ref. {selected.chargeReference} · {selected.paidUtc ? when(selected.paidUtc) : ''}
+                      Cobrado con {selected.chargeMethod?.toLowerCase()}
+                      {selected.chargeReference ? ` · ref. ${selected.chargeReference}` : ''} · {selected.paidUtc ? when(selected.paidUtc) : ''}
                     </p>
                     <Button
                       size="lg"
@@ -464,9 +532,36 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                 )}
                 {selected.status === 'entregado' && (
                   <p className={styles.muted}>
-                    Entregada {selected.deliveredUtc ? when(selected.deliveredUtc) : ''} · cobrada con {selected.chargeMethod?.toLowerCase()} (ref. {selected.chargeReference}).
+                    Entregada {selected.deliveredUtc ? when(selected.deliveredUtc) : ''} · cobrada con {selected.chargeMethod?.toLowerCase()}
+                    {selected.chargeReference ? ` (ref. ${selected.chargeReference})` : ''}.
                   </p>
                 )}
+                {selected.status === 'no_recogido' && (
+                  <p className={styles.muted}>
+                    Cerrada como no recogida {selected.notCollectedUtc ? when(selected.notCollectedUtc) : ''}
+                    {selected.notCollectedReason ? ` · Motivo: ${selected.notCollectedReason}` : ''}
+                    {selected.paid ? ' · El cobro se conserva.' : ' · Sin cobro.'}
+                  </p>
+                )}
+                {isOpenOrder(selected) &&
+                  (closing ? (
+                    <NotCollectedForm
+                      order={selected}
+                      busy={busy}
+                      disabled={off}
+                      onCancel={() => setClosing(false)}
+                      onConfirm={(reason, waste) => {
+                        const lines = selected.lines.map((l) => ({ detailId: l.id, waste: waste[l.id] ?? 0, returned: l.quantity - (waste[l.id] ?? 0) }));
+                        // Misma decisión = misma operación (reintento seguro); otra decisión = operación nueva.
+                        const key = `nc-${reason.trim()}-${lines.map((l) => `${l.detailId}:${l.waste}`).join(',')}`;
+                        void act(selected, key, (op) => resolveNotCollected(selected, op, reason, lines));
+                      }}
+                    />
+                  ) : (
+                    <Button variant="text" disabled={busy || off} onClick={() => setClosing(true)}>
+                      Marcar como no recogido…
+                    </Button>
+                  ))}
               </Panel>
             ) : (
               <Panel title="Pedido" id="editor">

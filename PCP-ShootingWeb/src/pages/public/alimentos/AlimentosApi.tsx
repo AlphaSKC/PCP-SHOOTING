@@ -71,9 +71,11 @@ function OrderSummary({ order }: { order: ApiFoodOrder }) {
   const ready = order.status === 'listo';
   return (
     <div className={styles.confirm} role="status">
-      <StatusTracker status={order.status} />
+      {order.status === 'no_recogido' ? <StatusBadge status="no_recogido" /> : <StatusTracker status={order.status} />}
       <p>
-        {order.status === 'entregado'
+        {order.status === 'no_recogido'
+          ? 'Este pedido se cerró porque no se recogió. Si tienes dudas, pregunta en la barra con tu folio.'
+          : order.status === 'entregado'
           ? '¡Entregado! Buen provecho.'
           : ready
             ? `¡Tu pedido está listo! Recógelo en la barra con tu folio ${order.folio}.`
@@ -128,12 +130,15 @@ export function AlimentosApiPage() {
     };
   }, []);
 
-  // ¿Se puede pedir en línea? Requiere sesión y que el módulo esté activo en el servidor.
+  // ¿Se puede pedir en línea? Que el módulo esté activo (F26, consulta pública) y, para pedir, tener sesión.
   useEffect(() => {
     if (authLoading) return;
-    if (!user) return setMode('guest');
     let alive = true;
-    void ordersEnabled().then((on) => alive && setMode(on === false ? 'off' : 'on'));
+    void ordersEnabled().then((on) => {
+      if (!alive) return;
+      if (on === false) setMode('off');
+      else setMode(user ? 'on' : 'guest');
+    });
     return () => {
       alive = false;
     };
@@ -155,7 +160,7 @@ export function AlimentosApiPage() {
       /* el seguimiento no es crítico */
     }
   }, []);
-  const active = mine.filter((o) => o.status !== 'entregado');
+  const active = mine.filter((o) => o.status !== 'entregado' && o.status !== 'no_recogido');
   useEffect(() => {
     if (mode !== 'on') return;
     void loadMine();

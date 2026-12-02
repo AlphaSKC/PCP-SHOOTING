@@ -6,3 +6,15 @@
 .tilePreview > ul {
   grid-template-columns: minmax(0, 280px);
 }
+
+/* F28: los tipos se ven debajo de su categoría, con sangría. */
+.childRow {
+  margin-left: 28px;
+  border-left: 3px solid var(--color-border);
+}
+
+@media (max-width: 767px) {
+  .childRow {
+    margin-left: 12px;
+  }
+}

@@ -15,8 +15,14 @@ export type ProductCardData = {
   soldOut?: boolean;
   /** Aviso de pocas piezas («Quedan 2»). */
   stockNote?: string;
-  /** Tallas con su disponibilidad (playeras). */
-  sizes?: { label: string; out: boolean }[];
+  /** Tallas u opciones (F29) con su disponibilidad. `key` es lo que se manda al carrito; `price` el de esa opción. */
+  sizes?: { key?: string; label: string; out: boolean; price?: number }[];
+  /** Más de 4 opciones: se elige en la ficha del producto. */
+  chooseOnPage?: boolean;
+  /** «talla», «calibre», «color»… */
+  variantNoun?: string;
+  /** Las opciones tienen precios distintos: «Desde $X» hasta elegir. */
+  priceFrom?: boolean;
 };
 
 type Props = {
@@ -39,10 +45,12 @@ export function ProductGrid({ children }: { children: ReactNode }) {
  * ancha = versión escritorio (Main); angosta = versión celular de 2 columnas (MTienda).
  */
 export function ProductCard({ product, added, onAdd, href }: Props) {
-  const { name, category, description, price, imageUrl, soldOut, stockNote, sizes } = product;
+  const { name, category, description, price, imageUrl, soldOut, stockNote, sizes, chooseOnPage, variantNoun = 'talla', priceFrom } = product;
   const [size, setSize] = useState<string | undefined>(undefined);
   const [sizeError, setSizeError] = useState(false);
   const needsSize = Boolean(sizes && sizes.length > 0);
+  const chosen = sizes?.find((t) => (t.key ?? t.label) === size);
+  const shownPrice = chosen?.price ?? price;
   function add() {
     if (needsSize && !size) return setSizeError(true);
     onAdd(size);
@@ -61,37 +69,48 @@ export function ProductCard({ product, added, onAdd, href }: Props) {
             {description}
           </p>
           {sizes && sizes.length > 0 && (
-            <div className={styles.sizes} role="group" aria-label={`Elige tu talla de ${name}`}>
-              {sizes.map((t) => (
-                <button
-                  key={t.label}
-                  type="button"
-                  className={t.out ? styles.sizeOut : size === t.label ? styles.sizeOn : styles.size}
-                  aria-pressed={size === t.label}
-                  disabled={t.out}
-                  title={t.out ? `Talla ${t.label} agotada` : `Talla ${t.label}`}
-                  onClick={() => {
-                    setSize(t.label);
-                    setSizeError(false);
-                  }}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className={styles.sizes} role="group" aria-label={`Elige tu ${variantNoun} de ${name}`}>
+              {sizes.map((t) => {
+                const k = t.key ?? t.label;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={t.out ? styles.sizeOut : size === k ? styles.sizeOn : styles.size}
+                    aria-pressed={size === k}
+                    disabled={t.out}
+                    title={`${variantNoun.charAt(0).toUpperCase()}${variantNoun.slice(1)} ${t.label}${t.out ? ' agotada' : ''}`}
+                    onClick={() => {
+                      setSize(k);
+                      setSizeError(false);
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
           )}
           {sizeError && (
             <p className={styles.sizeError} role="alert">
-              Elige tu talla
+              Elige tu {variantNoun}
             </p>
           )}
           {!soldOut && stockNote && <p className={styles.stockNote}>{stockNote}</p>}
           <div className={styles.footer}>
-            <span className={styles.price}>{formatMXN(price)}</span>
+            <span className={styles.price}>
+              {priceFrom && !chosen && <span className={styles.priceFrom}>Desde </span>}
+              {formatMXN(shownPrice)}
+            </span>
             {soldOut ? (
               <button type="button" className={styles.soldOutButton} disabled aria-label={`${name} agotado`}>
                 Agotado
               </button>
+            ) : chooseOnPage && href ? (
+              <Link to={href} className={styles.addButton}>
+                <span className={styles.labelLong}>Elegir {variantNoun}</span>
+                <span className={styles.labelShort}>Elegir</span>
+              </Link>
             ) : (
               <button
                 type="button"

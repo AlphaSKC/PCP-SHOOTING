@@ -20,6 +20,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { when } from '@/features/admin/format';
 import {
   CATEGORY_LABEL,
+  getOptionStock,
   getSizeStock,
   listMovements,
   listStock,
@@ -78,6 +79,9 @@ export default function AdminInventarioApi() {
   const [history, setHistory] = useState<Movement[] | null>(null);
   const [move, setMove] = useState({ kind: '0', qty: '', reason: '', size: 'M', op: crypto.randomUUID() });
   const [sizes, setSizes] = useState<{ size: string; stock: number }[] | null>(null);
+  // F29: opciones del producto elegido (vacío = sin opciones; null = cargando).
+  const [options, setOptions] = useState<{ id: string; value: string; active: boolean; stock: number }[] | null>(null);
+  const [optionId, setOptionId] = useState('');
   const [min, setMin] = useState('');
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<'move' | 'min' | 'active' | 'create' | null>(null);
@@ -96,10 +100,13 @@ export default function AdminInventarioApi() {
     }
   }, []);
 
-  const loadHistory = useCallback(async (id: string, usesSizes?: boolean) => {
+  const loadHistory = useCallback(async (id: string, usesSizes?: boolean, category?: number) => {
     setHistory(null);
     setSizes(null);
     if (usesSizes) void getSizeStock(id).then(setSizes, () => setSizes(null));
+    // Opciones solo en artículos de tienda y playeras (F29); en lo demás no se consulta.
+    setOptions(category === 0 || category === 2 ? null : []);
+    if (category === 0 || category === 2) void getOptionStock(id).then(setOptions, () => setOptions([]));
     try {
       setHistory(await listMovements(id));
     } catch {
@@ -113,7 +120,7 @@ export default function AdminInventarioApi() {
       if (first) {
         setSelectedId(first.id);
         setMin(first.min != null ? String(first.min) : '');
-        void loadHistory(first.id, first.usesSizes);
+        void loadHistory(first.id, first.usesSizes, first.category);
       }
     });
   }, [load, loadHistory]);
@@ -131,8 +138,9 @@ export default function AdminInventarioApi() {
     setCreating(null);
     setMin(i.min != null ? String(i.min) : '');
     setMove({ kind: '0', qty: '', reason: '', size: 'M', op: crypto.randomUUID() });
+    setOptionId('');
     setMsg(null);
-    void loadHistory(i.id, i.usesSizes);
+    void loadHistory(i.id, i.usesSizes, i.category);
     revealEditor();
   }
 
@@ -142,7 +150,10 @@ export default function AdminInventarioApi() {
     try {
       await action();
       await load();
-      if (selectedId) void loadHistory(selectedId, items.find((x) => x.id === selectedId)?.usesSizes);
+      if (selectedId) {
+        const it = items.find((x) => x.id === selectedId);
+        void loadHistory(selectedId, it?.usesSizes, it?.category);
+      }
       setMsg({ tone: 'success', text: ok });
       return true;
     } catch (e) {
@@ -159,7 +170,13 @@ export default function AdminInventarioApi() {
     const qty = Number(move.qty);
     if (!Number.isInteger(qty) || qty === 0 || (kind !== 2 && qty < 0)) return setMsg({ tone: 'error', text: kind === 2 ? 'Escribe la diferencia (ej. 5 o -3).' : 'Escribe una cantidad mayor a 0.' });
     if (!move.reason.trim()) return setMsg({ tone: 'error', text: 'Escribe el motivo (proveedor, merma, conteo…).' });
-    const ok = await act('move', () => registerMovement(selected.id, kind, qty, move.reason, move.op, selected.usesSizes ? move.size : null), `${movementLabel(String(kind))} registrada${selected.usesSizes ? ` (talla ${move.size})` : ''}.`);
+    // F29: con opciones el movimiento es de una opción (por defecto la primera).
+    const option = options?.length ? (options.find((o) => o.id === optionId) ?? options[0]!) : null;
+    const ok = await act(
+      'move',
+      () => registerMovement(selected.id, kind, qty, move.reason, move.op, selected.usesSizes ? move.size : null, option?.id ?? null),
+      `${movementLabel(String(kind))} registrada${option ? ` (${option.value})` : selected.usesSizes ? ` (talla ${move.size})` : ''}.`,
+    );
     // Un id nuevo solo tras el éxito: si falló, reintentar no duplica el movimiento.
     if (ok) setMove({ kind: move.kind, qty: '', reason: '', size: move.size, op: crypto.randomUUID() });
   }
@@ -195,7 +212,7 @@ export default function AdminInventarioApi() {
       },
     },
     { key: 'qty', header: 'Cantidad', strong: true, render: (m) => (m.qty > 0 ? `+${m.qty}` : String(m.qty)) },
-    { key: 'size', header: 'Talla', render: (m) => m.size ?? '—', hideOnMobile: true },
+    { key: 'size', header: 'Talla / opción', render: (m) => m.size ?? '—', hideOnMobile: true },
     { key: 'who', header: 'Usuario', hideOnMobile: true, render: (m) => m.actorName ?? '—' },
     { key: 'why', header: 'Motivo', render: (m) => m.reason ?? '—' },
   ];
@@ -333,7 +350,7 @@ export default function AdminInventarioApi() {
                 ) : selected ? (
                   <Panel title={selected.name} id="editor" actions={alertBadge(selected)}>
                     <div className={styles.box}>
-                      <span>Existencia actual{selected.usesSizes ? ' (todas las tallas)' : ''}</span>
+                      <span>Existencia actual{selected.usesSizes ? ' (todas las tallas)' : options?.length ? ' (todas las opciones)' : ''}</span>
                       <strong>{selected.stock}</strong>
                     </div>
                     {selected.usesSizes && (
@@ -347,8 +364,27 @@ export default function AdminInventarioApi() {
                         {!sizes && <span className={styles.muted}>Cargando tallas…</span>}
                       </div>
                     )}
+                    {options && options.length > 0 && (
+                      <div className={styles.sizes}>
+                        {options.map((o) => (
+                          <div key={o.id} className={styles.box}>
+                            <span>{o.value}{o.active ? '' : ' (inactiva)'}</span>
+                            <strong>{o.stock}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
                     <SelectField label="Movimiento" value={move.kind} onChange={(e) => setMove({ ...move, kind: e.target.value })} options={MOVES} />
+                    {options && options.length > 0 && (
+                      <SelectField
+                        label="Opción"
+                        hint="Las existencias de este producto se llevan por opción."
+                        value={optionId || options[0]!.id}
+                        onChange={(e) => setOptionId(e.target.value)}
+                        options={options.map((o) => ({ value: o.id, label: `${o.value}${o.active ? '' : ' (inactiva)'} · ${o.stock} pzas.` }))}
+                      />
+                    )}
                     {selected.usesSizes && (
                       <SelectField
                         label="Talla"
@@ -365,7 +401,7 @@ export default function AdminInventarioApi() {
                       onChange={(e) => setMove({ ...move, qty: e.target.value.replace(move.kind === '2' ? /[^\d-]/g : /\D/g, '') })}
                     />
                     <TextField label="Motivo" maxLength={500} placeholder="Proveedor, merma, conteo físico…" value={move.reason} onChange={(e) => setMove({ ...move, reason: e.target.value })} />
-                    <Button size="lg" fullWidth loading={busy === 'move'} disabled={busy !== null} onClick={() => void onMove()}>
+                    <Button size="lg" fullWidth loading={busy === 'move'} disabled={busy !== null || options === null} onClick={() => void onMove()}>
                       Registrar movimiento
                     </Button>
                     <div className={styles.grid2}>

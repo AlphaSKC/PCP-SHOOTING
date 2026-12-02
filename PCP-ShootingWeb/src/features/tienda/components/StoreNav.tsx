@@ -6,13 +6,13 @@ import styles from './StoreNav.module.css';
 
 const plural = (n: number) => `${n} producto${n === 1 ? '' : 's'}`;
 
-/** Botones grandes con foto: una tarjeta por categoría de la tienda (F24). */
-export function CategoryTiles({ categories }: { categories: StoreCategory[] }) {
+/** Botones grandes con foto: una tarjeta por categoría (F24) o por tipo dentro de una categoría (F28, `basePath`). */
+export function CategoryTiles({ categories, basePath = '/tienda' }: { categories: StoreCategory[]; basePath?: string }) {
   return (
     <ul className={styles.categories}>
       {categories.map((c) => (
         <li key={c.id}>
-          <Link to={`/tienda/${c.slug}`} className={styles.category}>
+          <Link to={`${basePath}/${c.slug}`} className={styles.category}>
             {/* Sin foto queda el fondo negro de la marca con el nombre encima. */}
             <span className={styles.categoryMedia}>{c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" />}</span>
             <span className={styles.categoryText}>
@@ -28,12 +28,12 @@ export function CategoryTiles({ categories }: { categories: StoreCategory[] }) {
 
 export type BrandTile = ProductBrand & { count: number };
 
-/** Logos de las marcas de una categoría; la elegida queda marcada. «Todas» regresa a la categoría completa. */
-export function BrandTiles({ categorySlug, brands, active, total }: { categorySlug: string; brands: BrandTile[]; active?: string; total: number }) {
+/** Logos de las marcas de una categoría o tipo; la elegida queda marcada. «Todas» regresa al listado completo. `basePath` = /tienda/{categoría}[/{tipo}]. */
+export function BrandTiles({ basePath, brands, active, total }: { basePath: string; brands: BrandTile[]; active?: string; total: number }) {
   return (
     <ul className={styles.brands} aria-label="Marcas">
       <li>
-        <Link to={`/tienda/${categorySlug}`} className={cx(styles.brand, styles.brandAll, !active && styles.brandOn)} aria-current={!active ? 'page' : undefined}>
+        <Link to={basePath} className={cx(styles.brand, styles.brandAll, !active && styles.brandOn)} aria-current={!active ? 'page' : undefined}>
           <strong>Todas</strong>
           <span>{plural(total)}</span>
         </Link>
@@ -41,7 +41,7 @@ export function BrandTiles({ categorySlug, brands, active, total }: { categorySl
       {brands.map((b) => (
         <li key={b.id}>
           <Link
-            to={`/tienda/${categorySlug}/${b.slug}`}
+            to={`${basePath}/${b.slug}`}
             className={cx(styles.brand, active === b.slug && styles.brandOn)}
             aria-current={active === b.slug ? 'page' : undefined}
           >

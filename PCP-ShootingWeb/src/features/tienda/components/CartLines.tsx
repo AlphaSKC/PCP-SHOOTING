@@ -22,23 +22,20 @@ export function CartLines({ lines }: { lines: CartLineView[] }) {
               <Link to={productPath(l.product)} className={styles.name}>{l.product.name}</Link>
               <span className={styles.price}>{formatMXN(l.lineTotal)}</span>
             </div>
-            {l.product.sizes && (
+            {view.variants && (
               <div className={styles.sizeRow}>
-                <label htmlFor={`talla-${l.key}`}>Talla</label>
+                <label htmlFor={`talla-${l.key}`}>{view.variantTitle}</label>
                 <select
                   id={`talla-${l.key}`}
                   className={styles.size}
                   value={l.size}
                   onChange={(e) => cart.setSize(l.key, e.target.value)}
                 >
-                  {l.product.sizes.map((s) => {
-                    const out = view.soldOutSizes?.includes(s) ?? false;
-                    return (
-                      <option key={s} value={s} disabled={out && s !== l.size}>
-                        {out ? `${s} · agotada` : s}
-                      </option>
-                    );
-                  })}
+                  {view.variants.map((v) => (
+                    <option key={v.value} value={v.value} disabled={v.out && v.value !== l.size}>
+                      {v.out ? `${v.label} · agotada` : v.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             )}

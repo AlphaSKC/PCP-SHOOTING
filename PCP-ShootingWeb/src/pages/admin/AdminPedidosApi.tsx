@@ -273,7 +273,7 @@ export default function AdminPedidosApi() {
                             {detail.lines.map((l) => (
                               <span key={`${l.productId}:${l.size ?? ''}`}>
                                 {l.name}
-                                {l.size ? ` · talla ${l.size}` : ''} × {l.quantity} · {money(l.price * l.quantity)}
+                                {l.variant ? ` · ${l.variant}` : ''} × {l.quantity} · {money(l.price * l.quantity)}
                               </span>
                             ))}
                           </span>

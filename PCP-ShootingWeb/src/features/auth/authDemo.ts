@@ -47,6 +47,7 @@ function roleFromEmail(email: string): Role {
   const local = email.split('@')[0]?.toLowerCase() ?? '';
   if (local === 'admin') return 'admin';
   if (local === 'recepcion') return 'recepcion';
+  if (local === 'barra') return 'barra';
   return 'cliente';
 }
 

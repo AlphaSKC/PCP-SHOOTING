@@ -17,7 +17,7 @@ import {
 } from '@/components/ui';
 import { IconArrowRight, IconBadge, IconLock, IconPin, IconSearch } from '@/components/icons/icons';
 import { ONLINE_PAYMENT, addToCart, cardData, getProducts, productPath } from '@/features/tienda/api';
-import { getStoreCategories } from '@/features/tienda/categoriasApi';
+import { getStoreCategories, rootsOf } from '@/features/tienda/categoriasApi';
 import { usePortadaSide } from '@/features/portadas/api';
 import { CategoryTiles } from '@/features/tienda/components/StoreNav';
 import { useCart } from '@/features/tienda/CartProvider';
@@ -57,7 +57,9 @@ export default function TiendaPage() {
   const [attempt, setAttempt] = useState(0);
   const { data: products, loading, error } = useAsync(getProducts, [attempt]);
   // F24: con categorías la tienda entra por botones (categoría → marca → productos); sin ellas, lista única como antes.
-  const { data: categories, loading: catsLoading } = useAsync(getStoreCategories, [attempt]);
+  const { data: allCategories, loading: catsLoading } = useAsync(getStoreCategories, [attempt]);
+  // F28: aquí solo las principales; sus tipos se ven al entrar a cada una.
+  const categories = allCategories ? rootsOf(allCategories) : allCategories;
   const byCategory = Boolean(categories && categories.length > 0);
   const cart = useCart();
   // Recuadro a la derecha del título: solo si el club subió foto (Panel → Portadas → Tienda, F25). Sin foto no se muestra.
@@ -149,7 +151,7 @@ export default function TiendaPage() {
       </ul>
 
       <div className={`container ${styles.main}`}>
-        {catsLoading && categories === undefined && (
+        {catsLoading && allCategories === undefined && (
           <section className={styles.products} aria-label="Categorías">
             <CategoryTilesSkeleton />
           </section>

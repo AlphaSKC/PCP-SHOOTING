@@ -121,6 +121,7 @@ export const footerNav: { heading: string; items: NavItem[] }[] = [
 ];
 
 const STAFF: Role[] = ['admin', 'recepcion'];
+const FOOD: Role[] = ['admin', 'recepcion', 'barra'];
 const ADMIN: Role[] = ['admin'];
 
 /** Secciones del panel. `roles` define quién las ve (CLAUDE.md §5). */
@@ -128,7 +129,7 @@ export const adminNav: AdminNavItem[] = [
   { label: 'Inicio', to: '/admin', icon: IconHome, roles: STAFF, end: true },
   { label: 'Reservas', to: '/admin/reservas', icon: IconCalendar, roles: STAFF },
   { label: 'Pedidos', to: '/admin/pedidos', icon: IconBag, roles: STAFF },
-  { label: 'Alimentos', to: '/admin/alimentos', icon: IconCup, roles: STAFF },
+  { label: 'Alimentos', to: '/admin/alimentos', icon: IconCup, roles: FOOD },
   { label: 'Productos', to: '/admin/productos', icon: IconBox, roles: ADMIN },
   { label: 'Paquetes', to: '/admin/paquetes', icon: IconTicket, roles: ADMIN },
   { label: 'Inventario', to: '/admin/inventario', icon: IconClipboard, roles: ADMIN },

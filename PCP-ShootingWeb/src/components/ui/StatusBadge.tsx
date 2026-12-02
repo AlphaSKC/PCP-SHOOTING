@@ -25,6 +25,7 @@ export const STATUS = {
   recibido: { label: 'Recibido', tone: 'info' },
   en_preparacion: { label: 'En preparación', tone: 'warning' },
   listo: { label: 'Listo', tone: 'success' },
+  no_recogido: { label: 'No recogido', tone: 'danger' },
   // Membresías, cartas, contenido
   activo: { label: 'Activo', tone: 'success' },
   vencida: { label: 'Vencida', tone: 'danger' },

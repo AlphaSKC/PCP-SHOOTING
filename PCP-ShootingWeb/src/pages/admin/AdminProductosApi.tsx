@@ -42,7 +42,8 @@ import { AdminArmasApi } from './AdminArmasApi';
 import { AdminCategoriasTienda } from './AdminCategoriasTienda';
 import { AdminImportarProductos } from './AdminImportarProductos';
 import { ProductGalleryEditor } from '@/features/admin/ProductGalleryEditor';
-import { listAdminCategories, type AdminStoreCategory } from '@/features/tienda/categoriasApi';
+import { ProductOptionsEditor } from '@/features/admin/ProductOptionsEditor';
+import { assignableCategories, categoryPath, listAdminCategories, type AdminStoreCategory } from '@/features/tienda/categoriasApi';
 import { listAdminBrands, type BrandDraft } from '@/features/marcas/api';
 import styles from './AdminShared.module.css';
 
@@ -105,7 +106,7 @@ export default function AdminProductosApi() {
   const [uploadFailed, setUploadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  const [entry, setEntry] = useState({ qty: '', reason: 'Entrada de mercancía', size: 'M', op: crypto.randomUUID() });
+  const [entry, setEntry] = useState({ qty: '', reason: 'Entrada de mercancía', size: 'M', optionId: '', op: crypto.randomUUID() });
   const [entryMsg, setEntryMsg] = useState<Msg>(null);
   const [adding, setAdding] = useState(false);
 
@@ -138,7 +139,8 @@ export default function AdminProductosApi() {
     void listAdminBrands().then(setBrands, () => setBrands([]));
   }, [tab]);
   const taxonomy = storeCats !== null;
-  const catName = (id: string | null) => (id ? storeCats?.find((c) => c.id === id)?.name : undefined);
+  // F28: «Munición › Pellets» si es un tipo.
+  const catName = (id: string | null) => (storeCats ? categoryPath(storeCats, id) : undefined);
   const brandName = (id: string | null) => (id ? brands.find((b) => b.id === id)?.name : undefined);
 
   useEffect(() => {
@@ -162,7 +164,7 @@ export default function AdminProductosApi() {
     setMsg(null);
     setEntryMsg(null);
     setPendingImage(null);
-    setEntry({ qty: '', reason: 'Entrada de mercancía', size: entry.size, op: crypto.randomUUID() });
+    setEntry({ qty: '', reason: 'Entrada de mercancía', size: entry.size, optionId: '', op: crypto.randomUUID() });
   }
 
   function edit(p: ApiAdminProduct) {
@@ -248,6 +250,15 @@ export default function AdminProductosApi() {
     if (saved) setDraft((d) => (d && d.id === id ? { ...d, imageUrl: saved.imageUrl } : d));
   }
 
+  /** F29: tras guardar opciones se recarga; el precio del borrador pasa a ser el de la opción más barata. */
+  async function onOptionsChanged() {
+    if (!draft?.id) return;
+    const id = draft.id;
+    const list = await load();
+    const saved = list?.find((p) => p.id === id);
+    if (saved) setDraft((d) => (d && d.id === id ? { ...d, price: saved.price == null ? d.price : String(saved.price), usesSizes: saved.usesSizes } : d));
+  }
+
   async function onToggle(active: boolean) {
     if (!current) return;
     setToggling(true);
@@ -271,10 +282,12 @@ export default function AdminProductosApi() {
     setAdding(true);
     setEntryMsg(null);
     try {
-      await addStock(current.id, qty, entry.reason.trim(), entry.op, current.usesSizes ? entry.size : null);
+      // F29: con opciones, la entrada es de una opción (por defecto la primera).
+      const option = current.options.length ? (current.options.find((o) => o.id === entry.optionId) ?? current.options[0]!) : null;
+      await addStock(current.id, qty, entry.reason.trim(), entry.op, current.usesSizes ? entry.size : null, option?.id ?? null);
       await load();
-      setEntry({ qty: '', reason: 'Entrada de mercancía', size: entry.size, op: crypto.randomUUID() });
-      setEntryMsg({ tone: 'success', text: `Se agregaron ${qty} pzas.${current.usesSizes ? ` en talla ${entry.size}` : ''}` });
+      setEntry({ qty: '', reason: 'Entrada de mercancía', size: entry.size, optionId: entry.optionId, op: crypto.randomUUID() });
+      setEntryMsg({ tone: 'success', text: `Se agregaron ${qty} pzas.${option ? ` en ${current.optionName ?? 'opción'} ${option.value}` : current.usesSizes ? ` en talla ${entry.size}` : ''}` });
     } catch (e) {
       // Se conserva el mismo id de operación: un reintento no duplica la entrada.
       setEntryMsg({ tone: 'error', text: errorText(e, 'No pudimos registrar la entrada.') });
@@ -312,7 +325,7 @@ export default function AdminProductosApi() {
           categoryLabel(p.category)
         ),
     },
-    { key: 'price', header: 'Precio', strong: true, render: (p) => (p.price != null ? money(p.price) : 'Sin precio') },
+    { key: 'price', header: 'Precio', strong: true, render: (p) => (p.price != null ? `${p.options.length ? 'Desde ' : ''}${money(p.price)}` : 'Sin precio') },
     {
       key: 'stock',
       header: 'Existencias',
@@ -323,6 +336,7 @@ export default function AdminProductosApi() {
             {p.stock === 0 ? <StatusBadge status="agotado" /> : (p.lowStock || p.stock <= LOW) && <StatusBadge status="pocas_piezas" />}
           </strong>
           {p.sizeStock && <span>{p.sizeStock.map((t) => `${t.size} ${t.stock}`).join(' · ')}</span>}
+          {p.options.length > 0 && <span>{p.optionName}: {p.options.map((o) => `${o.value} ${o.stock}${o.active ? '' : ' (off)'}`).join(' · ')}</span>}
         </span>
       ),
     },
@@ -473,6 +487,9 @@ export default function AdminProductosApi() {
                       label="Precio (MXN)"
                       inputMode="decimal"
                       placeholder="450"
+                      // F29: con opciones el precio lo da la opción activa más barata.
+                      disabled={Boolean(current?.options.length)}
+                      hint={current?.options.length ? 'Se calcula: la opción activa más barata.' : undefined}
                       value={draft.price}
                       onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/[^\d.,]/g, '') })}
                     />
@@ -491,7 +508,15 @@ export default function AdminProductosApi() {
                         hint={storeCats!.length === 0 ? 'Crea categorías en la pestaña «Categorías».' : undefined}
                         value={draft.storeCategoryId}
                         onChange={(e) => setDraft((d) => d && { ...d, storeCategoryId: e.target.value })}
-                        options={[{ value: '', label: 'Sin categoría' }, ...storeCats!.map((c) => ({ value: c.id, label: c.active ? c.name : `${c.name} (oculta)` }))]}
+                        // F28: solo donde puede ir un producto (categoría sin tipos o un tipo). Si el producto ya estaba en una principal que ahora tiene tipos, se muestra para no perderla.
+                        options={[
+                          { value: '', label: 'Sin categoría' },
+                          ...[...assignableCategories(storeCats!), ...storeCats!.filter((c) => c.id === draft.storeCategoryId && !assignableCategories(storeCats!).includes(c))].map((c) => {
+                            const label = categoryPath(storeCats!, c.id) ?? c.name;
+                            const assignable = assignableCategories(storeCats!).includes(c);
+                            return { value: c.id, label: !assignable ? `${label} (tiene tipos: elige uno)` : c.visible ? label : `${label} (oculta)` };
+                          }),
+                        ]}
                       />
                       <SelectField
                         label="Marca"
@@ -507,7 +532,7 @@ export default function AdminProductosApi() {
                     </p>
                   )}
 
-                  {draft.category === 2 && (
+                  {draft.category === 2 && !current?.options.length && (
                     <div>
                       <Switch
                         label="Maneja tallas (S, M, L, XL)"
@@ -528,6 +553,10 @@ export default function AdminProductosApi() {
                       {draft.id ? 'Guardar cambios' : 'Crear producto'}
                     </Button>
                   </div>
+
+                  {current && (current.category === 0 || current.category === 2) && (
+                    <ProductOptionsEditor product={current} onChanged={onOptionsChanged} />
+                  )}
 
                   {current && (
                     <>
@@ -554,8 +583,26 @@ export default function AdminProductosApi() {
                             ))}
                           </div>
                         )}
+                        {current.options.length > 0 && (
+                          <div className={styles.sizes}>
+                            {current.options.map((o) => (
+                              <div key={o.id} className={styles.box}>
+                                <span>{o.value}{o.active ? '' : ' (off)'}</span>
+                                <strong>{o.stock}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         {entryMsg && <FormAlert tone={entryMsg.tone}>{entryMsg.text}</FormAlert>}
-                        {current.usesSizes && (
+                        {current.options.length > 0 && (
+                          <SelectField
+                            label={current.optionName ?? 'Opción'}
+                            value={entry.optionId || current.options[0]!.id}
+                            onChange={(e) => setEntry({ ...entry, optionId: e.target.value })}
+                            options={current.options.map((o) => ({ value: o.id, label: `${o.value}${o.active ? '' : ' (inactiva)'} · ${o.stock} pzas.` }))}
+                          />
+                        )}
+                        {current.usesSizes && !current.options.length && (
                           <SelectField
                             label="Talla"
                             value={entry.size}
@@ -577,7 +624,7 @@ export default function AdminProductosApi() {
                           Registrar entrada
                         </Button>
                         <p className={styles.muted}>
-                          {current.usesSizes ? 'Las existencias se llevan por talla.' : 'Las existencias son por producto.'} Salidas y ajustes, en Inventario.
+                          {current.options.length ? `Las existencias se llevan por ${(current.optionName ?? 'opción').toLowerCase()}.` : current.usesSizes ? 'Las existencias se llevan por talla.' : 'Las existencias son por producto.'} Salidas y ajustes, en Inventario.
                         </p>
                       </div>
                       <p className={styles.muted}>Un producto con ventas o movimientos no se puede borrar (se conserva en el historial): ocúltalo de la tienda. Solo los creados por error se pueden eliminar.</p>

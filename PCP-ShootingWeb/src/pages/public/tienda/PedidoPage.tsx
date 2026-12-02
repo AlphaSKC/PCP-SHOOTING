@@ -134,7 +134,7 @@ export default function PedidoPage() {
               <li key={`${l.productId}:${l.size ?? ''}`}>
                 <span>
                   {l.name}
-                  {l.size && ` · ${l.size}`} <span className={styles.qty}>× {l.quantity}</span>
+                  {(l.variant ?? (l.size ? `Talla ${l.size}` : '')) && ` · ${l.variant ?? `Talla ${l.size}`}`} <span className={styles.qty}>× {l.quantity}</span>
                 </span>
                 <strong>{formatMXN(l.price * l.quantity)}</strong>
               </li>

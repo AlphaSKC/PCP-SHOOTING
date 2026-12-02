@@ -17,11 +17,11 @@ export type CartLine = {
   price: number;
   quantity: number;
   imageUrl?: string | null;
-  /** Talla elegida y tallas disponibles (solo playeras). */
+  /** Talla u opción elegida (F29) y las disponibles para cambiarla. */
   size?: string;
-  sizes?: string[];
-  /** Tallas sin existencias (se muestran deshabilitadas). */
-  soldOutSizes?: string[];
+  variants?: { value: string; label: string; out: boolean }[];
+  /** «Talla», «Calibre»… */
+  variantTitle?: string;
   /** Piezas disponibles (tope del contador). */
   max?: number;
   /** Aviso cuando se piden más piezas de las que hay. */
@@ -111,23 +111,20 @@ export function CartDrawer({ open, onClose, lines, onQuantityChange, onSizeChang
                       {line.href ? <Link to={line.href} className={styles.name} onClick={onClose}>{line.name}</Link> : <span className={styles.name}>{line.name}</span>}
                       <span className={styles.lineTotal}>{formatMXN(line.price * line.quantity)}</span>
                     </div>
-                    {line.sizes && line.sizes.length > 0 && (
+                    {line.variants && line.variants.length > 0 && (
                       <div className={styles.sizeRow}>
-                        <label htmlFor={`talla-${line.id}`}>Talla</label>
+                        <label htmlFor={`talla-${line.id}`}>{line.variantTitle ?? 'Talla'}</label>
                         <select
                           id={`talla-${line.id}`}
                           className={styles.size}
                           value={line.size}
                           onChange={(e) => onSizeChange(line.id, e.target.value)}
                         >
-                          {line.sizes.map((s) => {
-                            const out = line.soldOutSizes?.includes(s) ?? false;
-                            return (
-                              <option key={s} value={s} disabled={out && s !== line.size}>
-                                {out ? `${s} · agotada` : s}
-                              </option>
-                            );
-                          })}
+                          {line.variants.map((v) => (
+                            <option key={v.value} value={v.value} disabled={v.out && v.value !== line.size}>
+                              {v.out ? `${v.label} · agotada` : v.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     )}

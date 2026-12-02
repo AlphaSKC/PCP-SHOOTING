@@ -35,7 +35,7 @@ type ApiPayment = {
 };
 type ApiOrderDetail = {
   pedido: ApiAdminOrder;
-  detalles: { productoId: string; cantidad: number; precioUnitario: number; talla?: string | null }[];
+  detalles: { productoId: string; cantidad: number; precioUnitario: number; talla?: string | null; opcionId?: string | null; opcionValor?: string | null; nombreOpcion?: string | null }[];
   pagos: ApiPayment[];
 };
 type ApiProfile = { id: string; nombre: string; telefono: string | null };
@@ -58,7 +58,8 @@ export type PaymentStatus = 'pendiente' | 'confirmado' | 'rechazado' | 'cancelad
 const PAYMENT_STATUS: PaymentStatus[] = ['pendiente', 'confirmado', 'rechazado', 'cancelado'];
 
 export type AdminOrderDetailApi = AdminOrderApi & {
-  lines: { productId: string; name: string; size: string | null; quantity: number; price: number }[];
+  /** `variant`: «talla M» o «Calibre .22» (F29). */
+  lines: { productId: string; name: string; size: string | null; variant: string | null; quantity: number; price: number }[];
   payments: { id: string; amount: number; reference: string; status: PaymentStatus; confirmedAt: string | null }[];
 };
 
@@ -102,7 +103,8 @@ export async function getOrderDetail(id: string, names: Map<string, string>): Pr
     lines: d.detalles.map((l) => ({
       productId: l.productoId,
       name: names.get(l.productoId) ?? 'Producto',
-      size: l.talla ?? null,
+      size: l.opcionId ?? l.talla ?? null,
+      variant: l.opcionValor ? `${l.nombreOpcion ?? 'Opción'} ${l.opcionValor}` : l.talla ? `talla ${l.talla}` : null,
       quantity: l.cantidad,
       price: l.precioUnitario,
     })),

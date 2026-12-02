@@ -9,6 +9,9 @@
  *     POST …/{id}/estado   { idOperacion, version, estado: EnPreparacion|Listo }
  *     POST …/{id}/cobro    { idOperacion, version, metodo: Tarjeta|Transferencia, referencia, importe = total }
  *     POST …/{id}/entrega  { idOperacion, version }  (requiere Listo + cobro confirmado; descuenta inventario)
+ *     POST …/{id}/no-recogido { idOperacion, version, motivo, partidas[{ detalleId, cantidadMerma, cantidadReintegrada }] } (A03)
+ *   GET /api/ordenes-alimentos/estado → { habilitadas } (F26, público): ¿se aceptan pedidos?
+ * Roles: Administrador y Recepción todo; Barra (A04) prepara, entrega y resuelve no recogidos, sin cobro ni mostrador.
  * Flujo: Recibido → EnPreparacion → Listo → (cobro) → Entregado. Recoger en barra; sin entrega en la línea.
  * Las escrituras devuelven 503 mientras Kevin no active `Alimentos:OrdenesHabilitadas` en Azure (OQ-05).
  * Reintentos: mismo idOperacion + mismo cuerpo. 409 = la orden cambió → recargar.
@@ -16,7 +19,7 @@
 import { ApiError, apiGet, apiPost, apiPostQuiet, type Page } from '@/lib/api';
 import type { FoodOrderStatus } from './api';
 
-type ApiStatus = 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado';
+type ApiStatus = 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido';
 export type ChargeMethod = 'Tarjeta' | 'Transferencia';
 
 type ApiOrder = {
@@ -37,11 +40,14 @@ type ApiOrder = {
   listaEnUtc: string | null;
   pagoConfirmadoEnUtc: string | null;
   entregadaEnUtc: string | null;
+  noRecogidoEnUtc?: string | null;
+  /** Solo en consultas del personal. */
+  motivoNoRecogido?: string | null;
   version: string;
-  partidas: { id: string; productoId: string; sku: string; nombre: string; cantidad: number; precioUnitario: number }[];
+  partidas: { id: string; productoId: string; sku: string; nombre: string; cantidad: number; precioUnitario: number; cantidadMerma?: number; cantidadReintegrada?: number }[];
 };
 
-export type FoodOrderLine = { id: string; productId: string; sku: string; name: string; quantity: number; unitPrice: number };
+export type FoodOrderLine = { id: string; productId: string; sku: string; name: string; quantity: number; unitPrice: number; waste: number; returned: number };
 
 export type ApiFoodOrder = {
   id: string;
@@ -60,6 +66,8 @@ export type ApiFoodOrder = {
   readyUtc: string | null;
   paidUtc: string | null;
   deliveredUtc: string | null;
+  notCollectedUtc: string | null;
+  notCollectedReason: string | null;
   version: string;
   lines: FoodOrderLine[];
 };
@@ -69,8 +77,9 @@ const STATUS_FROM: Record<ApiStatus, FoodOrderStatus> = {
   EnPreparacion: 'en_preparacion',
   Listo: 'listo',
   Entregado: 'entregado',
+  NoRecogido: 'no_recogido',
 };
-const STATUS_TO: Record<FoodOrderStatus, ApiStatus> = { recibido: 'Recibido', en_preparacion: 'EnPreparacion', listo: 'Listo', entregado: 'Entregado' };
+const STATUS_TO: Record<FoodOrderStatus, ApiStatus> = { recibido: 'Recibido', en_preparacion: 'EnPreparacion', listo: 'Listo', entregado: 'Entregado', no_recogido: 'NoRecogido' };
 
 export const foodFolio = (id: string) => `ALI-${id.slice(0, 8).toUpperCase()}`;
 
@@ -90,13 +99,28 @@ const fromApi = (o: ApiOrder): ApiFoodOrder => ({
   readyUtc: o.listaEnUtc,
   paidUtc: o.pagoConfirmadoEnUtc,
   deliveredUtc: o.entregadaEnUtc,
+  notCollectedUtc: o.noRecogidoEnUtc ?? null,
+  notCollectedReason: o.motivoNoRecogido ?? null,
   version: o.version,
-  lines: o.partidas.map((p) => ({ id: p.id, productId: p.productoId, sku: p.sku, name: p.nombre, quantity: p.cantidad, unitPrice: p.precioUnitario })),
+  lines: o.partidas.map((p) => ({
+    id: p.id,
+    productId: p.productoId,
+    sku: p.sku,
+    name: p.nombre,
+    quantity: p.cantidad,
+    unitPrice: p.precioUnitario,
+    waste: p.cantidadMerma ?? 0,
+    returned: p.cantidadReintegrada ?? 0,
+  })),
 });
 
 export const NOTES_MAX = 500;
 export const PICKUP_MAX = 150;
 export const REFERENCE_MAX = 150;
+export const REASON_MAX = 500;
+
+/** Abierta = todavía se puede preparar, cobrar, entregar o cerrar como no recogida. */
+export const isOpenOrder = (o: ApiFoodOrder) => o.status === 'recibido' || o.status === 'en_preparacion' || o.status === 'listo';
 export const MAX_QTY = 100;
 
 /* ---------- ¿Está activo el módulo? ---------- */
@@ -105,13 +129,26 @@ const ZERO = '00000000-0000-0000-0000-000000000000';
 let enabledCache: Promise<boolean | null> | null = null;
 
 /**
- * La API no publica la bandera `OrdenesHabilitadas`. Se pregunta sin crear nada: un alta con idOperacion vacío
- * responde 503 si el módulo está apagado y 400 si está activo (la API revisa la bandera antes de validar).
- * null = no se pudo saber (sin sesión, sin permiso, error de red). Requiere sesión.
- * TODO F26: sustituir por GET de estado cuando Kevin lo publique.
+ * F26: `GET /api/ordenes-alimentos/estado` (público) → { habilitadas }. No requiere sesión.
+ * Si la ruta no existiera (backend anterior), se pregunta sin crear nada: un alta con idOperacion vacío responde
+ * 503 con el módulo apagado y 400 si está activo. null = no se pudo saber.
  */
 export function ordersEnabled(staff = false): Promise<boolean | null> {
-  enabledCache ??= apiPostQuiet(staff ? '/api/administracion/ordenes-alimentos' : '/api/ordenes-alimentos', {
+  enabledCache ??= apiGet<{ habilitadas: boolean }>('/api/ordenes-alimentos/estado').then(
+    (r) => r.habilitadas,
+    (e) => {
+      if (!(e instanceof ApiError && e.missingRoute)) {
+        enabledCache = null;
+        return null;
+      }
+      return probeEnabled(staff);
+    },
+  );
+  return enabledCache;
+}
+
+function probeEnabled(staff: boolean): Promise<boolean | null> {
+  return apiPostQuiet(staff ? '/api/administracion/ordenes-alimentos' : '/api/ordenes-alimentos', {
     idOperacion: ZERO,
     partidas: [{ productoId: ZERO, cantidad: 1 }],
     ...(staff ? { nombreRecogida: 'consulta' } : {}),
@@ -124,7 +161,6 @@ export function ordersEnabled(staff = false): Promise<boolean | null> {
       return null;
     },
   );
-  return enabledCache;
 }
 
 /** Mensaje para el 503 del módulo apagado. */
@@ -189,3 +225,16 @@ export const chargeFoodOrder = async (o: ApiFoodOrder, operationId: string, meth
 
 export const deliverFoodOrder = async (o: ApiFoodOrder, operationId: string) =>
   fromApi(await apiPost<ApiOrder>(`${ADMIN}/${o.id}/entrega`, { idOperacion: operationId, version: o.version }));
+
+export type NotCollectedLine = { detailId: string; waste: number; returned: number };
+
+/** A03: cierra una orden abierta como no recogida; cada unidad va a merma (se tira) o regresa al inventario. */
+export const resolveNotCollected = async (o: ApiFoodOrder, operationId: string, reason: string, lines: NotCollectedLine[]) =>
+  fromApi(
+    await apiPost<ApiOrder>(`${ADMIN}/${o.id}/no-recogido`, {
+      idOperacion: operationId,
+      version: o.version,
+      motivo: reason.trim(),
+      partidas: lines.map((l) => ({ detalleId: l.detailId, cantidadMerma: l.waste, cantidadReintegrada: l.returned })),
+    }),
+  );

@@ -1,8 +1,10 @@
-export type Role = 'cliente' | 'recepcion' | 'admin';
+/** `barra` (A04): solo atiende pedidos de alimentos en el panel. */
+export type Role = 'cliente' | 'recepcion' | 'admin' | 'barra';
 
 export const ROLE_LABEL: Record<Role, string> = {
   cliente: 'Cliente',
   recepcion: 'Recepción',
+  barra: 'Barra',
   admin: 'Administrador',
 };
 
@@ -60,4 +62,6 @@ export const initialsOf = (name: string) =>
 
 export const firstNameOf = (name: string) => name.split(/\s+/)[0] ?? name;
 
-export const isStaff = (role: Role) => role === 'admin' || role === 'recepcion';
+export const isStaff = (role: Role) => role === 'admin' || role === 'recepcion' || role === 'barra';
+/** Puede registrar cobros y crear órdenes de mostrador (Barra no). */
+export const canCharge = (role: Role | undefined) => role === 'admin' || role === 'recepcion';

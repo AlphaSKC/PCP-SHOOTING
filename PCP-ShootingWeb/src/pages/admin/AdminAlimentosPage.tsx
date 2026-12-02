@@ -14,6 +14,7 @@ import AdminAlimentosApi from './AdminAlimentosApi';
 import { AdminOrdenesAlimentos } from './AdminOrdenesAlimentos';
 import { SegmentedTabs } from '@/features/admin/ui';
 import { useSearchParams } from 'react-router';
+import { useAuth } from '@/features/auth/AuthProvider';
 
 const FLOW: FoodStatus[] = ['recibido', 'en_preparacion', 'listo', 'entregado'];
 
@@ -173,6 +174,7 @@ function AdminAlimentosPageDemo() {
 
 /** Con la API: pestañas «Pedidos» (órdenes A01) y «Carta» (productos). `?vista=carta` abre la carta. */
 function AdminAlimentosApiHub() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const view = params.get('vista') === 'carta' ? 'carta' : 'pedidos';
   const tabs = (
@@ -191,5 +193,7 @@ function AdminAlimentosApiHub() {
       ]}
     />
   );
+  // Barra (A04) solo atiende pedidos: no ve ni edita la carta.
+  if (user?.role === 'barra') return <AdminOrdenesAlimentos tabs={null} />;
   return view === 'carta' ? <AdminAlimentosApi tabs={tabs} /> : <AdminOrdenesAlimentos tabs={tabs} />;
 }

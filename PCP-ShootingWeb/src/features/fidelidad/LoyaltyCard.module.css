@@ -1,0 +1,148 @@
+.card {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border-radius: var(--radius-card);
+  background: var(--color-black);
+  color: var(--color-white);
+  max-width: 520px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.inactive {
+  opacity: 0.6;
+}
+
+.badge {
+  position: absolute;
+  top: -10px;
+  right: 16px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.logo {
+  height: 34px;
+  width: auto;
+}
+
+.titles {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+
+.eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.count {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.count span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted-dark);
+}
+
+.slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
+  gap: 10px;
+}
+
+.slot {
+  aspect-ratio: 1;
+  max-width: 56px;
+  width: 100%;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px dashed var(--color-dark-border-strong);
+  color: var(--color-muted-dark);
+}
+
+.num {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stamped {
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+
+.gift {
+  border: 2px solid var(--color-gold);
+  color: var(--color-gold);
+}
+
+.giftReady {
+  background: var(--color-gold);
+  color: var(--color-black);
+}
+
+.foot {
+  display: grid;
+  gap: 4px;
+}
+
+.reward,
+.status,
+.holder {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.reward span,
+.holder {
+  color: var(--color-muted-dark);
+}
+
+.holder {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 767px) {
+  .card {
+    padding: 18px 16px;
+    gap: 14px;
+  }
+
+  .slots {
+    gap: 8px;
+  }
+
+  .logo {
+    height: 28px;
+  }
+}

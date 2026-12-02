@@ -7,6 +7,8 @@ import { myEvents, myReservations, myWaiver, type MyReservation } from '@/data/p
 import { cx, dateTile, formatDate, formatLongDay } from '@/lib/format';
 import { MembershipCard } from './MembershipCard';
 import { MyOrdersSection } from './MyOrdersSection';
+import { MyFoodOrdersSection } from './MyFoodOrdersSection';
+import { MyLoyaltySection } from './MyLoyaltySection';
 import { MyReservationsApi } from './MyReservationsApi';
 import { DATA_SOURCE } from '@/lib/api';
 import { PasswordForm, PersonalDataForm } from './ProfileForms';
@@ -16,9 +18,13 @@ import styles from './PerfilPage.module.css';
 const NAV = [
   { hash: '', label: 'Resumen' },
   { hash: '#reservas', label: 'Mis reservas' },
+  // F32: tarjeta de fidelidad (solo con la API).
+  ...(DATA_SOURCE === 'api' ? [{ hash: '#fidelidad', label: 'Mi tarjeta PCP' }] : []),
   { hash: '#membresia', label: 'Membresía' },
   { hash: '#eventos', label: 'Mis eventos' },
   { hash: '#pedidos', label: 'Pedidos de la tienda' },
+  // Solo con la API (en demo no hay pedidos de alimentos en el perfil).
+  ...(DATA_SOURCE === 'api' ? [{ hash: '#alimentos', label: 'Pedidos de alimentos' }] : []),
   { hash: '#carta', label: 'Carta responsiva' },
   { hash: '#datos', label: 'Datos y contraseña' },
 ];
@@ -175,6 +181,8 @@ export default function PerfilPage() {
             )}
           </section>
 
+          <MyLoyaltySection holder={user.name} />
+
           <div className={styles.list}>
             {DATA_SOURCE === 'api' ? (
               <ProfileSection id="eventos" title="Mis eventos" className={styles.events}>
@@ -207,6 +215,8 @@ export default function PerfilPage() {
             )}
 
             <MyOrdersSection />
+
+            <MyFoodOrdersSection />
 
             {DATA_SOURCE === 'api' ? (
               <ProfileSection id="carta-movil" title="Carta responsiva" mobileOnly>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, ButtonLink, EmptyState, FormAlert, Photo, StatusBadge, Switch, TextareaField, TextField } from '@/components/ui';
+import { Button, ButtonLink, EmptyState, FormAlert, Photo, SelectField, StatusBadge, Switch, TextareaField, TextField } from '@/components/ui';
 import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons/icons';
 import { revealEditor } from '@/features/admin/scroll';
 import { Panel, Section, Split, UploadDrop } from '@/features/admin/ui';
@@ -7,6 +7,10 @@ import {
   CATEGORY_IMAGE_ACCEPT,
   CATEGORY_IMAGE_MAX_BYTES,
   RESERVED_SLUGS,
+  categoryUrl,
+  childrenOf,
+  rootsOf,
+  treeOrder,
   deleteCategory,
   emptyCategory,
   listAdminCategories,
@@ -27,8 +31,9 @@ type Msg = { tone: 'error' | 'success'; text: string } | null;
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 /**
- * Panel → Productos → Categorías (F24): el cliente crea las categorías de la tienda (Rifles, Municiones…),
- * su foto, orden y visibilidad. Las marcas de cada categoría salen solas de los productos asignados.
+ * Panel → Productos → Categorías (F24 + F28): categorías principales (Rifles, Munición…) y sus «tipos»
+ * (Munición › Pellets, Slugs…), con foto, orden y visibilidad. Los productos van a una principal sin tipos o a un tipo.
+ * Las marcas de cada categoría/tipo salen solas de los productos asignados.
  */
 export function AdminCategoriasTienda() {
   const [list, setList] = useState<AdminStoreCategory[]>([]);
@@ -142,10 +147,10 @@ export function AdminCategoriasTienda() {
     }
   }
 
-  /** Intercambia el orden con la vecina y guarda ambas. */
-  async function move(index: number, dir: -1 | 1) {
-    const a = list[index];
-    const b = list[index + dir];
+  /** Intercambia el orden con la vecina del mismo nivel (principales entre sí; tipos dentro de su principal) y guarda ambas. */
+  async function move(siblings: AdminStoreCategory[], index: number, dir: -1 | 1) {
+    const a = siblings[index];
+    const b = siblings[index + dir];
     if (!a || !b) return;
     setBusy(true);
     setMsg(null);
@@ -172,7 +177,15 @@ export function AdminCategoriasTienda() {
   }
   if (status === 'error') return <EmptyState title="No pudimos cargar las categorías" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />;
 
-  const nextOrder = list.length ? Math.max(...list.map((c) => c.order)) + 1 : 1;
+  const nextOrder = (parentId: string | null) => {
+    const sib = list.filter((c) => (c.parentId ?? null) === parentId);
+    return sib.length ? Math.max(...sib.map((c) => c.order)) + 1 : 1;
+  };
+  const tree = treeOrder(list);
+  const siblingsOf = (c: AdminStoreCategory) => tree.filter((x) => (x.parentId ?? null) === (c.parentId ?? null));
+  const parentOf = (c: AdminStoreCategory | null) => (c?.parentId ? (list.find((x) => x.id === c.parentId) ?? null) : null);
+  const editParent = parentOf(edit);
+  const editHasChildren = Boolean(edit?.id && childrenOf(list, edit.id).length);
   const image = file?.preview ?? edit?.imageUrl ?? null;
 
   return (
@@ -181,10 +194,10 @@ export function AdminCategoriasTienda() {
       main={
         <Section
           title="Categorías de la tienda"
-          actions={<Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyCategory(nextOrder), true)}>Nueva categoría</Button>}
+          actions={<Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyCategory(nextOrder(null)), true)}>Nueva categoría</Button>}
         >
           <p className={styles.muted}>
-            Son los botones de la tienda, en este orden. Al entrar a una categoría se ven las marcas de sus productos; asigna categoría y marca a cada producto en la pestaña «Tienda».
+            Las <strong>categorías principales</strong> son los botones de la tienda, en este orden. Dentro de cada una puedes crear <strong>tipos</strong> (ej. Munición › Pellets, Slugs). Al entrar se ven los tipos, luego las marcas de sus productos. Un producto va en una categoría sin tipos o en un tipo; asígnalo en la pestaña «Tienda».
           </p>
           {status === 'loading' ? (
             <p className={styles.muted}>Cargando categorías…</p>
@@ -192,33 +205,41 @@ export function AdminCategoriasTienda() {
             <p className={styles.muted}>Aún no hay categorías. Crea la primera con «Nueva categoría» (por ejemplo Rifles o Municiones).</p>
           ) : (
             <ul className={styles.list}>
-              {list.map((c, i) => (
-                <li key={c.id} className={cx(own.row, c.id === edit?.id && own.rowSelected)}>
+              {tree.map((c) => {
+                const sib = siblingsOf(c);
+                const i = sib.findIndex((x) => x.id === c.id);
+                const parent = parentOf(c);
+                return (
+                <li key={c.id} className={cx(own.row, c.id === edit?.id && own.rowSelected, parent && local.childRow)}>
                   <button type="button" className={own.rowMain} onClick={() => open(c)}>
                     <span className={styles.thumb}><Photo src={c.imageUrl} alt={c.name} /></span>
                     <span className={styles.stack}>
                       <strong>{c.name}</strong>
-                      <span>/tienda/{c.slug} · {c.count} producto{c.count === 1 ? '' : 's'}</span>
+                      <span>
+                        {parent ? `Tipo de ${parent.name} · ` : childrenOf(list, c.id).length ? `${childrenOf(list, c.id).length} tipo${childrenOf(list, c.id).length === 1 ? '' : 's'} · ` : ''}
+                        {categoryUrl(list, c)} · {c.count} producto{c.count === 1 ? '' : 's'}
+                      </span>
                     </span>
                   </button>
-                  <StatusBadge status={c.active ? 'publicado' : 'pausado'} />
+                  <StatusBadge status={c.visible ? 'publicado' : 'pausado'} />
                   <span className={own.order}>
-                    <Button variant="secondary" aria-label={`Subir ${c.name}`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
+                    <Button variant="secondary" aria-label={`Subir ${c.name}`} disabled={busy || i === 0} onClick={() => void move(sib, i, -1)}>
                       <IconChevronLeft size={16} className={own.up} />
                     </Button>
-                    <Button variant="secondary" aria-label={`Bajar ${c.name}`} disabled={busy || i === list.length - 1} onClick={() => void move(i, 1)}>
+                    <Button variant="secondary" aria-label={`Bajar ${c.name}`} disabled={busy || i === sib.length - 1} onClick={() => void move(sib, i, 1)}>
                       <IconChevronRight size={16} className={own.up} />
                     </Button>
                   </span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </Section>
       }
       aside={
         edit && (
-          <Panel title={edit.id ? 'Editar categoría' : 'Nueva categoría'} id="editor">
+          <Panel title={edit.id ? (edit.parentId ? 'Editar tipo' : 'Editar categoría') : edit.parentId ? `Nuevo tipo en ${editParent?.name ?? ''}` : 'Nueva categoría'} id="editor">
             <span className={styles.muted}>Así se verá el botón en la tienda</span>
             <div className={local.tilePreview} aria-hidden="true">
               <CategoryTiles categories={[{ ...edit, name: edit.name || 'Nombre', imageUrl: image }]} />
@@ -234,9 +255,26 @@ export function AdminCategoriasTienda() {
                 setEdit((d) => d && { ...d, name, slug: slugTouched ? d.slug : slugify(name) });
               }}
             />
+            <SelectField
+              label="Pertenece a"
+              hint={
+                editHasChildren
+                  ? 'Tiene tipos dentro: solo puede ser categoría principal.'
+                  : 'Principal = botón de la tienda. Tipo = subdivisión dentro de una principal (ej. Munición › Pellets).'
+              }
+              disabled={editHasChildren}
+              value={edit.parentId ?? ''}
+              onChange={(e) => setEdit((d) => d && { ...d, parentId: e.target.value || null })}
+              options={[
+                { value: '', label: 'Es una categoría principal' },
+                ...rootsOf(list)
+                  .filter((r) => r.id !== edit.id)
+                  .map((r) => ({ value: r.id, label: `Tipo dentro de: ${r.name}` })),
+              ]}
+            />
             <TextField
               label="Dirección web"
-              hint={`Se verá como /tienda/${edit.slug || '…'} · minúsculas, números y guiones. No uses: ${RESERVED_SLUGS.join(', ')}.`}
+              hint={`Se verá como /tienda/${editParent ? `${editParent.slug}/` : ''}${edit.slug || '…'} · minúsculas, números y guiones. No uses: ${RESERVED_SLUGS.join(', ')}.`}
               maxLength={60}
               value={edit.slug}
               onChange={(e) => { setSlugTouched(true); setEdit((d) => d && { ...d, slug: e.target.value.toLowerCase() }); }}
@@ -260,10 +298,17 @@ export function AdminCategoriasTienda() {
             </Button>
             {edit.id && (
               <>
-                <ButtonLink to={`/tienda/${edit.slug}`} variant="secondary" fullWidth>
+                {!edit.parentId && (
+                  <Button variant="secondary" fullWidth iconStart={<IconPlus size={16} />} disabled={busy} onClick={() => open(emptyCategory(nextOrder(edit.id), edit.id), true)}>
+                    Agregar tipo dentro de «{edit.name}»
+                  </Button>
+                )}
+                <ButtonLink to={categoryUrl(list, edit)} variant="secondary" fullWidth>
                   Ver en la tienda
                 </ButtonLink>
-                {edit.count === 0 ? (
+                {editHasChildren ? (
+                  <p className={styles.muted}>Tiene tipos dentro: para eliminarla, primero elimina o mueve sus tipos.</p>
+                ) : edit.count === 0 ? (
                   <Button variant="text" disabled={busy} onClick={() => void onDelete()}>
                     Eliminar categoría
                   </Button>

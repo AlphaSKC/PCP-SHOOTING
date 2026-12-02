@@ -9,12 +9,16 @@ import {
   clubDay,
   dailySeries,
   downloadReportCsv,
+  foodOrdersReport,
   foodReport,
   membershipsReport,
   ordersReport,
   paymentsReport,
   reservationsReport,
   stockReport,
+  type FoodOrderDateBase,
+  type FoodOrderFilters,
+  type FoodOrderRow,
   type ReportKind,
 } from '@/features/admin/reportesApi';
 import { money, shortDayYear, when } from '@/features/admin/format';
@@ -30,12 +34,37 @@ const CATS: { id: Cat; label: string; api: boolean }[] = [
   { id: 'membresias', label: 'Membresías', api: true },
   { id: 'inventario', label: 'Inventario', api: true },
   { id: 'reservas', label: 'Reservas', api: true },
-  { id: 'alimentos', label: 'Alimentos y bebidas', api: true },
+  { id: 'ordenes-alimentos', label: 'Pedidos de alimentos', api: true },
+  { id: 'alimentos', label: 'Alimentos en pedidos de tienda', api: true },
   { id: 'eventos', label: 'Eventos', api: false },
 ];
 const ORDER_STATE = ['Pendiente de pago', 'Pagado', 'Recogido', 'Cancelado'];
 const PAYMENT_STATE = ['Pendiente', 'Confirmado', 'Rechazado', 'Cancelado'];
 const CATEGORY = ['Artículo', 'Alimento', 'Playera', 'Catálogo de armas', 'Consumible'];
+const FOOD_BASES: { id: FoodOrderDateBase; label: string; hint: string }[] = [
+  { id: 'Creacion', label: 'Fecha del pedido', hint: 'pedidos hechos en el periodo' },
+  { id: 'Cobro', label: 'Fecha de cobro', hint: 'cobros registrados en el periodo' },
+  { id: 'Entrega', label: 'Fecha de entrega', hint: 'entregas en el periodo' },
+  { id: 'NoRecogido', label: 'Fecha de cierre (no recogidos)', hint: 'pedidos cerrados como no recogidos en el periodo' },
+];
+const FOOD_STATES: { id: FoodOrderFilters['estado']; label: string }[] = [
+  { id: '', label: 'Todos' },
+  { id: 'Recibido', label: 'Recibido' },
+  { id: 'EnPreparacion', label: 'En preparación' },
+  { id: 'Listo', label: 'Listo' },
+  { id: 'Entregado', label: 'Entregado' },
+  { id: 'NoRecogido', label: 'No recogido' },
+];
+const FOOD_BADGE: Record<FoodOrderRow['estado'], 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido'> = {
+  Recibido: 'recibido',
+  EnPreparacion: 'en_preparacion',
+  Listo: 'listo',
+  Entregado: 'entregado',
+  NoRecogido: 'no_recogido',
+};
+/** Fecha de la fila según la base elegida. */
+const foodDate = (r: FoodOrderRow, base: FoodOrderDateBase) =>
+  base === 'Cobro' ? r.pagoConfirmadoEnUtc : base === 'Entrega' ? r.entregadaEnUtc : base === 'NoRecogido' ? (r.noRecogidoEnUtc ?? null) : r.creadaEnUtc;
 
 const today = () => clubDay(new Date().toISOString());
 const daysAgo = (n: number) => {
@@ -58,6 +87,8 @@ export default function AdminReportesApi() {
   const [reload, setReload] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const [csvError, setCsvError] = useState<string | null>(null);
+  // F27: base de fechas y estado del reporte de pedidos de alimentos.
+  const [food, setFood] = useState<FoodOrderFilters>({ base: 'Creacion', estado: '' });
 
   const meta = CATS.find((c) => c.id === cat)!;
   /** Nombre actual del perfil que manda la API (null si el perfil ya no existe). */
@@ -149,6 +180,39 @@ export default function AdminReportesApi() {
           seriesTitle: 'Reservas pagadas por día de actividad',
         };
       }
+      if (cat === 'ordenes-alimentos') {
+        const { rows, totals } = await foodOrdersReport(from, to, food);
+        const base = FOOD_BASES.find((b) => b.id === food.base)!;
+        const orders = new Set(rows.map((r) => r.ordenId)).size;
+        const waste = totals.unidadesMerma ?? rows.reduce((s, r) => s + (r.cantidadMerma ?? 0), 0);
+        return {
+          headers: ['Pedido', base.label, 'Cliente', 'Producto', 'Cantidad', 'Estado', 'Cobro', 'Total'],
+          rows: rows.map((r) => {
+            const d = foodDate(r, food.base);
+            return {
+              key: r.id,
+              cells: [
+                <strong key="f">{r.folioOrden}</strong>,
+                d ? when(d) : '—',
+                `${r.nombreRecogida}${r.esMostrador ? ' · mostrador' : ''}`,
+                r.nombreProducto,
+                r.estado === 'NoRecogido' && (r.cantidadMerma || r.cantidadReintegrada) ? `${r.cantidad} (merma ${r.cantidadMerma ?? 0})` : r.cantidad,
+                <StatusBadge key="s" status={FOOD_BADGE[r.estado]} />,
+                r.pagada ? (r.metodoCobro ?? 'Cobrado') : 'Sin cobrar',
+                money(r.total),
+              ],
+            };
+          }),
+          kpis: [
+            ['Cobrado', money(totals.importeConfirmado), `${orders} pedido${orders === 1 ? '' : 's'} · ${base.hint}`],
+            ['Entregado', money(totals.importeEntregado), 'Valor de lo entregado (ya incluido en «Cobrado»)'],
+            ['Pendiente de cobro', money(totals.importePendiente), 'Pedidos abiertos sin cobro registrado'],
+            ['Merma', money(totals.valorMermaPrecioVenta ?? 0), `${waste} pieza${waste === 1 ? '' : 's'} a precio de venta · ${totals.unidadesReintegradas ?? 0} regresaron`],
+          ],
+          series: chart(dailySeries(rows.filter((r) => r.pagada), from, to, (r) => { const d = foodDate(r, food.base); return d ? clubDay(d) : null; }, (r) => r.total)),
+          seriesTitle: `Cobrado por día (${base.label.toLowerCase()})`,
+        };
+      }
       if (cat === 'alimentos') {
         const { rows, confirmed } = await foodReport(from, to);
         const orders = new Set(rows.map((r) => r.pedidoId)).size;
@@ -204,7 +268,7 @@ export default function AdminReportesApi() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, from, to, reload, meta.api]);
+  }, [cat, from, to, reload, meta.api, food]);
 
   const cols: Column<Row>[] = useMemo(
     () => (view?.headers ?? []).map((h, i) => ({ key: h, header: h, primary: i === 0, render: (r: Row) => r.cells[i] })),
@@ -216,7 +280,7 @@ export default function AdminReportesApi() {
     setDownloading(true);
     setCsvError(null);
     try {
-      await downloadReportCsv(cat as ReportKind, from, to);
+      await downloadReportCsv(cat as ReportKind, from, to, food);
     } catch (e) {
       setCsvError(e instanceof ApiError ? e.message : 'No pudimos descargar el CSV.');
     } finally {
@@ -256,6 +320,27 @@ export default function AdminReportesApi() {
           )}
         </div>
 
+        {cat === 'ordenes-alimentos' && (
+          <div className={styles.toolbar}>
+            <span className={styles.muted}>Fechas según</span>
+            <ChipGroup label="Fechas según">
+              {FOOD_BASES.map((b) => (
+                <Chip key={b.id} selected={food.base === b.id} onClick={() => setFood((f) => ({ ...f, base: b.id }))}>
+                  {b.label}
+                </Chip>
+              ))}
+            </ChipGroup>
+            <span className={styles.muted}>Estado</span>
+            <ChipGroup label="Estado">
+              {FOOD_STATES.map((st) => (
+                <Chip key={st.id || 'todos'} selected={food.estado === st.id} onClick={() => setFood((f) => ({ ...f, estado: st.id }))}>
+                  {st.label}
+                </Chip>
+              ))}
+            </ChipGroup>
+          </div>
+        )}
+
         {csvError && <FormAlert>{csvError}</FormAlert>}
 
         {!meta.api ? (
@@ -288,13 +373,18 @@ export default function AdminReportesApi() {
                 </p>
               )}
               {cat === 'alimentos' && (
-                <p className={styles.muted}>Una fila por producto vendido. Solo pedidos pagados o recogidos; las fechas filtran la creación del pedido.</p>
+                <p className={styles.muted}>Alimentos vendidos dentro de los pedidos de la <strong>tienda</strong> (flujo anterior). Los pedidos de la carta están en «Pedidos de alimentos». Una fila por producto; solo pedidos pagados o recogidos.</p>
+              )}
+              {cat === 'ordenes-alimentos' && (
+                <p className={styles.muted}>
+                  Una fila por producto de cada pedido de la carta (web y mostrador). «Entregado» ya está dentro de «Cobrado»: no los sumes. Los no recogidos cobrados siguen en «Cobrado» (no hay reembolso automático); la merma se valora a precio de venta, no a costo.
+                </p>
               )}
             </Section>
           </>
         )}
         <DemoNote>
-          Los importes vienen del backend. No sumes reportes entre sí: pueden repetir importes («Ingresos (pagos)» y «Membresías» comparten pagos; «Alimentos» ya está dentro de «Ventas de tienda»).
+          Los importes vienen del backend. No sumes reportes entre sí: pueden repetir importes («Ingresos (pagos)» y «Membresías» comparten pagos; «Alimentos en pedidos de tienda» ya está dentro de «Ventas de tienda»). «Pedidos de alimentos» es otro flujo y no está en «Ingresos (pagos)».
         </DemoNote>
       </AdminBody>
     </>
