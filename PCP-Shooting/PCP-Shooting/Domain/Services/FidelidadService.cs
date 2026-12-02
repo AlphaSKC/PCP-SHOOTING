@@ -10,7 +10,7 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Services;
 
-public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj) : IFidelidadService
+public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj,IResponsivasReserva responsivas) : IFidelidadService
 {
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     public async Task<ConfiguracionFidelidadConsulta> ConfiguracionAsync(Guid actor,CancellationToken ct)
@@ -62,12 +62,51 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
         catch(DbUpdateConcurrencyException){throw new OperacionException(409,"La tarjeta cambió; reintenta con el mismo IdOperacion.");}
     }
 
+    public async Task RegistrarVisitaAsync(Guid actor,ReservaWeb reserva,CancellationToken ct)
+    {
+        await Autorizar(actor,true,ct);
+        Exigir(reserva.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada,409,"La reserva todavía no está utilizada.");
+        if(!await db.PerfilesUsuario.AnyAsync(p=>p.Id==reserva.UsuarioId && p.Rol==RolUsuario.Cliente,ct))return;
+        var cfg=await Config(ct);
+        var tarjeta=await db.Set<TarjetaFidelidad>().SingleOrDefaultAsync(t=>t.Id==reserva.UsuarioId,ct);
+        if(tarjeta is null){tarjeta=new(){Id=reserva.UsuarioId};db.Add(tarjeta);}
+        tarjeta.TotalVisitas++;
+        // Solo premios existentes ANTES de esta llegada QR; el premio ganado ahora espera otra visita.
+        if(reserva.LlegadaConQr)
+            foreach(var premio in await db.Set<RecompensaFidelidad>().Where(r=>r.UsuarioId==reserva.UsuarioId && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId==null).ToListAsync(ct))
+                premio.HabilitadaEnReservaId=reserva.Id;
+        var dia=DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(Ahora(),TimeZoneInfo.FindSystemTimeZoneById("America/Cancun")));
+        if(cfg.Activa && reserva.LlegadaConQr && tarjeta.UltimoDiaSello!=dia)
+        {
+            tarjeta.UltimoDiaSello=dia;tarjeta.Sellos++;
+            Movimiento(tarjeta,actor,TipoMovimientoFidelidad.Sello,1,"Visita registrada con QR",reserva.Id);
+            Completar(tarjeta,cfg,actor,"Tarjeta completada por visita");
+        }
+        tarjeta.Version=Guid.NewGuid();
+    }
+
     public async Task<TarjetaFidelidadConsulta> CanjearAsync(Guid actor,Guid usuario,CanjearFidelidad datos,CancellationToken ct)
     {
-        await Autorizar(actor,true,ct);Exigir(datos.IdOperacion!=Guid.Empty,400,"Se requiere un IdOperacion válido.");await Cliente(usuario,true,ct);
-        Exigir(await db.Set<RecompensaFidelidad>().AnyAsync(r=>r.UsuarioId==usuario,ct),409,"No hay recompensas pendientes para este cliente.");
-        // Nunca convertir un ajuste manual en una llegada real; R06 aún no tiene registro de check-in.
-        throw new OperacionException(409,"La recompensa se entrega en la siguiente visita registrada con QR. La integración de llegadas R06 todavía está pendiente.");
+        Exigir(datos.IdOperacion!=Guid.Empty,400,"Se requiere un IdOperacion válido.");
+        var hash=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new{usuario,accion="canje"},Json)));
+        try{return await tx.EjecutarAsync(async()=>
+        {
+            await Autorizar(actor,true,ct);var anterior=await Recuperar(actor,usuario,datos.IdOperacion,hash,ct);if(anterior is not null)return anterior;
+            await Cliente(usuario,true,ct);
+            var premio=await db.Set<RecompensaFidelidad>().Where(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId!=null)
+                .OrderBy(r=>r.GeneradaEnUtc).ThenBy(r=>r.Id).FirstOrDefaultAsync(ct);
+            Exigir(premio is not null,409,"No hay recompensas canjeables: se requiere la siguiente visita registrada con QR.");
+            var visita=await db.ReservasWeb.SingleAsync(r=>r.Id==premio!.HabilitadaEnReservaId,ct);
+            Exigir(visita.UsuarioId==usuario && visita.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada && visita.LlegadaConQr,409,"La visita QR que habilita el premio no es válida.");
+            var tarjeta=await db.Set<TarjetaFidelidad>().SingleAsync(t=>t.Id==usuario,ct);
+            premio!.EntregadaEnUtc=Ahora();premio.EntregadaPorId=actor;tarjeta.Version=Guid.NewGuid();
+            Movimiento(tarjeta,actor,TipoMovimientoFidelidad.Canje,0,"Recompensa entregada",visita.Id);
+            await db.SaveChangesAsync(ct);var resultado=(await Leer(usuario,true,ct)) with{RecompensaEntregada=new(premio.Id,premio.Descripcion,premio.VisitasRequeridas,visita.Id,premio.EntregadaEnUtc.Value)};
+            db.Add(new OperacionFidelidad{Id=datos.IdOperacion,UsuarioId=usuario,ActorId=actor,SolicitudHash=hash,FechaUtc=Ahora(),Resultado=JsonSerializer.SerializeToElement(resultado,Json)});
+            return resultado;
+        },ct);}
+        catch(OperacionException e)when(e.Status==409){await Autorizar(actor,true,ct);var anterior=await Recuperar(actor,usuario,datos.IdOperacion,hash,ct);if(anterior is not null)return anterior;throw;}
+        catch(DbUpdateConcurrencyException){throw new OperacionException(409,"La tarjeta cambió; reintenta con el mismo IdOperacion.");}
     }
 
     private async Task<TarjetaFidelidadConsulta?> Recuperar(Guid actor,Guid usuario,Guid op,string hash,CancellationToken ct)
@@ -86,8 +125,8 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
         }
         t.Version=Guid.NewGuid();
     }
-    private void Movimiento(TarjetaFidelidad t,Guid actor,TipoMovimientoFidelidad tipo,int cambio,string motivo)
-    {t.Secuencia++;db.Add(new MovimientoFidelidad{Id=Guid.NewGuid(),UsuarioId=t.Id,ActorId=actor,Tipo=tipo,Cambio=cambio,Motivo=motivo,FechaUtc=Ahora(),Secuencia=t.Secuencia});}
+    private void Movimiento(TarjetaFidelidad t,Guid actor,TipoMovimientoFidelidad tipo,int cambio,string motivo,Guid? reservaId=null)
+    {t.Secuencia++;db.Add(new MovimientoFidelidad{Id=Guid.NewGuid(),UsuarioId=t.Id,ActorId=actor,Tipo=tipo,ReservaId=reservaId,Cambio=cambio,Motivo=motivo,FechaUtc=Ahora(),Secuencia=t.Secuencia});}
     private async Task<TarjetaFidelidadConsulta> Leer(Guid usuario,bool operativa,CancellationToken ct)
     {
         await using var lectura=db.Database.IsRelational() && db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct) : null;
@@ -95,7 +134,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
         var t=await db.Set<TarjetaFidelidad>().AsNoTracking().SingleOrDefaultAsync(t=>t.Id==usuario,ct);
         var historial=await db.Set<MovimientoFidelidad>().AsNoTracking().Where(m=>m.UsuarioId==usuario).OrderByDescending(m=>m.Secuencia).Take(20)
             .Select(m=>new MovimientoFidelidadConsulta(m.Id,m.Tipo,m.FechaUtc,m.ReservaId,null,m.Cambio,m.Motivo,operativa?(Guid?)m.ActorId:null)).ToListAsync(ct);
-        return new(cfg.Activa,cfg.VisitasRequeridas,cfg.Recompensa,t?.Sellos??0,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario,ct),t?.TotalVisitas??0,historial);
+        return new(cfg.Activa,cfg.VisitasRequeridas,cfg.Recompensa,t?.Sellos??0,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null,ct),t?.TotalVisitas??0,historial,responsivas.Disponible,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId!=null,ct));
     }
     private Task<ConfiguracionFidelidad> Config(CancellationToken ct)=>db.Set<ConfiguracionFidelidad>().SingleAsync(ct);
     private async Task Autorizar(Guid actor,bool recepcion,CancellationToken ct)

@@ -22,6 +22,9 @@ public sealed class FidelidadPostgresTests(PostgresEscriturasFixture fixture) : 
             Assert.Matches("^pcp_test_[a-f0-9]{32}$",await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync());
             await db.Database.ExecuteSqlRawAsync("DROP TABLE \"OperacionesFidelidad\",\"MovimientosFidelidad\",\"RecompensasFidelidad\",\"TarjetasFidelidad\",\"ConfiguracionFidelidad\"");
             foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new BaseFidelidad().UpOperations,db.Model))await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+            var actuales=new LlegadasYFidelidad().UpOperations.Where(o=>o.GetType().GetProperty("Table")?.GetValue(o) is string tabla && new[]{"ConfiguracionFidelidad","TarjetasFidelidad","MovimientosFidelidad","RecompensasFidelidad","OperacionesFidelidad"}.Contains(tabla)).ToArray();
+            foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(actuales,db.Model))await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+
             Assert.Equal(5,await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                 WHERE n.nspname=current_schema() AND c.relname IN ('ConfiguracionFidelidad','TarjetasFidelidad','MovimientosFidelidad','RecompensasFidelidad','OperacionesFidelidad')

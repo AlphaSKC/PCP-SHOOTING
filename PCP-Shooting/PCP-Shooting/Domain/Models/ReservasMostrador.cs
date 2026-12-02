@@ -1,3 +1,4 @@
+using PCP_Shooting.Persistence.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace PCP_Shooting.Domain.Models;
@@ -14,18 +15,19 @@ public sealed class CrearReservaMostrador
 
 public sealed record ReservaAdministrativaResumen(Guid Id, Guid ClienteId, string NombreCliente, string? TelefonoCliente,
     string NombrePaquete, DateOnly Fecha, TimeOnly Hora, DateTime InicioUtc, decimal Total, EstadoReservaWeb Estado,
-    int CantidadParticipantes);
+    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente);
 
 public sealed record ReservaAdministrativaConsulta(Guid Id, Guid ClienteId, string NombreCliente, string? TelefonoCliente,
     Guid PaqueteId, string CodigoPaquete, string NombrePaquete, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria,
     DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc, DateTime VencePagoEnUtc, DateTime CreadoEnUtc,
-    decimal PrecioPorPersona, decimal Total, EstadoReservaWeb Estado, IReadOnlyList<ParticipanteAdministrativaConsulta> Participantes);
+    decimal PrecioPorPersona, decimal Total, EstadoReservaWeb Estado, IReadOnlyList<ParticipanteAdministrativaConsulta> Participantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente);
 
 public sealed record ParticipanteAdministrativaConsulta(Guid LineaId, int NumeroLinea, string Nombre, DateOnly Nacimiento,
     string? TutorNombre, DateOnly? TutorNacimiento);
 
 public sealed class FiltroReservasAdministrativas : FiltroPagina
 {
+    [EnumDataType(typeof(EstadoAsistenciaReserva))] public EstadoAsistenciaReserva? EstadoAsistencia { get; init; }
     public DateOnly? Fecha { get; init; }
     [EnumDataType(typeof(EstadoReservaWeb))] public EstadoReservaWeb? Estado { get; init; }
 }

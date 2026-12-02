@@ -34,6 +34,8 @@ builder.Services.AddScoped<IPedidosService, PedidosService>();
 builder.Services.AddScoped<IMembresiasService, MembresiasService>();
 builder.Services.AddScoped<IUsuariosService, UsuariosService>();
 builder.Services.AddScoped<IFidelidadService,FidelidadService>();
+builder.Services.AddScoped<ILlegadasService,LlegadasService>();
+builder.Services.AddScoped<IResponsivasReserva,ResponsivasReservaPendientes>();
 builder.Services.AddScoped<IProductosService, ProductosService>();
 builder.Services.AddScoped<IOpcionesProductoService,OpcionesProductoService>();
 builder.Services.AddScoped<IImportacionProductosService,ImportacionProductosService>();

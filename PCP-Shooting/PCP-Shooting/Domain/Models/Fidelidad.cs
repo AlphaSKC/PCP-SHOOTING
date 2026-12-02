@@ -20,5 +20,6 @@ public sealed class AjustarFidelidad
 public sealed record CanjearFidelidad(Guid IdOperacion);
 public sealed record ConfiguracionFidelidadConsulta(bool Activa,int VisitasRequeridas,string Recompensa,long Version,DateTime ActualizadoEnUtc);
 public sealed record MovimientoFidelidadConsulta(Guid Id,TipoMovimientoFidelidad Tipo,DateTime FechaUtc,Guid? ReservaId,string? FolioReserva,int Cambio,string Motivo,Guid? ActorId);
+public sealed record RecompensaEntregadaConsulta(Guid Id,string Descripcion,int VisitasRequeridas,Guid ReservaId,DateTime EntregadaEnUtc);
 public sealed record TarjetaFidelidadConsulta(bool Activa,int VisitasRequeridas,string Recompensa,int Sellos,int RecompensasPendientes,
-    long TotalVisitas,IReadOnlyList<MovimientoFidelidadConsulta> Historial,bool LlegadasIntegradas=false,int RecompensasCanjeables=0);
+    long TotalVisitas,IReadOnlyList<MovimientoFidelidadConsulta> Historial,bool LlegadasIntegradas=false,int RecompensasCanjeables=0,bool SelloAgregado=false,RecompensaEntregadaConsulta? RecompensaEntregada=null);

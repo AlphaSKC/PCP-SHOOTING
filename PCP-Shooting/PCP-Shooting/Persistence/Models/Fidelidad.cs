@@ -19,6 +19,7 @@ public sealed class TarjetaFidelidad
     public Guid Id { get; set; }
     public int Sellos { get; set; }
     public long TotalVisitas { get; set; }
+    public DateOnly? UltimoDiaSello { get; set; }
     public long Secuencia { get; set; }
     public Guid Version { get; set; }=Guid.NewGuid();
 }
@@ -43,6 +44,9 @@ public sealed class RecompensaFidelidad
     public string Descripcion { get; set; }="";
     public int VisitasRequeridas { get; set; }
     public DateTime GeneradaEnUtc { get; set; }
+    public Guid? HabilitadaEnReservaId { get; set; }
+    public DateTime? EntregadaEnUtc { get; set; }
+    public Guid? EntregadaPorId { get; set; }
 }
 public sealed class OperacionFidelidad
 {

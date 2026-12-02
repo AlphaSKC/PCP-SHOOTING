@@ -21,6 +21,9 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         Assert.Matches("^pcp_test_[a-f0-9]{32}$", esquema);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosFidelidad\" DROP CONSTRAINT \"FK_MovimientosFidelidad_ReservasWeb_ReservaId\"");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"PagosReserva\" DROP CONSTRAINT \"FK_PagosReserva_ReservasWeb_ReservaId\"");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"OperacionesAsistencia\" DROP CONSTRAINT \"FK_OperacionesAsistencia_ReservasWeb_ReservaId\"");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"RecompensasFidelidad\" DROP CONSTRAINT \"FK_RecompensasFidelidad_ReservasWeb_HabilitadaEnReservaId\"");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosInventario\" DROP CONSTRAINT \"FK_MovimientosInventario_ConsumosReserva_ConsumoReservaId\"");
         await db.Database.ExecuteSqlRawAsync("DROP TABLE \"ConsumosReserva\", \"ParticipantesReserva\", \"ReservasWeb\"");
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new ReservasWebIniciales().UpOperations, db.Model))
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
@@ -31,6 +34,11 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"PagosReserva\" ADD CONSTRAINT \"FK_PagosReserva_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosFidelidad\" ADD CONSTRAINT \"FK_MovimientosFidelidad_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
+        var llegada=new LlegadasYFidelidad().UpOperations.Where(o=>o.GetType().GetProperty("Table")?.GetValue(o) as string == "ReservasWeb").ToArray();
+        foreach(var comando in db.GetService<IMigrationsSqlGenerator>().Generate(llegada,db.Model))await db.Database.ExecuteSqlRawAsync(comando.CommandText);
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"OperacionesAsistencia\" ADD CONSTRAINT \"FK_OperacionesAsistencia_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"RecompensasFidelidad\" ADD CONSTRAINT \"FK_RecompensasFidelidad_ReservasWeb_HabilitadaEnReservaId\" FOREIGN KEY (\"HabilitadaEnReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosInventario\" ADD CONSTRAINT \"FK_MovimientosInventario_ConsumosReserva_ConsumoReservaId\" FOREIGN KEY (\"ConsumoReservaId\") REFERENCES \"ConsumosReserva\" (\"Id\") ON DELETE RESTRICT");
         Assert.Equal(3, await db.Database.SqlQueryRaw<int>("""
             SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname=current_schema() AND c.relname IN ('ReservasWeb','ParticipantesReserva','ConsumosReserva')

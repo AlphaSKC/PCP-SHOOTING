@@ -1,13 +1,13 @@
-# F32.1 · Base de tarjeta de fidelidad · 2 dic 2026
+# F32 · Tarjeta de fidelidad · 2 dic 2026
 
 ## Estado y decisiones confirmadas
 
-Implementados configuración, consulta de tarjeta/historial, ajustes administrativos y generación de recompensas pendientes. **F32 sigue parcial**: R06 aún no registra llegadas reales, por lo que no se añaden sellos automáticos ni se entregan recompensas. Kevin confirmó el 2 dic:
+Implementados configuración, consulta de tarjeta/historial, ajustes administrativos, recompensas y, mediante R06.2, sellos automáticos y canjes idempotentes. **F32 sigue pendiente de habilitación real con R06.3:** el adaptador de responsivas bloquea admisión mientras faltan el documento oficial y su conservación. [Contrato de llegadas y F32.2](LLEGADAS.md). Frontend sin cambios; pendiente publicar/conectar. Kevin confirmó el 2 dic:
 
 - La recompensa se entrega **en la siguiente visita registrada con QR**, no al completar la tarjeta ni por un ajuste manual.
 - Bajar de 10 a 5 con 8 sellos genera al guardar **una recompensa y deja 3 sellos**. No se espera a la próxima visita para recalcular.
 
-Se conserva como alcance pendiente de R06 un sello por reserva del titular y como máximo uno por día del club, sin vencimiento. No se ofrecen rutas para que el frontend declare visitas o incremente sellos por su cuenta.
+R06.2 implementa un sello por reserva utilizada con QR del titular y como máximo uno por día del club, sin vencimiento. No se ofrecen rutas para que el frontend declare visitas o incremente sellos por su cuenta.
 
 ## Rutas y permisos
 
@@ -18,7 +18,7 @@ Se conserva como alcance pendiente de R06 un sello por reserva del titular y com
 | PUT `/api/administracion/fidelidad` | Administrador activo: configura y recalcula las tarjetas en curso. |
 | GET `/api/administracion/fidelidad/clientes/{usuarioId}` | Administrador/Recepción activos: tarjeta de perfil Cliente, incluido inactivo para conservar historial. Perfil inexistente/no Cliente: 404. |
 | POST `…/clientes/{usuarioId}/ajustes` | Administrador activo: ajuste con motivo; cliente objetivo activo y programa activo. |
-| POST `…/clientes/{usuarioId}/canjes` | Administrador/Recepción activos: verifica permiso/cliente/idOperacion, pero **no registra entregas todavía**. Sin recompensa: 409; con recompensa: 409 indicando la siguiente visita QR y R06 pendiente. |
+| POST `…/clientes/{usuarioId}/canjes` | Administrador/Recepción activos: entrega un premio habilitado en la siguiente visita QR, con recibo idempotente. Sin premio canjeable: 409. La admisión real sigue bloqueada por responsivas; los ajustes solos nunca habilitan premios. |
 
 Todas son autenticadas y no-store; sin sesión 401. Recepción no configura ni ajusta; Barra no accede a las rutas administrativas ni canjes. Las decisiones de permiso también se validan en servicio. Consultar no crea tarjetas, movimientos ni recompensas. Un cliente sin movimientos ve saldo cero e historial vacío.
 
@@ -56,15 +56,16 @@ El ajuste completo y su recibo se guardan en una transacción Serializable. Cons
   "totalVisitas": 0,
   "historial": [],
   "llegadasIntegradas": false,
-  "recompensasCanjeables": 0
+  "recompensasCanjeables": 0,
+  "selloAgregado": false
 }
 ```
 
-Historial: últimos 20 movimientos del cliente, más recientes primero, ordenados por secuencia persistente de tarjeta (sin ambigüedad por fechas iguales). Campos id, tipo textual, fechaUtc, reservaId, folioReserva, cambio y motivo; actorId solo visible en consultas operativas, null para el cliente. En esta etapa se generan **Ajuste/Recompensa**, con reservaId/folioReserva null. Las visitas reales no se reconstruyen a partir de ajustes: **totalVisitas permanece en cero hasta R06**. No se suman reservas simplemente pagadas o pasadas.
+Historial: últimos 20 movimientos del cliente, más recientes primero, ordenados por secuencia persistente de tarjeta (sin ambigüedad por fechas iguales). Campos id, tipo textual, fechaUtc, reservaId, folioReserva, cambio y motivo; actorId solo visible en consultas operativas, null para el cliente. Se generan **Ajuste/Recompensa/Sello/Canje**. Sello y Canje incluyen reservaId; folioReserva sigue null (usar el UUID). Las visitas reales no se reconstruyen a partir de ajustes: totalVisitas cuenta solo utilizaciones, incluidas las manuales; no se suman reservas simplemente pagadas o pasadas.
 
-`recompensa` es el texto actual de configuración; las descripciones originales de los premios se conservan en persistencia para respetarlas al implementar su entrega. El detalle/canje de esas recompensas debe usar esas instantáneas, no sustituirlas por el texto actual.
+`recompensa` es el texto actual de configuración. El POST de canje añade `recompensaEntregada: { id, descripcion, visitasRequeridas, reservaId, entregadaEnUtc }` usando la descripción y requisito históricos del premio, aunque la configuración ya sea distinta. El recibo/replay conserva esa misma instantánea. En GET/ajustes ese campo es null.
 
-**No confundir pendientes con canjeables.** Se pueden acumular premios pendientes con ajustes, pero llegadasIntegradas sigue false y recompensasCanjeables sigue cero. Un POST de canje nunca descuenta ni borra una recompensa en esta etapa, ni registra un movimiento Canje.
+**No confundir pendientes con canjeables.** Se pueden acumular premios pendientes con ajustes, que no los habilitan para canje. Un POST exitoso entrega un premio habilitado, registra movimiento Canje y resta uno del contador pendiente, sin borrar la recompensa ni cambiar los sellos. Sin la siguiente llegada QR devuelve 409. Con el adaptador actual llegadasIntegradas sigue false y no se pueden registrar utilizaciones reales para habilitar premios.
 
 ## Para Thiago
 
@@ -82,6 +83,11 @@ Migración **`20261202174131_BaseFidelidad` aplicada en Supabase**, RLS habilita
 
 ## Lo que falta para cerrar F32
 
-R06 debe registrar llegada utilizada con pago y responsivas válidos. Entonces se implementará, en esa misma transacción, el sello automático único por reserva/día local y la habilitación de premios para la **siguiente** visita QR. Solo después se permitirá el canje real por Administrador/Recepción con idOperacion, conservando la descripción ganada y el historial de entrega.
+R06.1/R06.2 implementan llegada utilizada con pago y responsivas válidos, consumo, sello y habilitación en la misma transacción; el canje tiene recibo independiente. **R06.3 sigue pendiente:** texto oficial, conservación e implementación de firmas de todos los participantes. El adaptador actual bloquea la admisión sin omisiones ni firmas ficticias. No hay reversión de utilización; las visitas repetidas del día cuentan como visitas y habilitan premios anteriores si fueron por QR, pero no suman un segundo sello. [Contrato vigente](LLEGADAS.md).
 
-Antes de completar esa integración, definir cómo revertir una visita que ya completó tarjeta o habilitó/canjeó un premio, y cómo tratar visitas repetidas del mismo día respecto a habilitación de canje (el límite confirmado es un sello por día). Esta base no inventa esas reglas ni usa un ajuste para saltarse la llegada real. El texto oficial de responsiva y las dependencias de R06 siguen pendientes.
+
+## Actualización R06.2 · 2 dic
+
+Sellos por QR y canje real ya tienen implementación transaccional y pruebas PostgreSQL; su habilitación operativa sigue condicionada a R06.3. Las limitaciones históricas de F32.1 sobre ausencia de código de llegada/canje se sustituyen por el [contrato vigente](LLEGADAS.md#f322). `totalVisitas` ahora cuenta utilizaciones reales, no ajustes; sigue cero para quien no tenga ninguna. `selloAgregado` solo será true en la respuesta de la utilización que generó ese sello. El GET de tarjeta siempre lo devuelve false.
+
+`llegadasIntegradas` depende de la disponibilidad del adaptador de responsivas; con la implementación actual es false. Premios nacidos durante esta llegada esperan otra; una visita QR posterior el mismo día habilita premios anteriores, aunque el máximo diario impida sumar un nuevo sello. Una llegada manual cuenta como visita pero no suma sellos ni habilita premios. No se implementan reversiones de utilización; por tanto no se inventa cómo deshacer un premio ya entregado.

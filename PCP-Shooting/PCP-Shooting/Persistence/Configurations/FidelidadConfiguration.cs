@@ -22,16 +22,20 @@ public sealed class FidelidadConfiguration : IEntityTypeConfiguration<Configurac
     }
     public void Configure(EntityTypeBuilder<MovimientoFidelidad> b)
     {
-        b.ToTable("MovimientosFidelidad",t=>t.HasCheckConstraint("CK_Fidelidad_Movimiento","\"Tipo\" IN (2,3) AND \"Cambio\" BETWEEN -30 AND 30 AND \"Cambio\"<>0 AND \"Secuencia\">0"));
+        b.ToTable("MovimientosFidelidad",t=>t.HasCheckConstraint("CK_Fidelidad_Movimiento","\"Tipo\" IN (0,1,2,3) AND \"Cambio\" BETWEEN -30 AND 30 AND (\"Cambio\"<>0 OR \"Tipo\"=1) AND \"Secuencia\">0 AND (\"Tipo\"<>0 OR (\"Cambio\"=1 AND \"ReservaId\" IS NOT NULL))"));
         b.Property(m=>m.Id).ValueGeneratedNever();b.Property(m=>m.Motivo).HasMaxLength(200);
         b.HasOne<TarjetaFidelidad>().WithMany().HasForeignKey(m=>m.UsuarioId);b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(m=>m.ActorId);
         b.HasOne<ReservaWeb>().WithMany().HasForeignKey(m=>m.ReservaId);b.HasIndex(m=>new{m.UsuarioId,m.Secuencia}).IsUnique();
+        b.HasIndex(m=>m.ReservaId).IsUnique().HasFilter("\"Tipo\"=0 AND \"ReservaId\" IS NOT NULL");
     }
     public void Configure(EntityTypeBuilder<RecompensaFidelidad> b)
     {
         b.ToTable("RecompensasFidelidad",t=>t.HasCheckConstraint("CK_Fidelidad_Recompensa","\"VisitasRequeridas\" BETWEEN 2 AND 30"));
         b.Property(r=>r.Id).ValueGeneratedNever();b.Property(r=>r.Descripcion).HasMaxLength(200);b.HasOne<TarjetaFidelidad>().WithMany().HasForeignKey(r=>r.UsuarioId);
         b.HasIndex(r=>new{r.UsuarioId,r.GeneradaEnUtc});
+        b.HasOne<ReservaWeb>().WithMany().HasForeignKey(r=>r.HabilitadaEnReservaId);
+        b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(r=>r.EntregadaPorId);
+        b.ToTable(t=>t.HasCheckConstraint("CK_Fidelidad_Entrega","(\"EntregadaEnUtc\" IS NULL AND \"EntregadaPorId\" IS NULL) OR (\"EntregadaEnUtc\" IS NOT NULL AND \"EntregadaPorId\" IS NOT NULL AND \"HabilitadaEnReservaId\" IS NOT NULL)"));
     }
     public void Configure(EntityTypeBuilder<OperacionFidelidad> b)
     {

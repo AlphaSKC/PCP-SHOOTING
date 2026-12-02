@@ -112,12 +112,14 @@ public sealed class AdministracionService(PcpShootingDbContext db, IPerfilesServ
                 r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                     r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                         ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-                r.Participantes.Count)), new FiltroPagina
+                r.Participantes.Count,r.EstadoAsistencia)), new FiltroPagina
                 {
                     Pagina = filtro.PaginaReservas, TamanoPagina = filtro.TamanoPagina
                 }, ct);
         var correo = await cuentas.ConsultarCorreoAsync(usuarioId, ct);
-        return new HistorialCliente(perfil, pedidos, pagos, membresias, reservas, correo);
+        var ultimaVisita=await db.ReservasWeb.Where(r=>r.UsuarioId==usuarioId && r.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada)
+            .MaxAsync(r=>r.AsistenciaRegistradaEnUtc,ct);
+        return new HistorialCliente(perfil, pedidos, pagos, membresias, reservas, correo,ultimaVisita);
     }
 
     private static void Validar(object filtro) =>

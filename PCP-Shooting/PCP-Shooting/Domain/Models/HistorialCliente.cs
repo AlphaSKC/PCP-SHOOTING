@@ -18,4 +18,5 @@ public sealed record HistorialCliente(
     PaginaConsulta<PagoAdministrativo> Pagos,
     PaginaConsulta<MembresiaHistorial> Membresias,
     PaginaConsulta<ReservaWebResumen> Reservas,
-    string? Correo = null);
+    string? Correo = null,
+    DateTime? UltimaVisitaEnUtc = null);

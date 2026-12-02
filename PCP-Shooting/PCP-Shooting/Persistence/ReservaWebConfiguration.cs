@@ -10,6 +10,10 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
     {
         e.HasKey(r => r.Id);
         e.Property(r => r.Id).ValueGeneratedNever();
+        e.Property(r=>r.VersionAsistencia).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
+        e.Property(r=>r.EstadoAsistencia).HasDefaultValue(EstadoAsistenciaReserva.Pendiente);
+        e.HasOne<PerfilUsuario>().WithMany().HasForeignKey(r=>r.AsistenciaRegistradaPorId);
+        e.ToTable(t=>t.HasCheckConstraint("CK_Reserva_Asistencia","(\"EstadoAsistencia\"=0 AND \"AsistenciaRegistradaEnUtc\" IS NULL AND \"AsistenciaRegistradaPorId\" IS NULL AND NOT \"LlegadaConQr\") OR (\"EstadoAsistencia\" IN (1,2) AND \"AsistenciaRegistradaEnUtc\" IS NOT NULL AND \"AsistenciaRegistradaPorId\" IS NOT NULL AND \"PagoConfirmadoEnUtc\" IS NOT NULL AND (\"EstadoAsistencia\"=1 OR NOT \"LlegadaConQr\"))"));
         e.HasIndex(r => r.ApartadoId).IsUnique().HasFilter("\"ApartadoId\" IS NOT NULL");
         e.HasIndex(r => new { r.UsuarioId, r.CreadoEnUtc });
         e.HasOne<Apartado>().WithMany().HasForeignKey(r => r.ApartadoId).IsRequired(false);

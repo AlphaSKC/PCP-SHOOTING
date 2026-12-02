@@ -126,7 +126,7 @@ public sealed class ContenidoImagenesApiTests
         private readonly PerfilesFactory origen = new(); private readonly WebApplicationFactory<Program> app;
         public StorageSimulado Storage { get; } = new();
         public IServiceProvider Services => app.Services;
-        public App(bool habilitarOrdenesAlimentos = false) => app = origen.WithWebHostBuilder(b =>
+        public App(bool habilitarOrdenesAlimentos = false, Action<IServiceCollection>? configurar = null) => app = origen.WithWebHostBuilder(b =>
         {
         b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string,string?>
             { ["Alimentos:OrdenesHabilitadas"] = habilitarOrdenesAlimentos.ToString() }));
@@ -135,6 +135,7 @@ public sealed class ContenidoImagenesApiTests
             s.RemoveAll<IImagenStorage>(); s.AddSingleton<IImagenStorage>(Storage);
             s.RemoveAll<IEliminacionImagenStorage>(); s.AddSingleton<IEliminacionImagenStorage>(Storage);
             s.RemoveAll<ITransaccionesPersistence>(); s.AddScoped<ITransaccionesPersistence, TxLocal>();
+            configurar?.Invoke(s);
         });
         });
         public HttpClient Cliente(string? actor)
