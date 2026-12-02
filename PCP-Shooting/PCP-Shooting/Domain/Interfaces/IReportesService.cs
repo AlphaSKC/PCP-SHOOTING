@@ -4,6 +4,7 @@ namespace PCP_Shooting.Domain.Interfaces;
 
 public interface IReportesService
 {
+    Task<Reporte<EventoReporte>> EventosAsync(FiltroReporteEventos filtro,bool exportar,CancellationToken ct);
     Task<ReporteOrdenesAlimentos> OrdenesAlimentosAsync(FiltroReporteOrdenesAlimentos filtro,bool exportar,CancellationToken ct);
     Task<Reporte<AlimentoReporte>> AlimentosAsync(FiltroReporteAlimentos filtro, bool exportar, CancellationToken ct);
     Task<Reporte<ReservaReporte>> ReservasAsync(FiltroReporteReservas filtro, bool exportar, CancellationToken ct);

@@ -3,6 +3,12 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Models;
 
+public sealed class FiltroReporteEventos : FiltroFechas
+{
+    [EnumDataType(typeof(EstadoEvento))] public EstadoEvento? Estado { get; init; }
+}
+public sealed record EventoReporte(Guid Id,string Titulo,string Slug,DateTime InicioUtc,DateTime FinUtc,EstadoEvento Estado,int? Cupo=null);
+
 public enum FechaReporteAlimentos { Creacion=0,Cobro=1,Entrega=2,NoRecogido=3 }
 public sealed class FiltroReporteOrdenesAlimentos : FiltroFechas
 {

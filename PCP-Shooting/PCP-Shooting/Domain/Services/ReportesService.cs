@@ -9,6 +9,17 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj) : IReportesService
 {
+    public Task<Reporte<EventoReporte>> EventosAsync(FiltroReporteEventos filtro,bool exportar,CancellationToken ct)
+    {
+        Validar(filtro);
+        var consulta=db.Set<Evento>().AsNoTracking();
+        if(filtro.DesdeUtc.HasValue) consulta=consulta.Where(e=>e.InicioUtc>=filtro.DesdeUtc.Value.UtcDateTime);
+        if(filtro.HastaUtc.HasValue) consulta=consulta.Where(e=>e.InicioUtc<filtro.HastaUtc.Value.UtcDateTime);
+        if(filtro.Estado.HasValue) consulta=consulta.Where(e=>e.Estado==filtro.Estado);
+        return CrearAsync(consulta.OrderByDescending(e=>e.InicioUtc).ThenBy(e=>e.Id)
+            .Select(e=>new EventoReporte(e.Id,e.Titulo,e.Slug,e.InicioUtc,e.FinUtc,e.Estado,null)),filtro,exportar,null,ct);
+    }
+
     public async Task<ReporteOrdenesAlimentos> OrdenesAlimentosAsync(FiltroReporteOrdenesAlimentos filtro,bool exportar,CancellationToken ct)
     {
         Validar(filtro);

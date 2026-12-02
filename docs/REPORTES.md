@@ -1,6 +1,6 @@
 # Reportes administrativos
 
-Requieren un token de usuario activo con rol **Administrador**. Cliente y Recepción reciben 403; una petición sin sesión recibe 401. Los reportes son consultas y no requieren migraciones.
+Requieren un token de usuario activo con rol **Administrador**. Cliente, Recepción y Barra reciben 403; una petición sin sesión recibe 401. Los reportes son consultas y no requieren migraciones.
 
 ## Endpoints
 
@@ -12,6 +12,7 @@ Requieren un token de usuario activo con rol **Administrador**. Cliente y Recepc
 | `/api/reportes/inventario` | `categoria`, `busqueda`, `activo`, `esVendible`, `conExistencias`, `bajoMinimo` |
 | `/api/reportes/reservas` | `usuarioId`, `estado` (`PendientePago`, `Vencida`, `Pagada`), `desdeUtc`, `hastaUtc` |
 | `/api/reportes/alimentos` | `usuarioId`, `productoId`, `desdeUtc`, `hastaUtc`; solo partidas de alimentos en pedidos pagados/recogidos |
+| `/api/reportes/eventos` | F31: `estado`, `desdeUtc`, `hastaUtc` por inicio del evento; [contrato](REPORTES-EVENTOS.md) |
 
 Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagina` (predeterminado 1) y `tamanoPagina` (predeterminado 20, máximo 100).
 
@@ -22,7 +23,7 @@ Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagi
 }
 ```
 
-`importeConfirmado` se calcula para pagos, membresías, reservas y alimentos. En pedidos e inventario es `null`. Corresponde al conjunto completo filtrado, no solo a la página actual. Un pedido conserva el precio unitario guardado en sus partidas; `total` de cada pedido no implica que se haya cobrado.
+`importeConfirmado` se calcula para pagos, membresías, reservas y alimentos. En pedidos, inventario y eventos es `null`. Corresponde al conjunto completo filtrado, no solo a la página actual. Un pedido conserva el precio unitario guardado en sus partidas; `total` de cada pedido no implica que se haya cobrado. F31 es informativo: cupo null, sin métricas ficticias de inscripción/asistencia/ingresos.
 
 ## Fechas e importes
 
@@ -37,7 +38,7 @@ Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagi
 
 ## Descarga CSV
 
-Desde el 23 nov 2026 se agregan nombre del cliente en pedidos/pagos/membresías, folio corto en pedidos/pagos y nombres de productos en pedidos. Se conservan las columnas anteriores y se amplía también el JSON. Los nombres son actuales; el folio es visual y el UUID sigue identificando la operación. Ver [contrato F15](FRONTEND-CONTRATOS.md). El 24 nov se agregaron reservas y ventas de alimentos en pedidos existentes; eventos sigue pendiente.
+Desde el 23 nov 2026 se agregan nombre del cliente en pedidos/pagos/membresías, folio corto en pedidos/pagos y nombres de productos en pedidos. Se conservan las columnas anteriores y se amplía también el JSON. Los nombres son actuales; el folio es visual y el UUID sigue identificando la operación. Ver [contrato F15](FRONTEND-CONTRATOS.md). El 24 nov se agregaron reservas y ventas de alimentos en pedidos existentes; el 2 dic se agregó F31, reporte informativo de eventos, con ampliación comercial pendiente de OQ-04.
 
 Reservas exporta ID/folio, usuario, nombre/teléfono actual del cliente, nombre del paquete guardado al reservar, fecha/hora/zona de actividad, inicio UTC, estado actual, participantes, total y fecha de confirmación. No expone datos de nacimiento de participantes. Incluye web y mostrador. Aún no hay estados de llegada o ausencia: dependen de R06.
 

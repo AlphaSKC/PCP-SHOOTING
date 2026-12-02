@@ -13,6 +13,15 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReportesController(IReportesService reportes) : ControllerBase
 {
+    [HttpGet("eventos")]
+    public async Task<IActionResult> Eventos([FromQuery] FiltroReporteEventos filtro,CancellationToken ct,
+        [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")
+    {
+        var reporte=await reportes.EventosAsync(filtro,formato=="csv",ct);
+        return Responder(reporte,formato,"eventos",["Id","Titulo","Slug","InicioUtc","FinUtc","Estado","Cupo"],
+            e=>[e.Id,e.Titulo,e.Slug,e.InicioUtc,e.FinUtc,e.Estado,e.Cupo]);
+    }
+
     [HttpGet("ordenes-alimentos")]
     public async Task<IActionResult> OrdenesAlimentos([FromQuery] FiltroReporteOrdenesAlimentos filtro,CancellationToken ct,
         [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")
