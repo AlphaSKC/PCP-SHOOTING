@@ -1,8 +1,10 @@
 # Roadmap compartido · PCP Shooting
 
-Última actualización: **2 de diciembre de 2026**.
+Última actualización: **3 de diciembre de 2026**.
 
 **A01/A02/A03/A04 · Órdenes de alimentos:** API publicada e integrada, **activa en Azure de pruebas según validación de Thiago del 1 dic** (PR #5): pedidos, preparación/cobro/entrega, apartados, no recogidos y rol Barra. `appsettings` conserva false como predeterminado; no se modificó la configuración del ambiente en esta entrega. Faltantes de pedidos aceptados/pagados siguen por responder y la activación para clientes no se considera aprobada por estas pruebas. No cierra OQ-05 ni integra Mercado Pago. [Contrato Barra](ROL-BARRA.md).
+
+**F32 · Cambio de reglas, 3 dic:** Kevin aprobó perfiles de menores vinculados a la cuenta del tutor, con número de cliente, tarjeta y sellos propios. Cada paquete se asignará a su beneficiario, que puede ser distinto de quien paga. La respuesta nueva del cliente establece sellos por paquete/persona, compras web y recepción desde el lanzamiento, y premio de paquete básico 30 tras diez, canjeable en la misma visita o después. Kevin propone vencimiento individual de cada sello a los seis meses y acreditación al confirmar pago. **Adaptación F32.3 pendiente; el código todavía aplica las reglas anteriores de QR/máximo diario.** [Definiciones y alcance pendiente](FIDELIDAD.md#definiciones-nuevas--3-dic-2026--pendientes-de-implementación). Falta definir vigencia de premios, identificar el paquete básico 30 y concretar lanzamiento/transición antes de habilitar el nuevo flujo.
 
 Este documento reúne el estado actual y el orden de trabajo del equipo. Las guías de cada módulo explican los contratos de la API. Una pantalla con datos de demostración no significa que su integración esté terminada.
 
@@ -1179,3 +1181,10 @@ Indicadores, importe, total y detalle comparten instantánea RepeatableRead dent
 **R08 terminado en backend; pendiente publicar API e integrar por Thiago.** No requiere migración, nuevas credenciales ni decisiones del cliente. R06.3 sigue pendiente de texto oficial, conservación e implementación de responsivas; su bloqueo de admisión no se omite para generar datos en el reporte. R05 mantiene aparte sus pendientes de credenciales/sandbox.
 
 Verificación: **620 pruebas locales aprobadas, cero fallidas, 86 PostgreSQL omitidas** en la suite general. Doce casos nuevos comprueban filtros/enums, roles, indicadores independientes de página, cobro separado de asistencia, fechas con offset/rangos, vacío, CSV completo y límites exactos 10,000/10,001. **Una prueba PostgreSQL R08 aprobada aparte:** agregación/contadores, dos participantes sin duplicar cobro, filtros, páginas, fechas, CSV y ausencia de nuevas escrituras/auditoría. Esquema temporal aislado; sin datos reales ni pruebas de concurrencia. Revisión sin hallazgos, modelo sin cambios pendientes y diff sin errores.
+
+
+## Definición F32.3 · Identidad de beneficiarios y menores · 3 dic 2026
+
+Kevin aprobó que cada menor tenga perfil personal y número de cliente propio, con tarjeta, sellos, paquetes e historial separados de los del tutor. El tutor lo gestiona desde su cuenta; el menor no requiere correo o contraseña independientes. Cada adulto tiene su propia cuenta/número. En compra web o recepción se asignan paquetes al beneficiario correcto; pagar por varias personas no concentra los sellos en el pagador. El número no concede permisos ni permite consultar datos privados o gestionar/canjear sin autorización. Vincular tutor y menor para la responsiva sin sustituir la evidencia de firma.
+
+También se registraron las nuevas respuestas del cliente sobre paquete/persona y recompensa básica 30 canjeable de inmediato, y las propuestas de Kevin sobre seis meses por sello y pago confirmado. [Detalle y decisiones todavía abiertas](FIDELIDAD.md). **Esta entrega solo documenta decisiones:** perfiles de menores, identificadores y adaptación de fidelidad aún no están implementados. No se cambiaron modelos, endpoints, frontend ni Supabase. F32.1/F32.2 mantienen el código anterior hasta realizar F32.3; no activar ni presentar ese comportamiento anterior como conforme a las nuevas reglas.
