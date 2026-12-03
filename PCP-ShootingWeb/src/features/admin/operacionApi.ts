@@ -4,7 +4,7 @@
  *   GET      /lineas · PUT /lineas/{id}   (PUT solo Administrador; nombre + activa + version)
  *   GET      /bloqueos · POST /bloqueos · PUT /bloqueos/{id}  (Administrador y Recepción; cancelar = activo:false)
  * Staff (solo Administrador):
- *   GET   /api/perfiles?rol=Administrador|Recepcion|Cliente&busqueda=
+ *   GET   /api/perfiles?rol=Administrador|Recepcion|Barra|Cliente&busqueda=
  *   PATCH /api/perfiles/{id}/acceso { rol, activo }   (no se puede cambiar el acceso propio)
  * Horas locales del club (America/Cancun, UTC−5 sin horario de verano). Días: 0 = domingo … 6 = sábado.
  */
@@ -169,15 +169,17 @@ export function blockRange(b: Block): string {
 
 /* ---------- Staff ---------- */
 
-export type ApiRole = 'Cliente' | 'Administrador' | 'Recepcion';
+export type ApiRole = 'Cliente' | 'Administrador' | 'Recepcion' | 'Barra';
 export type StaffProfile = { id: string; nombre: string; telefono: string | null; rol: ApiRole; activo: boolean };
 
 export async function listStaff(): Promise<StaffProfile[]> {
-  const [admins, reception] = await Promise.all([
+  const [admins, reception, bar] = await Promise.all([
     apiGetAll<StaffProfile>('/api/perfiles', { rol: 'Administrador' }),
     apiGetAll<StaffProfile>('/api/perfiles', { rol: 'Recepcion' }),
+    // A04: si el backend aún no conociera «Barra», no se rompe la lista.
+    apiGetAll<StaffProfile>('/api/perfiles', { rol: 'Barra' }).catch(() => [] as StaffProfile[]),
   ]);
-  return [...admins, ...reception].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return [...admins, ...reception, ...bar].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
 /** Busca clientes registrados por nombre o teléfono (para darles acceso al panel). */

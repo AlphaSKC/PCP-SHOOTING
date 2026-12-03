@@ -6,15 +6,19 @@
  *   GET /api/reportes/inventario  ?categoria&bajoMinimo…           (existencias actuales)
  *   GET /api/reportes/reservas    ?estado&desdeUtc&hastaUtc        (inicio de la ACTIVIDAD; F15)
  *   GET /api/reportes/alimentos   ?desdeUtc&hastaUtc               (partidas de alimentos en pedidos pagados/recogidos; F15)
+ *   GET /api/reportes/ordenes-alimentos ?fecha=Creacion|Cobro|Entrega|NoRecogido&estado&desdeUtc&hastaUtc (F27: órdenes A01,
+ *       una fila por partida; importeConfirmado/Entregado/Pendiente y merma sobre TODO el filtro). Docs: REPORTES-ALIMENTOS.md
  * Todos: formato=json (paginado, { datos, importeConfirmado }) o formato=csv (hasta 10 000 filas).
  * Rango: "desde" inclusivo, "hasta" exclusivo. Fechas del panel = días locales del club (UTC−5).
- * Filas con `nombreCliente` actual (null si no hay perfil). Eventos aún no tiene reporte (ni llegadas/ausencias, R06).
+ * Filas con `nombreCliente` actual (null si no hay perfil).
+ *   R08 (2 dic): reservas + `estadoAsistencia` (Pendiente|Utilizada|NoAsistio), filtro aparte del de pago y `asistencia` global. REPORTES-RESERVAS.md
+ *   F31 (2 dic): GET /api/reportes/eventos ?estado&desdeUtc&hastaUtc (inicio del evento); cupo e importe null. REPORTES-EVENTOS.md
  */
 import { apiDownload, apiGet, type Page, type Query } from '@/lib/api';
 
 type Report<T> = { datos: Page<T>; importeConfirmado: number | null };
 
-export type ReportKind = 'pedidos' | 'pagos' | 'membresias' | 'inventario' | 'reservas' | 'alimentos';
+export type ReportKind = 'pedidos' | 'pagos' | 'membresias' | 'inventario' | 'reservas' | 'alimentos' | 'ordenes-alimentos' | 'eventos';
 
 /** Recorre todas las páginas de un reporte (máx. 5 000 filas en pantalla). */
 async function fetchAll<T>(kind: ReportKind, query: Query): Promise<{ rows: T[]; total: number; confirmed: number | null }> {
@@ -65,7 +69,42 @@ export type ReservationRow = {
   cantidadParticipantes: number;
   total: number;
   pagoConfirmadoEnUtc: string | null;
+  /** R08: asistencia, separada del estado de pago (undefined = API anterior a R08). */
+  estadoAsistencia?: AttendanceState;
+  asistenciaRegistradaEnUtc?: string | null;
+  asistenciaRegistradaPorId?: string | null;
+  llegadaConQr?: boolean;
 };
+export type AttendanceState = 'Pendiente' | 'Utilizada' | 'NoAsistio';
+export type ReservationFilters = { estado: '' | ReservationRow['estado']; estadoAsistencia: '' | AttendanceState };
+export type AttendanceTotals = { pendientes: number; utilizadas: number; noAsistio: number };
+type ReservationReport = Report<ReservationRow> & { asistencia?: AttendanceTotals };
+
+const reservationQuery = (from: string, to: string, f: ReservationFilters): Query => ({
+  ...utcRange(from, to),
+  ...(f.estado ? { estado: f.estado } : {}),
+  ...(f.estadoAsistencia ? { estadoAsistencia: f.estadoAsistencia } : {}),
+});
+
+/** R08: filas del filtro (máx. 5 000 en pantalla) + importe y asistencia del conjunto completo (null = API sin R08). */
+export async function reservationsReport(from: string, to: string, f: ReservationFilters) {
+  const rows: ReservationRow[] = [];
+  let last: ReservationReport | null = null;
+  for (let pagina = 1; pagina <= 50; pagina++) {
+    const r = await apiGet<ReservationReport>('/api/reportes/reservas', { ...reservationQuery(from, to, f), formato: 'json', pagina, tamanoPagina: 100 });
+    last = r;
+    rows.push(...r.datos.elementos);
+    if (rows.length >= r.datos.total || r.datos.elementos.length === 0) break;
+  }
+  return { rows, total: last?.datos.total ?? 0, confirmed: last?.importeConfirmado ?? null, attendance: last?.asistencia ?? null };
+}
+
+/** F31: un evento por fila (informativo; sin cupo ni ingresos hasta OQ-04). */
+export type EventReportRow = { id: string; titulo: string; slug: string; inicioUtc: string; finUtc: string; estado: 'Borrador' | 'Publicado' | 'Archivado'; cupo: number | null };
+export type EventReportState = '' | EventReportRow['estado'];
+const eventQuery = (from: string, to: string, estado: EventReportState): Query => ({ ...utcRange(from, to), ...(estado ? { estado } : {}) });
+export const eventsReport = (from: string, to: string, estado: EventReportState) => fetchAll<EventReportRow>('eventos', eventQuery(from, to, estado));
+
 export type FoodRow = {
   id: string;
   pedidoId: string;
@@ -81,6 +120,60 @@ export type FoodRow = {
   precioUnitario: number;
   total: number;
 };
+/** F27: fila = partida de una orden de alimentos (A01). */
+export type FoodOrderRow = {
+  id: string;
+  ordenId: string;
+  folioOrden: string;
+  clienteId: string | null;
+  nombreRecogida: string;
+  esMostrador: boolean;
+  productoId: string;
+  sku: string;
+  nombreProducto: string;
+  creadaEnUtc: string;
+  estado: 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido';
+  pagada: boolean;
+  metodoCobro: 'Tarjeta' | 'Transferencia' | null;
+  pagoConfirmadoEnUtc: string | null;
+  entregadaEnUtc: string | null;
+  noRecogidoEnUtc?: string | null;
+  cantidad: number;
+  precioUnitario: number;
+  total: number;
+  cantidadMerma?: number;
+  cantidadReintegrada?: number;
+};
+/** Base de fechas del reporte: filtra y ordena por esa fecha (excluye filas sin ella). */
+export type FoodOrderDateBase = 'Creacion' | 'Cobro' | 'Entrega' | 'NoRecogido';
+export type FoodOrderFilters = { base: FoodOrderDateBase; estado: '' | FoodOrderRow['estado'] };
+type FoodOrderReport = {
+  datos: Page<FoodOrderRow>;
+  importeConfirmado: number;
+  importeEntregado: number;
+  importePendiente: number;
+  unidadesMerma?: number;
+  unidadesReintegradas?: number;
+  valorMermaPrecioVenta?: number;
+};
+export type FoodOrderTotals = Omit<FoodOrderReport, 'datos'> & { lines: number };
+
+const foodOrderQuery = (from: string, to: string, f: FoodOrderFilters): Query => ({ ...utcRange(from, to), fecha: f.base, ...(f.estado ? { estado: f.estado } : {}) });
+
+/** F27: todas las partidas del filtro (máx. 5 000 en pantalla) y los totales que calcula la API. */
+export async function foodOrdersReport(from: string, to: string, f: FoodOrderFilters): Promise<{ rows: FoodOrderRow[]; totals: FoodOrderTotals }> {
+  const rows: FoodOrderRow[] = [];
+  let last: FoodOrderReport | null = null;
+  for (let pagina = 1; pagina <= 50; pagina++) {
+    const r = await apiGet<FoodOrderReport>('/api/reportes/ordenes-alimentos', { ...foodOrderQuery(from, to, f), formato: 'json', pagina, tamanoPagina: 100 });
+    last = r;
+    rows.push(...r.datos.elementos);
+    if (rows.length >= r.datos.total || r.datos.elementos.length === 0) break;
+  }
+  const { datos, ...totals } = last ?? { datos: { total: 0 } as Page<FoodOrderRow>, importeConfirmado: 0, importeEntregado: 0, importePendiente: 0 };
+  return { rows, totals: { ...totals, lines: datos.total } };
+}
+
 export type StockRow = { productoId: string; sku: string; nombre: string; categoria: number; activo: boolean; esVendible: boolean; existencia: number; stockMinimo: number | null; bajoMinimo: boolean };
 
 export const ordersReport = (from: string, to: string) => fetchAll<OrderRow>('pedidos', utcRange(from, to));
@@ -89,13 +182,29 @@ export const membershipsReport = (from: string, to: string) => fetchAll<Membersh
 export const activeMembershipsCount = async (today: string) =>
   (await apiGet<Report<MembershipRow>>('/api/reportes/membresias', { vigenteEn: today, formato: 'json', pagina: 1, tamanoPagina: 1 })).datos.total;
 export const stockReport = () => fetchAll<StockRow>('inventario', {});
-export const reservationsReport = (from: string, to: string) => fetchAll<ReservationRow>('reservas', utcRange(from, to));
 export const foodReport = (from: string, to: string) => fetchAll<FoodRow>('alimentos', utcRange(from, to));
 
 /** CSV generado por la API (UTF-8, con todas las filas del filtro). */
-export function downloadReportCsv(kind: ReportKind, from: string, to: string) {
+export function downloadReportCsv(
+  kind: ReportKind,
+  from: string,
+  to: string,
+  filters: { food?: FoodOrderFilters; reservations?: ReservationFilters; eventState?: EventReportState } = {},
+) {
   const query: Query =
-    kind === 'pedidos' || kind === 'reservas' || kind === 'alimentos' ? utcRange(from, to) : kind === 'pagos' ? { ...utcRange(from, to), estado: 1 } : kind === 'membresias' ? dateRange(from, to) : {};
+    kind === 'ordenes-alimentos'
+      ? foodOrderQuery(from, to, filters.food ?? { base: 'Creacion', estado: '' })
+      : kind === 'reservas'
+        ? reservationQuery(from, to, filters.reservations ?? { estado: '', estadoAsistencia: '' })
+        : kind === 'eventos'
+          ? eventQuery(from, to, filters.eventState ?? '')
+      : kind === 'pedidos' || kind === 'alimentos'
+        ? utcRange(from, to)
+        : kind === 'pagos'
+          ? { ...utcRange(from, to), estado: 1 }
+          : kind === 'membresias'
+            ? dateRange(from, to)
+            : {};
   const suffix = kind === 'inventario' ? 'actual' : `${from}_a_${to}`;
   return apiDownload(`/api/reportes/${kind}`, { ...query, formato: 'csv' }, `reporte-${kind}-${suffix}.csv`);
 }

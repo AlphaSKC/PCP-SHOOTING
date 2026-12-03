@@ -17,7 +17,8 @@ export type Product = {
    */
   images?: string[];
   /** Categoría de la tienda (F24): Rifles, Municiones… `null` = sin asignar. */
-  storeCategory?: { id: string; name: string; slug: string } | null;
+  /** Categoría final (hoja) con su principal si es un «tipo» (F28). */
+  storeCategory?: { id: string; name: string; slug: string; parent?: { id: string; name: string; slug: string } | null } | null;
   /** Marca (F24, reutiliza las marcas del panel). */
   brand?: ProductBrand | null;
   /** Notas en Markdown (materiales, cuidados…). */
@@ -30,15 +31,22 @@ export type Product = {
   soldOut?: boolean;
   /** Existencia por talla (API, playeras con tallas): { S: 2, M: 0, … }. */
   sizeStock?: Record<string, number>;
+  /** F29: nombre de la opción («Calibre», «Color», «Diámetro»…). Solo si el producto tiene opciones. */
+  optionName?: string;
+  /** F29: opciones activas en orden, cada una con su SKU, precio y existencias. `price` del producto = la más barata. */
+  options?: ProductOption[];
   /** Orden de "Destacados". */
   featured: number;
 };
 
+export type ProductOption = { id: string; sku: string; value: string; price: number; stock: number; soldOut: boolean };
+
 export type ProductBrand = { id: string; name: string; slug: string; logoUrl: string | null; order: number };
 
-/** Renglón del carrito: un producto + talla. */
+/** Renglón del carrito: un producto + talla, o + opción (F29: en `size` va el id de la opción). */
 export type CartItem = {
   productId: string;
+  /** Talla («M») o, si el producto tiene opciones, el id de la opción elegida. */
   size?: string;
   quantity: number;
 };
@@ -51,7 +59,8 @@ export type OrderContact = { nombre: string; email: string; telefono: string };
  */
 export type OrderStatus = 'pendiente_pago' | 'pagado' | 'preparando' | 'listo_para_recoger' | 'entregado' | 'cancelada';
 
-export type OrderLine = { productId: string; name: string; size?: string; quantity: number; price: number };
+/** `variant` = texto para mostrar («Talla M», «Calibre .22»). */
+export type OrderLine = { productId: string; name: string; size?: string; variant?: string; quantity: number; price: number };
 
 export type Order = {
   id: string;

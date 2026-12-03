@@ -85,6 +85,12 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['POST', /^\/api\/administracion\/galeria\/albums\/[^/]+\/fotos$/, false], // ficha previa a la subida de la foto
   ['POST', /^\/api\/pedidos\/[^/]+\/pagos$/, false], // va seguido de la confirmación del pago
   ['POST', /^\/api\/pagos\/[^/]+\/confirmacion$/, 'Pago registrado.'],
+  ['PUT', /^\/api\/administracion\/fidelidad$/, 'Tarjeta de fidelidad guardada.'],
+  ['POST', /^\/api\/reservas\/administracion\/leer-qr$/, false], // leer no registra nada
+  ['POST', /^\/api\/reservas\/administracion\/[^/]+\/llegada\/no-asistio$/, 'Ausencia registrada (el cobro se conserva).'],
+  ['POST', /^\/api\/reservas\/administracion\/[^/]+\/llegada$/, 'Llegada registrada.'],
+  ['POST', /^\/api\/administracion\/fidelidad\/clientes\/[^/]+\/ajustes$/, 'Sellos ajustados.'],
+  ['POST', /^\/api\/administracion\/fidelidad\/clientes\/[^/]+\/canjes$/, false], // la ficha avisa qué premio se entregó
   ['POST', /^\/api\/pedidos\/[^/]+\/recogida$/, 'Pedido marcado como entregado.'],
   ['POST', /^\/api\/pedidos\/[^/]+\/cancelacion$/, 'Pedido cancelado.'],
   ['POST', /^\/api\/pedidos$/, 'Pedido creado.'],
@@ -93,6 +99,7 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/estado$/, 'Estado de la orden actualizado.'],
   ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/cobro$/, 'Cobro registrado.'],
   ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/entrega$/, 'Orden entregada. Se descontó del inventario.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/no-recogido$/, 'Orden cerrada como no recogida.'],
   ['POST', /^\/api\/reservas\/mostrador$/, 'Reserva de mostrador creada.'],
   ['POST', /^\/api\/reservas$/, 'Reserva creada.'],
   ['POST', /^\/api\/contacto$/, 'Mensaje enviado.'],
@@ -103,6 +110,7 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['POST', /^\/api\/membresias\/renovaciones$/, 'Membresía registrada.'],
   ['POST', /\/bloqueos$/, 'Bloqueo agregado.'],
   ['PUT', /^\/api\/productos\/[^/]+\/imagenes\/orden$/, 'Orden de fotos guardado.'],
+  ['PUT', /^\/api\/productos\/[^/]+\/opciones$/, 'Opciones guardadas.'],
   ['DELETE', /^\/api\/productos\/[^/]+\/imagenes\/[^/]+$/, 'Foto quitada.'],
   ['DELETE', /\/(logo|portada|imagen)$/, 'Imagen quitada.'],
   ['DELETE', /^\/api\/productos\/[^/]+$/, 'Producto eliminado.'],
@@ -172,6 +180,27 @@ async function request<T>(method: string, path: string, { query, body, signal, a
 export const apiGet = <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal });
 export const apiPut = <T>(path: string, body: unknown) => request<T>('PUT', path, { body });
 export const apiPost = <T>(path: string, body?: unknown) => request<T>('POST', path, { body });
+/**
+ * POST para procesos por lote (F30): encabezados propios (p. ej. `Idempotency-Key`), sin alertas, y las respuestas
+ * de validación de negocio (`okStatuses`, p. ej. 422) se devuelven como datos en lugar de lanzar error.
+ */
+export async function apiPostEnvelope<T>(path: string, body: unknown, opts: { query?: Query; headers?: Record<string, string>; okStatuses?: number[] } = {}): Promise<{ status: number; data: T }> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json', ...(opts.headers ?? {}) };
+  const token = await getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(path, opts.query), { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit' });
+  } catch {
+    throw new ApiError('No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.', 0);
+  }
+  if (res.ok || opts.okStatuses?.includes(res.status)) {
+    const data = (await res.json().catch(() => null)) as T;
+    if (data != null) return { status: res.status, data };
+  }
+  throw await toError(res);
+}
+
 /** POST sin alertas: para comprobaciones internas que no son acciones del usuario. */
 export const apiPostQuiet = <T>(path: string, body?: unknown) => request<T>('POST', path, { body, quiet: true });
 export const apiPatch = <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body });

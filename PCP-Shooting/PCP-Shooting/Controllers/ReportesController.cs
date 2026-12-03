@@ -13,6 +13,15 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReportesController(IReportesService reportes) : ControllerBase
 {
+    [HttpGet("eventos")]
+    public async Task<IActionResult> Eventos([FromQuery] FiltroReporteEventos filtro,CancellationToken ct,
+        [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")
+    {
+        var reporte=await reportes.EventosAsync(filtro,formato=="csv",ct);
+        return Responder(reporte,formato,"eventos",["Id","Titulo","Slug","InicioUtc","FinUtc","Estado","Cupo"],
+            e=>[e.Id,e.Titulo,e.Slug,e.InicioUtc,e.FinUtc,e.Estado,e.Cupo]);
+    }
+
     [HttpGet("ordenes-alimentos")]
     public async Task<IActionResult> OrdenesAlimentos([FromQuery] FiltroReporteOrdenesAlimentos filtro,CancellationToken ct,
         [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")
@@ -40,10 +49,11 @@ public sealed class ReportesController(IReportesService reportes) : ControllerBa
         [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
     {
         var reporte = await reportes.ReservasAsync(filtro, formato == "csv", ct);
-        return Responder(reporte, formato, "reservas",
-            ["Id", "Folio", "UsuarioId", "NombreCliente", "TelefonoCliente", "NombrePaquete", "Fecha", "Hora", "ZonaHoraria", "InicioUtc", "Estado", "CantidadParticipantes", "TotalReserva", "PagoConfirmadoEnUtc"],
+        if(formato!="csv")return Ok(reporte);
+        return Responder(new Reporte<ReservaReporte>(reporte.Datos,reporte.ImporteConfirmado), formato, "reservas",
+            ["Id", "Folio", "UsuarioId", "NombreCliente", "TelefonoCliente", "NombrePaquete", "Fecha", "Hora", "ZonaHoraria", "InicioUtc", "Estado", "CantidadParticipantes", "TotalReserva", "PagoConfirmadoEnUtc","EstadoAsistencia","AsistenciaRegistradaEnUtc","AsistenciaRegistradaPorId","LlegadaConQr"],
             r => [r.Id, r.Folio, r.UsuarioId, r.NombreCliente, r.TelefonoCliente, r.NombrePaquete, r.Fecha, r.Hora,
-                r.ZonaHoraria, r.InicioUtc, r.Estado, r.CantidadParticipantes, r.Total, r.PagoConfirmadoEnUtc]);
+                r.ZonaHoraria, r.InicioUtc, r.Estado, r.CantidadParticipantes, r.Total, r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr]);
     }
 
     [HttpGet("pedidos")]

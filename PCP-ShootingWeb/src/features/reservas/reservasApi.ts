@@ -118,6 +118,8 @@ export type ApiReservation = {
   precioSocioInformativo: number | null;
   total: number;
   estado: ReservationState;
+  /** R06.1: asistencia, separada del pago (undefined = API anterior). */
+  estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
   participantes: {
     lineaId: string;
     nombre: string;
@@ -142,6 +144,8 @@ export type ApiReservationSummary = {
   estado: ReservationState;
   /** F04: participantes (= líneas) de la reserva. */
   cantidadParticipantes?: number;
+  /** R06.1: asistencia (undefined = API anterior). */
+  estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
 };
 
 export function createReservation(input: { operationId: string; holdId: string; participants: Participant[] }) {

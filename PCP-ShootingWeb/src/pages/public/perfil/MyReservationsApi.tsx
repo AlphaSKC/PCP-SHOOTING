@@ -26,12 +26,24 @@ export function MyReservationsApi() {
             <Link to={`/reservar/confirmacion/${r.id}`}>
               <strong>{r.nombrePaquete}</strong>
             </Link>
+            {r.estado === 'Pagada' && (r.estadoAsistencia ?? 'Pendiente') === 'Pendiente' && (
+              <Link to={`/reservar/confirmacion/${r.id}`} className={styles.muted}>
+                Ver mi código QR de llegada
+              </Link>
+            )}
             <span className={styles.muted}>
               {clubLongDay(r.inicioUtc)} · {clubTime(r.inicioUtc)}
               {r.cantidadParticipantes ? ` · ${r.cantidadParticipantes} ${r.cantidadParticipantes === 1 ? 'persona' : 'personas'}` : ''} · {formatMXN(r.total)}
             </span>
           </span>
-          <StatusBadge status={r.estado === 'Pagada' ? 'confirmada' : r.estado === 'Vencida' ? 'vencida' : 'pendiente_pago'} />
+          {/* R06: si ya se registró la asistencia, se muestra en lugar del estado de pago. */}
+          {r.estadoAsistencia === 'Utilizada' ? (
+            <StatusBadge status="asistio" />
+          ) : r.estadoAsistencia === 'NoAsistio' ? (
+            <StatusBadge status="no_asistio" />
+          ) : (
+            <StatusBadge status={r.estado === 'Pagada' ? 'confirmada' : r.estado === 'Vencida' ? 'vencida' : 'pendiente_pago'} />
+          )}
         </li>
       ))}
     </ul>

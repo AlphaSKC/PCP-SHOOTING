@@ -19,6 +19,9 @@ import {
   type ShootingLine,
 } from '@/components/ui';
 import { IconPlus } from '@/components/icons/icons';
+import { QrScanner } from '@/features/admin/QrScanner';
+import { ATTENDANCE_BADGE, readArrivalQr } from '@/features/llegadas/api';
+import { ArrivalPanel } from '@/features/llegadas/ArrivalPanel';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { money, when } from '@/features/admin/format';
 import { DAY_NAMES, getConfig, todayInClub, type OperatingConfig } from '@/features/admin/operacionApi';
@@ -398,6 +401,10 @@ export default function AdminReservasApi() {
   const [selected, setSelected] = useState<AdminReservationDetail | null>(null);
   const [counter, setCounter] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
+  // R06: escáner de QR y contenido leído (se reenvía al registrar para que cuente «con QR»).
+  const [scanning, setScanning] = useState(false);
+  const [scannedQr, setScannedQr] = useState<{ id: string; qr: string } | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   useEffect(() => {
     void getConfig().then(setConfig, () => setConfig(null));
@@ -443,13 +450,32 @@ export default function AdminReservasApi() {
   async function open(id: string) {
     setCounter(false);
     setFlash(null);
+    setScanError(null);
     try {
-      setSelected(await getReservationDetail(id));
+      const d = await getReservationDetail(id);
+      setSelected(d);
+      if (d.date !== date) setDate(d.date);
       revealEditor();
     } catch (e) {
       setFlash(errorText(e, 'No pudimos abrir la reserva.'));
     }
   }
+
+  // R06: el QR solo localiza la reserva; registrar sigue siendo un clic del personal.
+  const onScan = useCallback(async (qr: string) => {
+    setScanning(false);
+    setScanError(null);
+    try {
+      const c = await readArrivalQr(qr);
+      if (!c) return setScanError('Lectura de QR: pendiente. La API publicada todavía no tiene llegadas con QR (R06).');
+      setScannedQr({ id: c.reservationId, qr });
+      await open(c.reservationId);
+    } catch (e) {
+      setScanError(errorText(e, 'No pudimos leer el código QR.'));
+    }
+    // `open` se toma tal cual: el callback debe ser estable para no reiniciar la cámara del escáner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cols: Column<AdminReservation>[] = [
     { key: 'time', header: 'Hora', strong: true, primary: true, render: (r) => r.time },
@@ -465,7 +491,8 @@ export default function AdminReservasApi() {
     },
     { key: 'people', header: 'Personas', render: (r) => r.people },
     { key: 'total', header: 'Total', hideOnMobile: true, render: (r) => money(r.total) },
-    { key: 'state', header: 'Estado', render: (r) => <StatusBadge status={STATE_VIEW[r.state].status} /> },
+    { key: 'state', header: 'Pago', render: (r) => <StatusBadge status={STATE_VIEW[r.state].status} /> },
+    { key: 'attendance', header: 'Asistencia', render: (r) => (r.attendance ? <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} /> : '—') },
   ];
 
   const turns = turnsFor(config, date);
@@ -480,9 +507,14 @@ export default function AdminReservasApi() {
         title="Reservas"
         subtitle={`${dow} · reservas del día y mostrador`}
         actions={
-          <Button iconStart={<IconPlus size={16} />} onClick={() => { setSelected(null); setCounter(true); revealEditor(); }}>
-            Reserva de mostrador
-          </Button>
+          <>
+            <Button variant="dark" onClick={() => setScanning(true)}>
+              Escanear QR
+            </Button>
+            <Button iconStart={<IconPlus size={16} />} onClick={() => { setSelected(null); setCounter(true); revealEditor(); }}>
+              Reserva de mostrador
+            </Button>
+          </>
         }
       />
       <AdminBody>
@@ -508,6 +540,8 @@ export default function AdminReservasApi() {
         </KpiGrid>
 
         {flash && <FormAlert tone="success">{flash}</FormAlert>}
+        {scanError && <FormAlert inline>{scanError}</FormAlert>}
+        <QrScanner open={scanning} onClose={() => setScanning(false)} onCode={onScan} fallback="Busca la reserva en la lista del día y regístrala a mano (sin sello de fidelidad)." />
 
         {status === 'error' ? (
           <EmptyState title="No pudimos cargar las reservas" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
@@ -613,7 +647,13 @@ export default function AdminReservasApi() {
                   {selected.state === 'PendientePago' && (
                     <FormAlert inline>Pendiente de pago: vence a las {clubTime(selected.payDeadlineUtc)}. El cobro con Mercado Pago se conecta en el paso de pagos.</FormAlert>
                   )}
-                  <p className={shared.muted}>Creada {when(selected.createdUtc)}. Registro de llegada con QR: pendiente (R06).</p>
+                  <p className={shared.muted}>Creada {when(selected.createdUtc)}.</p>
+                  <ArrivalPanel
+                    reservationId={selected.id}
+                    clientId={selected.clientId}
+                    qr={scannedQr?.id === selected.id ? scannedQr.qr : null}
+                    onChanged={() => void load()}
+                  />
                   {selected.clientPhone && (
                     <ButtonAnchor
                       href={waLink(

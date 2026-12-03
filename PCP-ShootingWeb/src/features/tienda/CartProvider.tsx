@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { CATALOG_EVENT, availableFor, firstAvailableSize, productById } from './api';
+import { CATALOG_EVENT, availableFor, firstAvailableSize, hasVariants, priceFor, productById, variantChoices, variantLabel } from './api';
 import type { CartItem, Product } from './types';
 
 const KEY = 'pcp.carrito';
@@ -74,7 +74,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   /** Agrega piezas (1 por defecto). Con tallas elige la indicada o la primera con existencias; sin existencias no agrega. */
   const add = useCallback((product: Product, size?: string, quantity = 1) => {
-    const chosen = product.sizes ? (size ?? firstAvailableSize(product) ?? product.sizes[0]) : undefined;
+    const chosen = hasVariants(product) ? (size ?? firstAvailableSize(product) ?? variantChoices(product)[0]?.key) : undefined;
     const max = availableFor(product, chosen);
     if (max <= 0) return;
     setItems((prev) => {
@@ -119,7 +119,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const product = productById(i.productId);
       if (!product) return [];
       const max = availableFor(product, i.size);
-      return [{ ...i, key: lineKey(i), product, lineTotal: product.price * i.quantity, max, short: i.quantity > max }];
+      // F29: si la opción guardada ya no existe (se desactivó), el renglón se muestra agotado para que se cambie o elimine.
+      return [{ ...i, key: lineKey(i), product, lineTotal: priceFor(product, i.size) * i.quantity, max, short: i.quantity > max }];
     });
     return {
       items,
@@ -148,15 +149,31 @@ export function useCart(): CartContextValue {
   return ctx;
 }
 
-/** Datos de existencias de un renglón para la interfaz (tallas agotadas y aviso). */
-export function stockView(l: CartLineView): { soldOutSizes?: string[]; max?: number; warning?: string } {
-  const soldOutSizes = l.product.sizeStock ? Object.entries(l.product.sizeStock).filter(([, n]) => n <= 0).map(([t]) => t) : undefined;
+/** Datos de existencias de un renglón para la interfaz (tallas u opciones para elegir, agotadas y aviso). */
+export function stockView(l: CartLineView): {
+  variants?: { value: string; label: string; out: boolean }[];
+  variantTitle?: string;
+  max?: number;
+  warning?: string;
+  unitPrice: number;
+} {
+  const choices = variantChoices(l.product);
+  const label = variantLabel(l.product, l.size);
+  const variants = choices.length ? choices.map((c) => ({ value: c.key, label: l.product.options?.length ? `${c.label} · ${formatPrice(c.price)}` : c.label, out: c.out })) : undefined;
   const warning = !l.short
     ? undefined
     : l.max <= 0
-      ? l.size
-        ? `La talla ${l.size} se agotó. Elige otra o elimínala.`
+      ? label
+        ? `${label} se agotó o ya no está disponible. Elige otra opción o elimínalo.`
         : 'Se agotó. Elimínalo para continuar.'
-      : `Solo quedan ${l.max} ${l.max === 1 ? 'pieza' : 'piezas'}${l.size ? ` en talla ${l.size}` : ''}.`;
-  return { soldOutSizes, max: Number.isFinite(l.max) ? l.max : undefined, warning };
+      : `Solo quedan ${l.max} ${l.max === 1 ? 'pieza' : 'piezas'}${label ? ` en ${label.toLowerCase()}` : ''}.`;
+  return {
+    variants,
+    variantTitle: l.product.options?.length ? (l.product.optionName ?? 'Opción') : choices.length ? 'Talla' : undefined,
+    max: Number.isFinite(l.max) ? l.max : undefined,
+    warning,
+    unitPrice: priceFor(l.product, l.size),
+  };
 }
+
+const formatPrice = (n: number) => `$${n.toLocaleString('es-MX', { maximumFractionDigits: 2 })}`;

@@ -37,12 +37,16 @@ export type ClientReservation = {
   total: number;
   state: ReservationState;
   people: number;
+  /** R06.1: asistencia (undefined = API anterior). */
+  attendance?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
 };
 
 export type ClientHistory = {
   profile: Client;
   /** undefined = la API desplegada aún no envía el campo; null = cuenta sin correo. */
   email: string | null | undefined;
+  /** F14: última utilización real (llegada registrada). undefined = API anterior; null = sin visitas. */
+  lastVisitUtc: string | null | undefined;
   reservations: ClientReservation[];
   reservationsTotal: number;
   reservationsPage: number;
@@ -58,6 +62,7 @@ type ApiHistory = {
   pagos: Page<{ id: string; pedidoId: string; importe: number; referenciaExterna: string | null; estado: number; confirmadoEnUtc: string | null }>;
   membresias: Page<{ id: string; pagoId: string; inicioVigencia: string; finVigenciaExclusivo: string }>;
   correo?: string | null;
+  ultimaVisitaEnUtc?: string | null;
   reservas?: Page<ApiClientReservation>;
 };
 
@@ -70,6 +75,7 @@ type ApiClientReservation = {
   total: number;
   estado: ReservationState;
   cantidadParticipantes: number;
+  estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
 };
 
 const toReservation = (r: ApiClientReservation): ClientReservation => ({
@@ -81,6 +87,7 @@ const toReservation = (r: ApiClientReservation): ClientReservation => ({
   total: r.total,
   state: r.estado,
   people: r.cantidadParticipantes,
+  attendance: r.estadoAsistencia,
 });
 
 export const RESERVATIONS_PAGE = 50;
@@ -90,6 +97,7 @@ export async function getClientHistory(id: string, reservationsPage = 1): Promis
   return {
     profile: { id: h.perfil.id, name: h.perfil.nombre, phone: h.perfil.telefono, active: h.perfil.activo },
     email: h.correo,
+    lastVisitUtc: h.ultimaVisitaEnUtc,
     reservations: (h.reservas?.elementos ?? []).map(toReservation),
     reservationsTotal: h.reservas?.total ?? 0,
     reservationsPage: h.reservas?.pagina ?? reservationsPage,

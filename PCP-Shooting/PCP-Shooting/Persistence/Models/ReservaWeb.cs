@@ -2,6 +2,11 @@ namespace PCP_Shooting.Persistence.Models;
 
 public sealed class ReservaWeb
 {
+    public EstadoAsistenciaReserva EstadoAsistencia { get; set; }
+    public DateTime? AsistenciaRegistradaEnUtc { get; set; }
+    public Guid? AsistenciaRegistradaPorId { get; set; }
+    public bool LlegadaConQr { get; set; }
+    public Guid VersionAsistencia { get; set; } = Guid.NewGuid();
     public Guid Id { get; set; }
     public Guid? ApartadoId { get; set; }
     public Guid UsuarioId { get; set; }
@@ -32,6 +37,18 @@ public sealed class ReservaWeb
     public ICollection<PagoReserva> Pagos { get; } = new List<PagoReserva>();
     public ICollection<ParticipanteReserva> Participantes { get; } = new List<ParticipanteReserva>();
     public ICollection<ConsumoReserva> Consumibles { get; } = new List<ConsumoReserva>();
+}
+
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EstadoAsistenciaReserva>))]
+public enum EstadoAsistenciaReserva { Pendiente=0, Utilizada=1, NoAsistio=2 }
+
+public sealed class OperacionAsistencia
+{
+    public Guid Id { get; set; }
+    public Guid ReservaId { get; set; }
+    public Guid ActorId { get; set; }
+    public string SolicitudHash { get; set; } = "";
+    public System.Text.Json.JsonElement Resultado { get; set; }
 }
 
 public sealed class PagoReserva

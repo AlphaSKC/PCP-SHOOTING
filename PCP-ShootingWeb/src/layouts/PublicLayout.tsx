@@ -48,11 +48,10 @@ export default function PublicLayout() {
           id: l.key,
           name: l.product.name,
           href: productPath(l.product),
-          price: l.product.price,
+          price: stockView(l).unitPrice,
           quantity: l.quantity,
           imageUrl: l.product.imageUrl,
           size: l.size,
-          sizes: l.product.sizes,
           ...stockView(l),
         }))}
         onQuantityChange={cart.setQuantity}

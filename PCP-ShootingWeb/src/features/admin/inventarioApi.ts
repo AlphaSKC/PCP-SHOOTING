@@ -77,6 +77,7 @@ export type Movement = {
   type: string;
   qty: number;
   reason: string | null;
+  /** Talla o, con opciones (F29), el valor de la opción («.22»). */
   size: string | null;
   /** F13: artículo y autor (nombre actual del perfil; null si no se conoce). */
   productId: string | null;
@@ -92,6 +93,7 @@ type ApiMovement = {
   variacionCantidad: number;
   motivo: string | null;
   talla?: string | number | null;
+  opcionValor?: string | null;
   productoId?: string | null;
   sku?: string | null;
   nombreProducto?: string | null;
@@ -106,7 +108,7 @@ const toMovement = (m: ApiMovement): Movement => ({
   type: String(m.tipo),
   qty: m.variacionCantidad,
   reason: m.motivo,
-  size: m.talla == null ? null : typeof m.talla === 'number' ? SIZE_NAMES[m.talla] ?? String(m.talla) : m.talla,
+  size: m.opcionValor ?? (m.talla == null ? null : typeof m.talla === 'number' ? SIZE_NAMES[m.talla] ?? String(m.talla) : m.talla),
   productId: m.productoId ?? null,
   productName: m.nombreProducto ?? null,
   sku: m.sku ?? null,
@@ -141,10 +143,22 @@ export async function listAllMovements(f: MovementFilters, pagina: number, taman
   return { ...page, elementos: page.elementos.map(toMovement) };
 }
 
-/** Registra un movimiento. `quantity` siempre positiva para entrada/salida; con signo para ajuste. */
-export function registerMovement(id: string, kind: MovementKind, quantity: number, reason: string, operationId: string, size?: string | null) {
+/** Registra un movimiento. `quantity` siempre positiva para entrada/salida; con signo para ajuste. Con opciones (F29) va `opcionId`. */
+export function registerMovement(id: string, kind: MovementKind, quantity: number, reason: string, operationId: string, size?: string | null, optionId?: string | null) {
   const variacionCantidad = kind === 1 ? -Math.abs(quantity) : kind === 0 ? Math.abs(quantity) : quantity;
-  return apiPost<WriteResult>(`/api/inventario/${id}/movimientos`, { idOperacion: operationId, tipo: kind, variacionCantidad, motivo: reason.trim(), talla: size ?? null });
+  return apiPost<WriteResult>(`/api/inventario/${id}/movimientos`, {
+    idOperacion: operationId,
+    tipo: kind,
+    variacionCantidad,
+    motivo: reason.trim(),
+    ...(optionId ? { opcionId: optionId } : { talla: size ?? null }),
+  });
+}
+
+/** F29: opciones del producto con su existencia física (vacío = producto sin opciones). Solo Administrador. */
+export async function getOptionStock(id: string): Promise<{ id: string; value: string; active: boolean; stock: number }[]> {
+  const list = await apiGet<{ id: string; sku: string; valor: string; activa: boolean; existencia: number }[]>(`/api/inventario/${id}/opciones`);
+  return list.map((o) => ({ id: o.id, value: o.valor, active: o.activa, stock: o.existencia }));
 }
 
 /** Existencias por talla de una playera con tallas (S, M, L, XL). */

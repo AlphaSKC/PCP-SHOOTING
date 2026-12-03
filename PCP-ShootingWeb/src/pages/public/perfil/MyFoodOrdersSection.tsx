@@ -1,0 +1,53 @@
+import { Link } from 'react-router';
+import { StatusBadge } from '@/components/ui';
+import { listMyFoodOrders } from '@/features/alimentos/ordenesApi';
+import { useAsync } from '@/features/reservas/useAsync';
+import { DATA_SOURCE } from '@/lib/api';
+import { formatMXN } from '@/lib/format';
+import { ProfileSection } from './ProfileSection';
+import styles from './PerfilPage.module.css';
+
+/** Fecha y hora del pedido en la hora del club (Cancún). */
+const clubDateTime = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Cancun' });
+const when = (iso: string) => clubDateTime.format(new Date(iso)).replace('.', '');
+
+/**
+ * «Pedidos de alimentos» del perfil (A01): GET /api/ordenes-alimentos (propios, incluidos los de mostrador a tu nombre).
+ * Muestra todos los estados, también Entregado y No recogido, que ya no salen en «en curso» de /alimentos.
+ */
+export function MyFoodOrdersSection() {
+  const api = DATA_SOURCE === 'api';
+  const { data, loading, error } = useAsync(api ? listMyFoodOrders : null, [api]);
+  if (!api) return null;
+
+  const orders = data ?? [];
+  return (
+    <ProfileSection id="alimentos" title="Pedidos de alimentos" summary={orders[0] && <StatusBadge status={orders[0].status} />} className={styles.food}>
+      {loading ? (
+        <p className={styles.muted}>Cargando tus pedidos de alimentos…</p>
+      ) : error ? (
+        <p className={styles.muted}>No pudimos cargar tus pedidos de alimentos. Recarga la página para intentar de nuevo.</p>
+      ) : orders.length === 0 ? (
+        <p className={styles.muted}>Aún no tienes pedidos de alimentos.</p>
+      ) : (
+        <ul className={styles.items}>
+          {orders.slice(0, 10).map((o) => (
+            <li key={o.id} className={styles.item}>
+              <span className={styles.itemText}>
+                <strong>Pedido {o.folio}</strong>
+                <span className={styles.muted}>
+                  {when(o.createdUtc)} · {o.lines.map((l) => `${l.name} × ${l.quantity}`).join(', ')} · {formatMXN(o.total)}
+                  {o.status === 'no_recogido' ? ' · Se cerró porque no se recogió' : ''}
+                </span>
+              </span>
+              <StatusBadge status={o.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/alimentos" className={styles.cardLink}>
+        Ir a la carta
+      </Link>
+    </ProfileSection>
+  );
+}

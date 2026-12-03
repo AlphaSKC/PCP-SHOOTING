@@ -23,6 +23,13 @@ export function RequireAuth() {
 }
 
 /** Rutas por rol (panel: admin y recepción; algunas secciones solo admin). */
+/** Inicio, Reservas y Pedidos: Barra no entra; se le lleva a su tablero de pedidos de alimentos. */
+export function StaffOnly() {
+  const { user } = useAuth();
+  if (user?.role === 'barra') return <Navigate to="/admin/alimentos" replace />;
+  return <Outlet />;
+}
+
 export function RequireRole({ roles }: { roles: Role[] }) {
   const { status, user } = useAuth();
   const loginUrl = useLoginRedirect();

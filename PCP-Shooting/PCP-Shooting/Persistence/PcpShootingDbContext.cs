@@ -64,6 +64,21 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var fidelidad=new FidelidadConfiguration();
+        modelBuilder.Entity<OperacionAsistencia>().ToTable("OperacionesAsistencia");
+        modelBuilder.Entity<OperacionAsistencia>().Property(o=>o.Id).ValueGeneratedNever();
+        modelBuilder.Entity<OperacionAsistencia>().Property(o=>o.SolicitudHash).HasMaxLength(64);
+        modelBuilder.Entity<OperacionAsistencia>().Property(o=>o.Resultado).HasColumnType("jsonb");
+        modelBuilder.Entity<OperacionAsistencia>().HasOne<ReservaWeb>().WithMany().HasForeignKey(o=>o.ReservaId);
+        modelBuilder.Entity<OperacionAsistencia>().HasOne<PerfilUsuario>().WithMany().HasForeignKey(o=>o.ActorId);
+        modelBuilder.Entity<MovimientoInventario>().HasOne<ConsumoReserva>().WithMany().HasForeignKey(m=>m.ConsumoReservaId);
+        modelBuilder.Entity<MovimientoInventario>().HasIndex(m=>m.ConsumoReservaId).IsUnique().HasFilter("\"ConsumoReservaId\" IS NOT NULL");
+        modelBuilder.Entity<MovimientoInventario>().ToTable(t=>t.HasCheckConstraint("CK_Movimiento_ConsumoReserva","\"ConsumoReservaId\" IS NULL OR (\"Talla\" IS NULL AND \"OpcionId\" IS NULL AND \"DetallePedidoId\" IS NULL AND \"DetalleOrdenAlimentosId\" IS NULL AND \"Tipo\"=1)"));
+        modelBuilder.ApplyConfiguration<ConfiguracionFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<TarjetaFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<MovimientoFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<RecompensaFidelidad>(fidelidad);
+        modelBuilder.ApplyConfiguration<OperacionFidelidad>(fidelidad);
         modelBuilder.Entity<LoteImportacionProductos>().ToTable("LotesImportacionProductos");
         modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.Id).ValueGeneratedNever();
         modelBuilder.Entity<LoteImportacionProductos>().Property(l=>l.SolicitudHash).HasMaxLength(64);

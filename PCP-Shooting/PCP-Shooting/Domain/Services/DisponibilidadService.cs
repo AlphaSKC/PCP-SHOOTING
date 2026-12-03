@@ -5,6 +5,7 @@ using PCP_Shooting.Domain.Interfaces;
 using PCP_Shooting.Domain.Models;
 using PCP_Shooting.Persistence;
 
+using PCP_Shooting.Persistence.Models;
 namespace PCP_Shooting.Domain.Services;
 
 public sealed class DisponibilidadService(PcpShootingDbContext db, IOperacionService operacion,
@@ -67,12 +68,12 @@ public sealed class DisponibilidadService(PcpShootingDbContext db, IOperacionSer
             .Where(b => b.Activo && b.InicioUtc < finDia && b.FinUtc > inicioDia)
             .Select(b => new { b.LineaId, b.InicioUtc, b.FinUtc }).ToListAsync(ct);
         var apartados = await db.LineasApartado.AsNoTracking()
-            .Where(l => (l.Apartado.VenceEnUtc > ahora.UtcDateTime ||
+            .Where(l => !db.ReservasWeb.Any(r=>r.ApartadoId==l.ApartadoId && r.EstadoAsistencia==EstadoAsistenciaReserva.NoAsistio) && (l.Apartado.VenceEnUtc > ahora.UtcDateTime ||
                 db.ReservasWeb.Any(r => r.ApartadoId == l.ApartadoId && r.Pagos.Any(p => p.Estado == PCP_Shooting.Persistence.Models.EstadoPago.Pendiente || p.ConciliacionEnCurso))) &&
                 l.Apartado.InicioUtc < finDia && l.Apartado.FinOcupacionUtc > inicioDia)
             .Select(l => new { l.LineaId, l.Apartado.InicioUtc, l.Apartado.FinOcupacionUtc }).ToListAsync(ct);
         var reservasConfirmadas = await db.ParticipantesReserva.AsNoTracking()
-            .Where(p => (p.Reserva.PagoConfirmadoEnUtc != null || p.Reserva.VencePagoEnUtc > ahora.UtcDateTime ||
+            .Where(p => p.Reserva.EstadoAsistencia != EstadoAsistenciaReserva.NoAsistio && (p.Reserva.PagoConfirmadoEnUtc != null || p.Reserva.VencePagoEnUtc > ahora.UtcDateTime ||
                 p.Reserva.Pagos.Any(pago => pago.Estado == PCP_Shooting.Persistence.Models.EstadoPago.Pendiente || pago.ConciliacionEnCurso)) &&
                 p.Reserva.InicioUtc < finDia && p.Reserva.FinOcupacionUtc > inicioDia)
             .Select(p => new { p.LineaId, p.Reserva.InicioUtc, p.Reserva.FinOcupacionUtc }).ToListAsync(ct);

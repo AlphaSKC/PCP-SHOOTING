@@ -1,0 +1,69 @@
+.root {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.head {
+  display: grid;
+  gap: 4px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.row {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.fields {
+  /* Panel lateral angosto: Valor y Precio en una línea; el SKU abajo, a todo el ancho. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.fields > :nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.rowFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tools > button:not([class*='text']) {
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+/* Flechas izquierda/derecha giradas para subir y bajar. */
+.up {
+  transform: rotate(90deg);
+}

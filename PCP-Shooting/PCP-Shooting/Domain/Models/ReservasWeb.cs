@@ -1,3 +1,4 @@
+using PCP_Shooting.Persistence.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
@@ -23,9 +24,9 @@ public sealed record ParticipanteReservaConsulta(Guid LineaId, string Nombre, Da
     int NumeroLinea, string NombreLinea);
 public sealed record ConsumoReservaConsulta(Guid ProductoId, string Sku, string Nombre, int CantidadPorPersona, int CantidadTotal);
 public sealed record ReservaWebResumen(Guid Id, Guid? ApartadoId, string NombrePaquete, DateTime InicioUtc, DateTime VencePagoEnUtc, decimal Total, EstadoReservaWeb Estado,
-    int CantidadParticipantes);
+    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente);
 public sealed record ReservaWebConsulta(Guid Id, Guid? ApartadoId, Guid PaqueteId, string CodigoPaquete, string NombrePaquete,
     string? DescripcionPaquete, string IncluyeMarkdown, string? RequisitosMarkdown, DateOnly Fecha, TimeOnly Hora,
     string ZonaHoraria, DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc, DateTime VencePagoEnUtc,
     DateTime CreadoEnUtc, decimal PrecioPorPersona, decimal? PrecioSocioInformativo, decimal Total, EstadoReservaWeb Estado,
-    IReadOnlyList<ParticipanteReservaConsulta> Participantes, IReadOnlyList<ConsumoReservaConsulta> Consumibles);
+    IReadOnlyList<ParticipanteReservaConsulta> Participantes, IReadOnlyList<ConsumoReservaConsulta> Consumibles, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente);

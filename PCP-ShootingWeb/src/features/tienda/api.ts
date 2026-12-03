@@ -45,7 +45,7 @@ type ApiProduct = {
   imagenUrl: string | null;
   notasMarkdown: string | null;
   /** Categoría de tienda y marca (F24, solicitado a backend). */
-  categoriaTienda?: { id: string; nombre: string; slug: string } | null;
+  categoriaTienda?: { id: string; nombre: string; slug: string; padre?: { id: string; nombre: string; slug: string } | null } | null;
   marca?: { id: string; nombre: string; slug: string; logoUrl: string | null; orden?: number } | null;
   /** Varias fotos (F23, solicitado a backend): lista ordenada; la primera es la principal. */
   imagenes?: { url: string; orden?: number }[] | null;
@@ -55,6 +55,9 @@ type ApiProduct = {
   /** Tallas S/M/L/XL (F09). */
   usaTallas?: boolean;
   tallas?: { talla: string; existencia: number; agotado: boolean }[] | null;
+  /** F29: opciones (en el catálogo público solo las activas). */
+  nombreOpcion?: string | null;
+  opciones?: { id: string; sku: string; valor: string; precio: number; orden: number; activa?: boolean; existencia: number; agotado: boolean }[] | null;
 };
 
 /** Tallas fijas de la API, en este orden. */
@@ -100,13 +103,29 @@ export function mapApiProduct(p: ApiProduct, index: number): Product | null {
     price: p.precio,
     imageUrl: p.imagenUrl,
     images: productImages(p),
-    storeCategory: p.categoriaTienda ? { id: p.categoriaTienda.id, name: p.categoriaTienda.nombre, slug: p.categoriaTienda.slug } : null,
+    storeCategory: p.categoriaTienda
+      ? {
+          id: p.categoriaTienda.id,
+          name: p.categoriaTienda.nombre,
+          slug: p.categoriaTienda.slug,
+          parent: p.categoriaTienda.padre ? { id: p.categoriaTienda.padre.id, name: p.categoriaTienda.padre.nombre, slug: p.categoriaTienda.padre.slug } : null,
+        }
+      : null,
     brand: p.marca ? { id: p.marca.id, name: p.marca.nombre, slug: p.marca.slug, logoUrl: p.marca.logoUrl, order: p.marca.orden ?? 0 } : null,
     notes: p.notasMarkdown,
     featured: index + 1,
     stock: p.existencia ?? null,
     soldOut: Boolean(p.agotado),
-    ...(sized
+    ...(p.opciones?.length
+      ? {
+          optionName: p.nombreOpcion ?? 'Opción',
+          options: [...p.opciones]
+            .filter((o) => o.activa !== false)
+            .sort((a, b) => a.orden - b.orden)
+            .map((o) => ({ id: o.id, sku: o.sku, value: o.valor, price: o.precio, stock: o.existencia, soldOut: o.agotado || o.existencia <= 0 })),
+        }
+      : {}),
+    ...(sized && !p.opciones?.length
       ? {
           sizes: SIZES_API.filter((t) => p.tallas!.some((x) => x.talla === t)),
           sizeStock: Object.fromEntries(p.tallas!.map((x) => [x.talla, x.existencia])),
@@ -120,20 +139,52 @@ export function mapApiProduct(p: ApiProduct, index: number): Product | null {
  * El dato público es informativo: la API vuelve a validar al crear el pedido y al pagar.
  */
 export function availableFor(product: Product, size?: string): number {
+  if (product.options) return size ? (product.options.find((o) => o.id === size)?.stock ?? 0) : 0;
   if (product.sizeStock) return size ? product.sizeStock[size] ?? 0 : 0;
   if (product.stock == null) return product.soldOut ? 0 : Infinity;
   return Math.max(0, product.stock);
 }
 
-/** Primera talla con existencias (prefiere M); undefined si no hay ninguna. */
+/** Primera talla (prefiere M) u opción con existencias; undefined si no hay ninguna. */
 export function firstAvailableSize(product: Product): string | undefined {
+  if (product.options) return product.options.find((o) => o.stock > 0)?.id;
   if (!product.sizes) return undefined;
   const order = product.sizes.includes('M') ? ['M', ...product.sizes.filter((s) => s !== 'M')] : product.sizes;
   return order.find((s) => availableFor(product, s) > 0);
 }
 
 /** ¿Se puede agregar al carrito? (alguna talla o el producto con existencias). */
-export const canBuy = (product: Product) => (product.sizes ? Boolean(firstAvailableSize(product)) : availableFor(product) > 0);
+export const canBuy = (product: Product) => (hasVariants(product) ? Boolean(firstAvailableSize(product)) : availableFor(product) > 0);
+
+/* ---------- Tallas u opciones (F29) ---------- */
+
+/** El producto pide elegir algo (talla u opción) antes de agregarlo. */
+export const hasVariants = (p: Product) => Boolean(p.options?.length || p.sizes?.length);
+
+/** Qué se elige, en minúsculas: «talla», «calibre», «color»… */
+export const variantNoun = (p: Product) => (p.options?.length ? (p.optionName ?? 'opción').toLowerCase() : 'talla');
+
+/** Lista para botones o selects: `key` va al carrito (talla o id de la opción). */
+export function variantChoices(p: Product): { key: string; label: string; out: boolean; price: number }[] {
+  if (p.options?.length) return p.options.map((o) => ({ key: o.id, label: o.value, out: o.stock <= 0, price: o.price }));
+  return (p.sizes ?? []).map((t) => ({ key: t, label: t, out: availableFor(p, t) <= 0, price: p.price }));
+}
+
+/** «Talla M» / «Calibre .22» (para carrito, alertas y pedidos). */
+export function variantLabel(p: Product, key?: string): string | undefined {
+  if (!key) return undefined;
+  if (p.options?.length) {
+    const o = p.options.find((x) => x.id === key);
+    return o ? `${p.optionName ?? 'Opción'} ${o.value}` : undefined;
+  }
+  return `Talla ${key}`;
+}
+
+/** Precio de esa talla u opción (las tallas cuestan lo mismo; cada opción tiene su precio). */
+export const priceFor = (p: Product, key?: string) => (p.options?.length && key ? (p.options.find((o) => o.id === key)?.price ?? p.price) : p.price);
+
+/** ¿Las opciones tienen precios distintos? (la tarjeta muestra «Desde $…»). */
+export const priceVaries = (p: Product) => Boolean(p.options && new Set(p.options.map((o) => o.price)).size > 1);
 
 export async function getProducts(): Promise<Product[]> {
   if (DATA_SOURCE === 'api') {
@@ -157,7 +208,8 @@ export const productById = (id: string) => (DATA_SOURCE === 'api' ? apiCache : P
 /** Agrega desde una tarjeta (con la talla elegida en ella) y confirma con una alerta. */
 export function addToCart(cart: { add: (p: Product, size?: string, quantity?: number) => void }, product: Product, size?: string) {
   cart.add(product, size);
-  toast.success(`Agregado al carrito: ${product.name}${size ? ` · talla ${size}` : ''}.`);
+  const label = variantLabel(product, size);
+  toast.success(`Agregado al carrito: ${product.name}${label ? ` · ${label}` : ''}.`);
 }
 
 /** Código que va en la URL del producto (SKU en la API, id en demo). */
@@ -205,14 +257,14 @@ export const folioOf = (id: string) => `PCP-${id.replace(/-/g, '').slice(0, 8).t
 type ApiOrderSummary = { id: string; creadoEnUtc: string; estado: string; recogidoEnUtc: string | null };
 type ApiOrder = {
   resumen: ApiOrderSummary;
-  detalles: { productoId: string; cantidad: number; precioUnitario: number; talla?: string | null }[];
+  detalles: { productoId: string; cantidad: number; precioUnitario: number; talla?: string | null; opcionId?: string | null; opcionValor?: string | null; nombreOpcion?: string | null }[];
   total: number;
   importeConfirmado: number;
 };
 
 /** Mismo id de operación mientras el carrito no cambie: un reintento no duplica el pedido. */
 const OP_KEY = 'pcp.pedido.operacion';
-function operationIdFor(partidas: { productoId: string; talla: string | null; cantidad: number }[]) {
+function operationIdFor(partidas: Partida[]) {
   const signature = JSON.stringify([...partidas].sort((a, b) => `${a.productoId}${a.talla}`.localeCompare(`${b.productoId}${b.talla}`)));
   try {
     const saved = JSON.parse(sessionStorage.getItem(OP_KEY) ?? 'null') as { signature: string; id: string } | null;
@@ -232,14 +284,20 @@ const forgetOperation = () => {
   }
 };
 
-/** Una partida por producto + talla (la API rechaza combinaciones repetidas). */
+type Partida = { productoId: string; talla?: string | null; opcionId?: string; cantidad: number };
+
+/** Una partida por producto + talla u opción (la API rechaza combinaciones repetidas). F29: opción → `opcionId`. */
 function toPartidas(items: CartItem[]) {
-  const byKey = new Map<string, { productoId: string; talla: string | null; cantidad: number }>();
+  const byKey = new Map<string, Partida>();
   for (const i of items) {
     const key = `${i.productId}:${i.size ?? ''}`;
     const cur = byKey.get(key);
-    if (cur) cur.cantidad += i.quantity;
-    else byKey.set(key, { productoId: i.productId, talla: i.size ?? null, cantidad: i.quantity });
+    if (cur) {
+      cur.cantidad += i.quantity;
+      continue;
+    }
+    const isOption = Boolean(productById(i.productId)?.options?.length);
+    byKey.set(key, isOption ? { productoId: i.productId, opcionId: i.size, cantidad: i.quantity } : { productoId: i.productId, talla: i.size ?? null, cantidad: i.quantity });
   }
   return [...byKey.values()];
 }
@@ -264,7 +322,8 @@ async function getOrderApi(id: string): Promise<Order | null> {
       lines: o.detalles.map((d) => ({
         productId: d.productoId,
         name: productById(d.productoId)?.name ?? 'Producto de la tienda',
-        size: d.talla ?? undefined,
+        size: d.opcionId ?? d.talla ?? undefined,
+        variant: d.opcionValor ? `${d.nombreOpcion ?? 'Opción'} ${d.opcionValor}` : d.talla ? `Talla ${d.talla}` : undefined,
         quantity: d.cantidad,
         price: d.precioUnitario,
       })),
@@ -330,7 +389,7 @@ export async function createOrder(items: CartItem[], contact: OrderContact): Pro
   const lines = items.map((i) => {
     const p = productById(i.productId);
     if (!p) throw new OrderError('Uno de los productos ya no está disponible.');
-    return { productId: p.id, name: p.name, size: i.size, quantity: i.quantity, price: p.price };
+    return { productId: p.id, name: p.name, size: i.size, variant: variantLabel(p, i.size), quantity: i.quantity, price: priceFor(p, i.size) };
   });
   if (lines.length === 0) throw new OrderError('Tu carrito está vacío.');
   const n = String(Math.floor(Math.random() * 9000) + 1000);
@@ -365,7 +424,8 @@ export async function getOrder(id: string): Promise<Order | null> {
 
 /** Datos de la tarjeta de producto (existencias y tallas incluidas). */
 export function cardData(p: Product) {
-  const left = p.sizes ? undefined : availableFor(p);
+  const left = hasVariants(p) ? undefined : availableFor(p);
+  const choices = variantChoices(p);
   return {
     name: p.name,
     // Con F24 la etiqueta es la marca (o la categoría de la tienda); si no, el tipo.
@@ -375,6 +435,10 @@ export function cardData(p: Product) {
     imageUrl: p.imageUrl,
     soldOut: !canBuy(p),
     stockNote: left !== undefined && Number.isFinite(left) && left > 0 && left <= 3 ? `Quedan ${left}` : undefined,
-    sizes: p.sizes?.map((t) => ({ label: t, out: availableFor(p, t) <= 0 })),
+    // Tallas u opciones como botones en la tarjeta; con más de 4 opciones se elige en la ficha del producto.
+    sizes: choices.length && choices.length <= 4 ? choices : undefined,
+    chooseOnPage: choices.length > 4,
+    variantNoun: variantNoun(p),
+    priceFrom: priceVaries(p),
   };
 }

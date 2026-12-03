@@ -1,6 +1,6 @@
 # Reportes administrativos
 
-Requieren un token de usuario activo con rol **Administrador**. Cliente y Recepción reciben 403; una petición sin sesión recibe 401. Los reportes son consultas y no requieren migraciones.
+Requieren un token de usuario activo con rol **Administrador**. Cliente, Recepción y Barra reciben 403; una petición sin sesión recibe 401. Los reportes son consultas y no requieren migraciones.
 
 ## Endpoints
 
@@ -10,8 +10,9 @@ Requieren un token de usuario activo con rol **Administrador**. Cliente y Recepc
 | `/api/reportes/pagos` | `usuarioId`, `pedidoId`, `estado`, `referencia`, `desdeUtc`, `hastaUtc` |
 | `/api/reportes/membresias` | `usuarioId`, `desde`, `hasta`, `vigenteEn` |
 | `/api/reportes/inventario` | `categoria`, `busqueda`, `activo`, `esVendible`, `conExistencias`, `bajoMinimo` |
-| `/api/reportes/reservas` | `usuarioId`, `estado` (`PendientePago`, `Vencida`, `Pagada`), `desdeUtc`, `hastaUtc` |
+| `/api/reportes/reservas` | `usuarioId`, `estado` financiero, `estadoAsistencia` (`Pendiente`, `Utilizada`, `NoAsistio`), `desdeUtc`, `hastaUtc`; [contrato R08](REPORTES-RESERVAS.md) |
 | `/api/reportes/alimentos` | `usuarioId`, `productoId`, `desdeUtc`, `hastaUtc`; solo partidas de alimentos en pedidos pagados/recogidos |
+| `/api/reportes/eventos` | F31: `estado`, `desdeUtc`, `hastaUtc` por inicio del evento; [contrato](REPORTES-EVENTOS.md) |
 
 Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagina` (predeterminado 1) y `tamanoPagina` (predeterminado 20, máximo 100).
 
@@ -22,7 +23,7 @@ Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagi
 }
 ```
 
-`importeConfirmado` se calcula para pagos, membresías, reservas y alimentos. En pedidos e inventario es `null`. Corresponde al conjunto completo filtrado, no solo a la página actual. Un pedido conserva el precio unitario guardado en sus partidas; `total` de cada pedido no implica que se haya cobrado.
+`importeConfirmado` se calcula para pagos, membresías, reservas y alimentos. En pedidos, inventario y eventos es `null`. Corresponde al conjunto completo filtrado, no solo a la página actual. Un pedido conserva el precio unitario guardado en sus partidas; `total` de cada pedido no implica que se haya cobrado. F31 es informativo: cupo null, sin métricas ficticias de inscripción/asistencia/ingresos.
 
 ## Fechas e importes
 
@@ -37,14 +38,14 @@ Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagi
 
 ## Descarga CSV
 
-Desde el 23 nov 2026 se agregan nombre del cliente en pedidos/pagos/membresías, folio corto en pedidos/pagos y nombres de productos en pedidos. Se conservan las columnas anteriores y se amplía también el JSON. Los nombres son actuales; el folio es visual y el UUID sigue identificando la operación. Ver [contrato F15](FRONTEND-CONTRATOS.md). El 24 nov se agregaron reservas y ventas de alimentos en pedidos existentes; eventos sigue pendiente.
+Desde el 23 nov 2026 se agregan nombre del cliente en pedidos/pagos/membresías, folio corto en pedidos/pagos y nombres de productos en pedidos. Se conservan las columnas anteriores y se amplía también el JSON. Los nombres son actuales; el folio es visual y el UUID sigue identificando la operación. Ver [contrato F15](FRONTEND-CONTRATOS.md). El 24 nov se agregaron reservas y ventas de alimentos en pedidos existentes; el 2 dic se agregó F31, reporte informativo de eventos, con ampliación comercial pendiente de OQ-04.
 
-Reservas exporta ID/folio, usuario, nombre/teléfono actual del cliente, nombre del paquete guardado al reservar, fecha/hora/zona de actividad, inicio UTC, estado actual, participantes, total y fecha de confirmación. No expone datos de nacimiento de participantes. Incluye web y mostrador. Aún no hay estados de llegada o ausencia: dependen de R06.
+Reservas exporta ID/folio, usuario, nombre/teléfono actual del cliente, nombre del paquete guardado al reservar, fecha/hora/zona de actividad, inicio UTC, estado financiero, participantes, total y fecha de confirmación. R08 (2 dic) añade al final estado de asistencia, fecha/actor de su registro y modalidad QR. No expone datos de nacimiento de participantes. Incluye web y mostrador. JSON añade `asistencia: { pendientes, utilizadas, noAsistio }` sobre todo el conjunto filtrado. NoAsistio conserva el cobro; no confundir ese estado con falta de pago. [Contrato y advertencias de interpretación](REPORTES-RESERVAS.md). Pendiente publicar/integrar; admisión real todavía bloqueada por responsivas R06.3.
 
 Ejemplo: `/api/reportes/pagos?estado=1&desdeUtc=2026-01-01T00:00:00Z&hastaUtc=2026-02-01T00:00:00Z&formato=csv`.
 
 La respuesta es un archivo adjunto `text/csv; charset=utf-8`, UTF-8 con BOM, separador coma, decimales con punto y fechas ISO. Se escapan comillas, comas y saltos de línea. Los textos que podrían interpretarse como fórmulas reciben un apóstrofo inicial. Los estados y categorías aparecen por nombre en CSV.
 
-La descarga ignora la paginación y exporta todas las filas coincidentes hasta 10000. Si hay más, devuelve 400 con `application/problem+json` solicitando filtros más acotados, sin archivo parcial. Un resultado vacío devuelve solo los encabezados. Los filtros y parámetros de paginación deben ser válidos incluso para CSV. Las consultas no reservan una instantánea transaccional entre solicitudes; los datos pueden cambiar si hay operaciones simultáneas.
+La descarga ignora la paginación y exporta todas las filas coincidentes hasta 10000. Si hay más, devuelve 400 con `application/problem+json` solicitando filtros más acotados, sin archivo parcial. Un resultado vacío devuelve solo los encabezados. Los filtros y parámetros de paginación deben ser válidos incluso para CSV. Los datos pueden cambiar entre solicitudes; R08 sí conserva una instantánea de lectura dentro de cada solicitud de reservas para sus indicadores y detalle.
 
 El CSV contiene las filas detalladas; el resumen `importeConfirmado` se obtiene de la respuesta JSON con los mismos filtros. El frontend puede descargar la respuesta como un archivo usando el token habitual. No se modificó la pantalla de reportes del frontend.

@@ -13,7 +13,13 @@ import {
   cardData,
   cachedProducts,
   getProductByCode,
+  hasVariants,
+  priceFor,
+  priceVaries,
   productPath,
+  variantChoices,
+  variantLabel,
+  variantNoun,
 } from '@/features/tienda/api';
 import { useCart } from '@/features/tienda/CartProvider';
 import type { Product } from '@/features/tienda/types';
@@ -60,6 +66,9 @@ export default function ProductoPage() {
   return <ProductView key={product.id} product={product} />;
 }
 
+/** /tienda/{principal}/{tipo} o /tienda/{categoría} (F28). */
+const leafPath = (c: NonNullable<Product['storeCategory']>) => (c.parent ? `/tienda/${c.parent.slug}/${c.slug}` : `/tienda/${c.slug}`);
+
 function ProductView({ product }: { product: Product }) {
   const cart = useCart();
   const images = product.images?.length ? product.images : product.imageUrl ? [product.imageUrl] : [];
@@ -67,20 +76,26 @@ function ProductView({ product }: { product: Product }) {
   const [sizeError, setSizeError] = useState(false);
   const [qty, setQty] = useState(1);
   const soldOut = !canBuy(product);
-  const left = product.sizes ? (size ? availableFor(product, size) : undefined) : availableFor(product);
+  // Tallas u opciones (F29): existencias y precio de lo elegido.
+  const variants = hasVariants(product);
+  const choices = variantChoices(product);
+  const noun = variantNoun(product);
+  const isOption = Boolean(product.options?.length);
+  const left = variants ? (size ? availableFor(product, size) : undefined) : availableFor(product);
   const maxQty = left === undefined || !Number.isFinite(left) ? MAX_QTY : Math.max(1, Math.min(MAX_QTY, left));
 
   // Si cambia la talla y hay menos piezas, se ajusta la cantidad.
   useEffect(() => setQty((q) => Math.min(q, maxQty)), [maxQty]);
 
   function onAdd() {
-    if (product.sizes && !size) {
+    if (variants && !size) {
       setSizeError(true);
       document.getElementById('tallas')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     cart.add(product, size, qty);
-    toast.success(`Agregado al carrito: ${product.name}${size ? ` · talla ${size}` : ''}${qty > 1 ? ` · ${qty} piezas` : ''}.`);
+    const label = variantLabel(product, size);
+    toast.success(`Agregado al carrito: ${product.name}${label ? ` · ${label}` : ''}${qty > 1 ? ` · ${qty} piezas` : ''}.`);
     if (window.matchMedia('(min-width: 768px)').matches) cart.openDrawer();
   }
 
@@ -102,11 +117,17 @@ function ProductView({ product }: { product: Product }) {
         <span aria-hidden="true">/</span>
         {product.storeCategory ? (
           <>
-            <Link to={`/tienda/${product.storeCategory.slug}`}>{product.storeCategory.name}</Link>
+            {product.storeCategory.parent && (
+              <>
+                <Link to={`/tienda/${product.storeCategory.parent.slug}`}>{product.storeCategory.parent.name}</Link>
+                <span aria-hidden="true">/</span>
+              </>
+            )}
+            <Link to={leafPath(product.storeCategory)}>{product.storeCategory.name}</Link>
             {product.brand && (
               <>
                 <span aria-hidden="true">/</span>
-                <Link to={`/tienda/${product.storeCategory.slug}/${product.brand.slug}`}>{product.brand.name}</Link>
+                <Link to={`${leafPath(product.storeCategory)}/${product.brand.slug}`}>{product.brand.name}</Link>
               </>
             )}
           </>
@@ -121,40 +142,44 @@ function ProductView({ product }: { product: Product }) {
         <section className={styles.info} aria-labelledby="producto-nombre">
           <span className={styles.category}>{product.brand?.name ?? product.storeCategory?.name ?? product.categoryLabel}</span>
           <h1 id="producto-nombre" className={styles.name}>{product.name}</h1>
-          <p className={styles.price}>{formatMXN(product.price)}</p>
+          <p className={styles.price}>
+            {priceVaries(product) && !size && <span className={styles.priceFrom}>Desde </span>}
+            {formatMXN(priceFor(product, size))}
+          </p>
           {soldOut ? (
             <p className={cx(styles.stock, styles.stockOut)}>Agotado</p>
           ) : left !== undefined && Number.isFinite(left) && left > 0 && left <= 3 ? (
             <p className={styles.stock}>¡Quedan {left}!</p>
           ) : null}
 
-          {product.sizes && product.sizes.length > 0 && (
+          {choices.length > 0 && (
             <fieldset id="tallas" className={styles.sizes} aria-describedby={sizeError ? 'talla-error' : undefined}>
-              <legend className={styles.legend}>Elige tu talla</legend>
-              <div className={styles.sizeGrid}>
-                {product.sizes.map((s) => {
-                  const out = availableFor(product, s) <= 0;
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      className={cx(styles.size, size === s && styles.sizeOn, out && styles.sizeOut)}
-                      aria-pressed={size === s}
-                      disabled={out}
-                      title={out ? `Talla ${s} agotada` : `Talla ${s}`}
-                      onClick={() => {
-                        setSize(s);
-                        setSizeError(false);
-                      }}
-                    >
-                      {s}
-                    </button>
-                  );
-                })}
+              <legend className={styles.legend}>
+                Elige tu {noun}
+                {isOption && size ? `: ${choices.find((c) => c.key === size)?.label ?? ''}` : ''}
+              </legend>
+              <div className={cx(styles.sizeGrid, isOption && styles.optionGrid)}>
+                {choices.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    className={cx(styles.size, isOption && styles.option, size === c.key && styles.sizeOn, c.out && styles.sizeOut)}
+                    aria-pressed={size === c.key}
+                    disabled={c.out}
+                    title={`${c.label}${c.out ? ' · agotada' : ''}`}
+                    onClick={() => {
+                      setSize(c.key);
+                      setSizeError(false);
+                    }}
+                  >
+                    <span>{c.label}</span>
+                    {isOption && priceVaries(product) && <span className={styles.optionPrice}>{c.out ? 'Agotada' : formatMXN(c.price)}</span>}
+                  </button>
+                ))}
               </div>
               {sizeError && (
                 <p id="talla-error" className={styles.sizeError} role="alert">
-                  Elige una talla para agregar al carrito.
+                  Elige {isOption ? `un ${noun}` : 'una talla'} para agregar al carrito.
                 </p>
               )}
             </fieldset>

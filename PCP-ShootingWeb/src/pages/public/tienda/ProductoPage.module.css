@@ -445,3 +445,30 @@
     scroll-behavior: auto;
   }
 }
+
+/* F29: opciones (calibre, color…) con su precio. */
+.priceFrom {
+  font-size: 0.55em;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.optionGrid {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  line-height: 1.2;
+}
+
+.optionPrice {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}

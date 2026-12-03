@@ -15,6 +15,10 @@ export const STATUS = {
   por_llegar: { label: 'Por llegar', tone: 'info' },
   llego: { label: 'Llegó', tone: 'success' },
   utilizada: { label: 'Utilizada', tone: 'neutral' },
+  // R06: asistencia separada del pago.
+  asistencia_pendiente: { label: 'Sin registrar', tone: 'info' },
+  asistio: { label: 'Asistió', tone: 'success' },
+  no_asistio: { label: 'No asistió', tone: 'danger' },
   cancelada: { label: 'Cancelada', tone: 'neutral' },
   // Pedidos de tienda
   pagado: { label: 'Pagado', tone: 'info' },
@@ -25,6 +29,7 @@ export const STATUS = {
   recibido: { label: 'Recibido', tone: 'info' },
   en_preparacion: { label: 'En preparación', tone: 'warning' },
   listo: { label: 'Listo', tone: 'success' },
+  no_recogido: { label: 'No recogido', tone: 'danger' },
   // Membresías, cartas, contenido
   activo: { label: 'Activo', tone: 'success' },
   vencida: { label: 'Vencida', tone: 'danger' },
@@ -32,6 +37,7 @@ export const STATUS = {
   pendiente: { label: 'Pendiente', tone: 'danger' },
   borrador: { label: 'Borrador', tone: 'neutral' },
   publicado: { label: 'Publicado', tone: 'success' },
+  archivado: { label: 'Archivado', tone: 'neutral' },
   programado: { label: 'Programado', tone: 'info' },
   pausado: { label: 'Pausado', tone: 'neutral' },
   por_vencer: { label: 'Por vencer', tone: 'warning' },

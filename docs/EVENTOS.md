@@ -2,6 +2,8 @@
 
 Entrega parcial de eventos aprobada por Kevin el 24 nov 2026. Backend para publicar información; la integración frontend queda a cargo de Thiago. La operación de inscripciones permanece en OQ-04.
 
+**F31 · 2 dic:** disponible en backend el [reporte administrativo informativo](REPORTES-EVENTOS.md), `GET /api/reportes/eventos`, con filtros de inicio/estado y CSV. Cupo no definido (null); no incorpora inscripciones, asistencia ni pagos. Pendiente publicar la API e integrar la pantalla por Thiago.
+
 ## Alcance
 
 Título, slug único, resumen, descripción Markdown, ubicación opcional, imagen opcional mediante URL HTTPS y fechas de inicio/fin. Estados `Borrador`, `Publicado` y `Archivado`. Solo Administrador activo puede gestionar. Borradores y archivados nunca aparecen en consulta pública, aunque se conozca su slug.

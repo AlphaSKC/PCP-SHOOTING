@@ -1,7 +1,7 @@
 import { useEffect, type ComponentType } from 'react';
 import { createBrowserRouter, Outlet, ScrollRestoration, useLocation, type RouteObject } from 'react-router';
 import PublicLayout from '@/layouts/PublicLayout';
-import { RequireAuth, RequireRole } from '@/app/auth';
+import { RequireAuth, RequireRole, StaffOnly } from '@/app/auth';
 import { ErrorPage } from '@/pages/ErrorPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
@@ -54,7 +54,8 @@ const publicRoutes: RouteObject[] = [
   { path: 'tienda/producto/:sku', lazy: page(() => import('@/pages/public/tienda/ProductoPage')) },
   // F24: categorías y marcas (las rutas fijas carrito/checkout/pedido/producto tienen prioridad).
   { path: 'tienda/:categoria', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
-  { path: 'tienda/:categoria/:marca', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
+  { path: 'tienda/:categoria/:sub', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
+  { path: 'tienda/:categoria/:sub/:marca', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
   {
     // En celular estas pantallas usan su barra fija de pago en lugar de las pestañas.
     handle: { hideTabBar: true },
@@ -98,9 +99,15 @@ const publicRoutes: RouteObject[] = [
 ];
 
 const adminRoutes: RouteObject[] = [
-  { index: true, lazy: page(() => import('@/pages/admin/AdminInicioPage')) },
-  { path: 'reservas', lazy: page(() => import('@/pages/admin/AdminReservasPage')) },
-  { path: 'pedidos', lazy: page(() => import('@/pages/admin/AdminPedidosPage')) },
+  {
+    // Barra (A04) solo ve Alimentos: aquí se le redirige a su tablero.
+    element: <StaffOnly />,
+    children: [
+      { index: true, lazy: page(() => import('@/pages/admin/AdminInicioPage')) },
+      { path: 'reservas', lazy: page(() => import('@/pages/admin/AdminReservasPage')) },
+      { path: 'pedidos', lazy: page(() => import('@/pages/admin/AdminPedidosPage')) },
+    ],
+  },
   { path: 'alimentos', lazy: page(() => import('@/pages/admin/AdminAlimentosPage')) },
   {
     // Solo administradores; recepción ve inicio, reservas, pedidos y alimentos.
@@ -129,7 +136,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <PublicLayout />, children: publicRoutes },
       {
         path: '/admin',
-        element: <RequireRole roles={['admin', 'recepcion']} />,
+        element: <RequireRole roles={['admin', 'recepcion', 'barra']} />,
         children: [
           {
             lazy: page(() => import('@/layouts/AdminLayout')),

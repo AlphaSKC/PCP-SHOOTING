@@ -98,7 +98,7 @@ export default function ComponentesPage() {
   const [accept, setAccept] = useState(false);
   const [published, setPublished] = useState(true);
   const [cart, setCart] = useState<CartLine[]>([
-    { id: 'p1', name: 'Playera PCP Negra', price: 450, quantity: 1, size: 'M', sizes: ['CH', 'M', 'G', 'XG'] },
+    { id: 'p1', name: 'Playera PCP Negra', price: 450, quantity: 1, size: 'M', variantTitle: 'Talla', variants: ['CH', 'M', 'G', 'XG'].map((v) => ({ value: v, label: v, out: false })) },
   ]);
   const [cartOpen, setCartOpen] = useState(false);
 

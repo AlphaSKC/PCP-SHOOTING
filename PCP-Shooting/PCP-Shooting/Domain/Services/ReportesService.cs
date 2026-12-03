@@ -9,6 +9,17 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj) : IReportesService
 {
+    public Task<Reporte<EventoReporte>> EventosAsync(FiltroReporteEventos filtro,bool exportar,CancellationToken ct)
+    {
+        Validar(filtro);
+        var consulta=db.Set<Evento>().AsNoTracking();
+        if(filtro.DesdeUtc.HasValue) consulta=consulta.Where(e=>e.InicioUtc>=filtro.DesdeUtc.Value.UtcDateTime);
+        if(filtro.HastaUtc.HasValue) consulta=consulta.Where(e=>e.InicioUtc<filtro.HastaUtc.Value.UtcDateTime);
+        if(filtro.Estado.HasValue) consulta=consulta.Where(e=>e.Estado==filtro.Estado);
+        return CrearAsync(consulta.OrderByDescending(e=>e.InicioUtc).ThenBy(e=>e.Id)
+            .Select(e=>new EventoReporte(e.Id,e.Titulo,e.Slug,e.InicioUtc,e.FinUtc,e.Estado,null)),filtro,exportar,null,ct);
+    }
+
     public async Task<ReporteOrdenesAlimentos> OrdenesAlimentosAsync(FiltroReporteOrdenesAlimentos filtro,bool exportar,CancellationToken ct)
     {
         Validar(filtro);
@@ -56,28 +67,39 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
                 d.Cantidad, d.PrecioUnitario, d.Cantidad * d.PrecioUnitario)), filtro, exportar, confirmado, ct);
     }
 
-    public async Task<Reporte<ReservaReporte>> ReservasAsync(FiltroReporteReservas filtro, bool exportar, CancellationToken ct)
+    public async Task<ReporteReservas> ReservasAsync(FiltroReporteReservas filtro, bool exportar, CancellationToken ct)
     {
         Validar(filtro);
+        // Indicadores y detalle deben corresponder al mismo corte dentro de esta solicitud.
+        await using var lectura=db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct) : null;
         var ahora = reloj.GetUtcNow().UtcDateTime;
         var consulta = db.ReservasWeb.AsNoTracking();
         if (filtro.UsuarioId.HasValue) consulta = consulta.Where(r => r.UsuarioId == filtro.UsuarioId);
         if (filtro.DesdeUtc.HasValue) consulta = consulta.Where(r => r.InicioUtc >= filtro.DesdeUtc.Value.UtcDateTime);
         if (filtro.HastaUtc.HasValue) consulta = consulta.Where(r => r.InicioUtc < filtro.HastaUtc.Value.UtcDateTime);
+        if (filtro.EstadoAsistencia.HasValue) consulta = consulta.Where(r => r.EstadoAsistencia == filtro.EstadoAsistencia);
         if (filtro.Estado == EstadoReservaWeb.Pagada) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc != null);
         if (filtro.Estado == EstadoReservaWeb.PendientePago) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc == null &&
             (r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)));
         if (filtro.Estado == EstadoReservaWeb.Vencida) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc == null &&
             r.VencePagoEnUtc <= ahora && !r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso));
-        var confirmado = await consulta.Where(r => r.PagoConfirmadoEnUtc != null).SumAsync(r => (decimal?)r.Total, ct) ?? 0m;
+        var resumen=await consulta.GroupBy(r=>1).Select(g=>new
+        {
+            Confirmado=g.Sum(r=>r.PagoConfirmadoEnUtc!=null?r.Total:0m),
+            Pendientes=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.Pendiente),
+            Utilizadas=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada),
+            NoAsistio=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.NoAsistio)
+        }).SingleOrDefaultAsync(ct);
         var filas = consulta.OrderByDescending(r => r.InicioUtc).ThenBy(r => r.Id)
             .Select(r => new ReservaReporte(r.Id, r.UsuarioId, r.Usuario.Nombre, r.Usuario.Telefono,
             r.NombrePaquete, r.Fecha, r.Hora, r.ZonaHoraria, r.InicioUtc,
             r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                     ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-            r.Participantes.Count, r.Total, r.PagoConfirmadoEnUtc));
-        return await CrearAsync(filas, filtro, exportar, confirmado, ct);
+            r.Participantes.Count, r.Total, r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr));
+        var pagina=await CrearAsync(filas,filtro,exportar,resumen?.Confirmado??0m,ct);
+        return new(pagina.Datos,resumen?.Confirmado??0m,new(resumen?.Pendientes??0,resumen?.Utilizadas??0,resumen?.NoAsistio??0));
     }
 
     public Task<Reporte<PedidoReporte>> PedidosAsync(FiltroPedidos filtro, bool exportar, CancellationToken ct)

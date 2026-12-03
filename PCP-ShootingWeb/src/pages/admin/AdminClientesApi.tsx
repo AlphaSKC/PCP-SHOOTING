@@ -24,6 +24,8 @@ import { STATE_VIEW } from '@/features/admin/reservasAdminApi';
 import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv, waLink } from '@/features/admin/store';
 import { AdminBody, DemoNote, Panel, Split } from '@/features/admin/ui';
+import { ClientLoyalty } from '@/features/fidelidad/ClientLoyalty';
+import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 
@@ -229,6 +231,12 @@ export default function AdminClientesApi() {
                       ) : history ? (
                         <span className={styles.muted}>Correo: pendiente de publicar en la API</span>
                       ) : null}
+                      {history && (
+                        <span className={styles.muted}>
+                          Última visita:{' '}
+                          {history.lastVisitUtc === undefined ? 'pendiente de publicar en la API (R06)' : history.lastVisitUtc === null ? 'sin visitas registradas' : clubWhen(history.lastVisitUtc)}
+                        </span>
+                      )}
                     </p>
                     {selected.phone && (
                       <ButtonAnchor href={waLink(selected.phone, `Hola ${selected.name.split(' ')[0]}, te escribimos de PCP Shooting.`)} target="_blank" rel="noreferrer" variant="dark" fullWidth>
@@ -289,6 +297,9 @@ export default function AdminClientesApi() {
                           )}
                         </div>
 
+                        {/* F32: Clientes es solo de Administrador, que puede ajustar y canjear. */}
+                        <ClientLoyalty userId={selected.id} name={selected.name} canAdjust />
+
                         <div className={styles.subsection}>
                           <h3 className={styles.subTitle}>{`Reservas (${history.reservationsTotal})`}</h3>
                           {history.reservations.length === 0 ? (
@@ -309,6 +320,7 @@ export default function AdminClientesApi() {
                                   <span className={styles.stack}>
                                     <strong>{money(r.total)}</strong>
                                     <StatusBadge status={STATE_VIEW[r.state]?.status ?? 'pendiente_pago'} />
+                                    {r.attendance && r.attendance !== 'Pendiente' && <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} />}
                                   </span>
                                 </li>
                               ))}

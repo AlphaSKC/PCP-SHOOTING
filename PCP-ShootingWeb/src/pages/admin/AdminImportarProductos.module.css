@@ -66,3 +66,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* F30: resultado de la validación con el servidor. */
+.validation {
+  min-height: 24px;
+}
+
+.ok {
+  margin: 0;
+  font-weight: 600;
+  color: var(--status-success-fg);
+}
