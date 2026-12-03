@@ -9,7 +9,7 @@ public sealed record EditarPerfil(
 
 public sealed record CambiarAcceso([EnumDataType(typeof(RolUsuario))] RolUsuario Rol, bool Activo);
 
-public sealed record PerfilConsulta(Guid Id, string Nombre, string? Telefono, RolUsuario Rol, bool Activo);
+public sealed record PerfilConsulta(Guid Id, string Nombre, string? Telefono, RolUsuario Rol, bool Activo,string? NumeroCliente=null,Guid? ClienteId=null);
 
 public interface IPerfilesService
 {

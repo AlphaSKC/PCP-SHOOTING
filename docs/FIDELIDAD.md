@@ -1,6 +1,33 @@
-# F32 · Tarjeta de fidelidad · 2 dic 2026
+# F32 · Tarjeta de fidelidad · actualizado 3 dic 2026
 
-## Estado y decisiones confirmadas
+## Definiciones nuevas · 3 dic 2026 · pendientes de implementación
+
+**Avance F32.3.1:** identidad personal, matrículas aleatorias permanentes de nueve dígitos y perfiles de menores ya implementados en backend, migración aplicada; [contrato](CLIENTES-PERSONAS.md). Pendiente publicar/integrar por Thiago. Esto no crea todavía tarjetas/sellos para menores: asignación de paquetes y adaptación del libro de fidelidad quedan para los siguientes bloques.
+
+**Estas definiciones sustituyen las reglas de visita/QR, máximo diario y ausencia de caducidad descritas para la implementación del 2 dic. El código todavía conserva ese comportamiento anterior: no considerar completada la adaptación por esta actualización documental.**
+
+### Identidad personal y menores · aprobado por Kevin
+
+- Cada adulto tiene cuenta propia y un número de cliente único.
+- Cada menor tiene **perfil personal, número de cliente propio y tarjeta de fidelidad individual**, gestionados desde la cuenta de su tutor; no requiere correo ni contraseña independientes.
+- El perfil del menor conserva nombre y fecha de nacimiento y el vínculo con su tutor. Sus paquetes, participación e historial quedan asociados a su identidad, sin mezclar sus sellos con los del adulto.
+- Al comprar se asigna cada paquete a su beneficiario: comprador, menor vinculado u otro cliente identificado por número. Se confirma la selección antes de pagar. Recepción utiliza el mismo mecanismo.
+- El número de cliente identifica al beneficiario; **no acredita identidad, consentimiento ni permisos**, y no autoriza consultar información privada, gestionar al menor o canjear premios por sí solo. El acceso del tutor requiere sesión y vínculo verificado; no se exponen perfiles de menores mediante una búsqueda pública por número.
+- El vínculo servirá para asociar al tutor firmante en la responsiva; no sustituye el documento ni su evidencia. R06.3 sigue pendiente.
+
+### Compra, sellos y premio
+
+Respuesta del cliente compartida por Kevin: un paquete para cada una de tres personas genera un sello en cada tarjeta; tres paquetes para una persona generan tres sellos en su tarjeta. Aplica tanto a compras por internet como en recepción. Solo cuenta a partir del lanzamiento de la tarjeta. Tras diez paquetes se gana un **paquete básico 30 gratis**, canjeable inmediatamente en la misma visita o posteriormente; ya no se exige otro QR ni otra visita para habilitarlo.
+
+Kevin propuso que **cada sello tenga su propio vencimiento a los seis meses de obtenerlo**, en lugar de vencer la tarjeta completa en una fecha común. Criterio de acreditación propuesto por Kevin y recomendado en la conversación: pago completo confirmado por backend, incluso si no asiste, con idempotencia para no duplicar sellos. Se debe distinguir al pagador del beneficiario de cada paquete y los paquetes pagados de los premios gratuitos; no asumir que un premio genera otro sello.
+
+Para completar diez sellos, la propuesta operativa es consumir primero los vigentes más antiguos. La caducidad de un sello no debe borrar automáticamente un premio ya generado. **La vigencia de premios ganados aún está por definir**, al igual que el tratamiento definitivo de pagos posteriormente revertidos; no inventar expiraciones de premios ni operaciones de reversión.
+
+### Trabajo pendiente · F32.3
+
+Identidad de beneficiarios, perfiles de menores y matrículas aleatorias de nueve dígitos implementados en F32.3.1. Pendiente adaptar asignación de paquetes y persistencia del beneficiario; libro de sellos con obtención/vencimiento/consumo individual; acreditación desde pago confirmado; recompensa básica 30 y canje inmediato. Retirar la regla automática de sello por visita/QR y el límite diario al sustituir el flujo, sin duplicar créditos desde pago y llegada. Definir cómo identificar el paquete básico 30 en el catálogo, la fecha de lanzamiento y la transición de tarjetas existentes antes de habilitarlo. Conservar auditoría e idempotencia y coordinar el nuevo contrato con Thiago; frontend sin modificaciones en esta actualización.
+
+## Estado implementado al 2 dic · referencia del código actual
 
 Implementados configuración, consulta de tarjeta/historial, ajustes administrativos, recompensas y, mediante R06.2, sellos automáticos y canjes idempotentes. **F32 sigue pendiente de habilitación real con R06.3:** el adaptador de responsivas bloquea admisión mientras faltan el documento oficial y su conservación. [Contrato de llegadas y F32.2](LLEGADAS.md). Frontend sin cambios; pendiente publicar/conectar. Kevin confirmó el 2 dic:
 

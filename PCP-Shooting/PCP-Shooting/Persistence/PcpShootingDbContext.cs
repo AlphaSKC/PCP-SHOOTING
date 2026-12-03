@@ -64,6 +64,9 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var clientes=new ClientePersonaConfiguration();
+        modelBuilder.ApplyConfiguration<ClientePersona>(clientes);
+        modelBuilder.ApplyConfiguration<OperacionClientePersona>(clientes);
         var fidelidad=new FidelidadConfiguration();
         modelBuilder.Entity<OperacionAsistencia>().ToTable("OperacionesAsistencia");
         modelBuilder.Entity<OperacionAsistencia>().Property(o=>o.Id).ValueGeneratedNever();

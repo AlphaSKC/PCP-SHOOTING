@@ -9,7 +9,7 @@ namespace PCP_Shooting.Persistence.Services;
 public sealed class PerfilesPersistence(PcpShootingDbContext db) : IPerfilesPersistence
 {
     public Task<PerfilUsuario?> ConsultarAsync(Guid id, CancellationToken cancellationToken) =>
-        db.PerfilesUsuario.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+        db.PerfilesUsuario.AsNoTracking().Include(p=>p.Cliente).SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
 
     public async Task<PaginaPerfiles> ListarAsync(FiltroPerfiles filtro, CancellationToken cancellationToken)
     {
@@ -30,7 +30,7 @@ public sealed class PerfilesPersistence(PcpShootingDbContext db) : IPerfilesPers
 
         var elementos = await consulta.OrderBy(p => p.Nombre).ThenBy(p => p.Id)
             .Skip((int)desplazamiento).Take(filtro.TamanoPagina)
-            .Select(p => new PerfilConsulta(p.Id, p.Nombre, p.Telefono, p.Rol, p.Activo))
+            .Select(p => new PerfilConsulta(p.Id, p.Nombre, p.Telefono, p.Rol, p.Activo,p.Cliente!=null?p.Cliente.NumeroCliente:null,p.Cliente!=null?(Guid?)p.Cliente.Id:null))
             .ToListAsync(cancellationToken);
         return new PaginaPerfiles(elementos, total, filtro.Pagina, filtro.TamanoPagina);
     }
@@ -46,7 +46,7 @@ public sealed class PerfilesPersistence(PcpShootingDbContext db) : IPerfilesPers
 
     public async Task<PerfilUsuario?> CambiarAccesoAsync(Guid id, CambiarAcceso datos, CancellationToken cancellationToken)
     {
-        var perfil = await db.PerfilesUsuario.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+        var perfil = await db.PerfilesUsuario.Include(p=>p.Cliente).SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
         if (perfil is null) return null;
         perfil.Rol = datos.Rol;
         perfil.Activo = datos.Activo;
