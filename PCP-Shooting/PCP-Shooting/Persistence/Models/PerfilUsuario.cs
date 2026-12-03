@@ -10,4 +10,5 @@ public sealed class PerfilUsuario
     public RolUsuario Rol { get; set; } = RolUsuario.Cliente;
     public bool Activo { get; set; } = true;
     public DateTime CreadoEnUtc { get; set; } = DateTime.UtcNow;
+    public ClientePersona? Cliente { get; set; }
 }

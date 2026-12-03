@@ -591,6 +591,58 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ClientePersona", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("Nacimiento")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NombreMenor")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NumeroCliente")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<Guid?>("TutorUsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NumeroCliente")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasFilter("\"UsuarioId\" IS NOT NULL");
+
+                    b.HasIndex("TutorUsuarioId", "Activo", "Id");
+
+                    b.ToTable("ClientesPersonas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClientePersona_Identidad", "(\"UsuarioId\" IS NOT NULL AND \"TutorUsuarioId\" IS NULL AND \"NombreMenor\" IS NULL) OR (\"UsuarioId\" IS NULL AND \"TutorUsuarioId\" IS NOT NULL AND \"NombreMenor\" IS NOT NULL AND length(trim(\"NombreMenor\"))>0 AND \"Nacimiento\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClientePersona_Numero", "\"NumeroCliente\" ~ '^[1-9][0-9]{8}$'");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConfiguracionAvisos", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1936,6 +1988,37 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("OperacionesAsistencia", (string)null);
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionClientePersona", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<JsonElement>("Resultado")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ClienteId", "FechaUtc");
+
+                    b.ToTable("OperacionesClientesPersonas", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionFidelidad", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2974,6 +3057,23 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("CategoriaPadre");
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ClientePersona", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", "Tutor")
+                        .WithMany()
+                        .HasForeignKey("TutorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", "Usuario")
+                        .WithOne("Cliente")
+                        .HasForeignKey("PCP_Shooting.Persistence.Models.ClientePersona", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Tutor");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConsumiblePaquete", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.Paquete", "Paquete")
@@ -3198,6 +3298,21 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionClientePersona", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ClientePersona", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionFidelidad", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
@@ -3397,6 +3512,11 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("Detalles");
 
                     b.Navigation("Pagos");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.PerfilUsuario", b =>
+                {
+                    b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.Producto", b =>

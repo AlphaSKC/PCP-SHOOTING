@@ -22,6 +22,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | [Reportes de alimentos](REPORTES-ALIMENTOS.md) | F27: reporte propio de órdenes A01, cobros/entregas/pendientes, filtros, snapshots y CSV; conserva F15 anterior. |
 | [Reporte de eventos](REPORTES-EVENTOS.md) | F31: reporte informativo por fecha/estado, paginación y CSV; cupo no definido e inscripciones/ingresos pendientes de OQ-04. |
 | [Tarjeta de fidelidad](FIDELIDAD.md) | F32.1/F32.2: tarjetas, ajustes, sellos y canjes preparados; habilitación real condicionada a responsivas R06.3. |
+| [Matrículas y perfiles personales](CLIENTES-PERSONAS.md) | F32.3.1: números aleatorios de nueve dígitos, identidad propia y menores gestionados por tutor; base para futuras asignaciones de paquetes. |
 | [Categorías y marcas de tienda](TIENDA-CATEGORIAS.md) | F24: gestión de categorías, relaciones con productos, slugs, carrusel e imágenes. |
 | [Subcategorías de tienda](SUBCATEGORIAS-TIENDA.md) | F28: un nivel de tipos, slugs por padre, hojas, visibilidad heredada, conteos y filtros. |
 | [Contenido institucional](CONTENIDO-SITIO.md) | Textos de Nosotros, contacto y redes, edición administrativa y publicación. |

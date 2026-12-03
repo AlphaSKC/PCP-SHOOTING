@@ -41,5 +41,5 @@ public sealed class PerfilesService(IPerfilesPersistence perfiles) : IPerfilesSe
     }
 
     private static PerfilConsulta Convertir(PerfilUsuario perfil) =>
-        new(perfil.Id, perfil.Nombre, perfil.Telefono, perfil.Rol, perfil.Activo);
+        new(perfil.Id, perfil.Nombre, perfil.Telefono, perfil.Rol, perfil.Activo,perfil.Cliente?.NumeroCliente,perfil.Cliente?.Id);
 }

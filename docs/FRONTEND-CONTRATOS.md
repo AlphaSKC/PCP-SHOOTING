@@ -148,3 +148,12 @@ GET `/api/reservas/mostrador/disponibilidad` con `paqueteId`, `fecha` y opcional
 Conectar el mapa/selector de mostrador a esta ruta en lugar de suponer libres las líneas FueraDeAnticipacion del endpoint público. Esta variante omite solo el mínimo web, conserva el máximo y exige inicio estrictamente posterior al reloj UTC capturado. Muestra bloqueos, líneas inactivas y ocupación real, incluidos pagos pendientes y conciliación incompleta. No aparta ni garantiza disponibilidad al confirmar la selección. La creación de mostrador ahora revalida usando la misma variante; conservar el manejo de 409 y el UUID estable de reintento.
 
 No cambia `/api/disponibilidad` ni `/api/disponibilidad/ventana`, y no se puede activar con una bandera de consulta pública. Sin migración ni frontend modificado. [Detalle de fechas, estados y respuesta](DISPONIBILIDAD.md#f19--consulta-de-mostrador-para-personal). Publicación e integración pendientes.
+
+
+## F32.3.1 · Matrículas y familia · 3 dic 2026
+
+Backend implementado, migración aplicada, por publicar. [Contrato de rutas, cuerpos y permisos](CLIENTES-PERSONAS.md). Los perfiles de cuenta añaden numeroCliente (string de nueve dígitos) y clienteId (UUID de persona), distintos de usuarioId. La matrícula es generada por servidor, única e inmutable. No convierte al menor en usuario Auth ni modifica roles.
+
+Thiago puede mostrar la matrícula en perfil/ficha, consultar y completar datos personales por `/api/clientes/yo`, gestionar menores por `/api/clientes/yo/menores` y usar las rutas asistidas correspondientes con Administrador/Recepción. Datos privados solo de la familia propia o personal autorizado; no-store, versiones e idOperacion estable en reintentos. Búsqueda por matrícula devuelve únicamente los datos mínimos del beneficiario; menores ajenos no se exponen a otros clientes/Barra.
+
+**No cambiar todavía los cuerpos de reserva/pedido:** la asignación de paquetes y fidelidad por pago corresponde al siguiente contrato F32.3.2. Las rutas actuales de fidelidad siguen usando el UUID de usuario y el modelo anterior; no enviarles clienteId de persona/menor ni la matrícula. Frontend sin modificaciones en este bloque.
