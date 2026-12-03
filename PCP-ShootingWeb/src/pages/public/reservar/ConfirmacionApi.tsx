@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { Button, ButtonLink, EmptyState, StatusBadge } from '@/components/ui';
 import { IconCheck, IconClock } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { ReservationQr } from '@/features/llegadas/ReservationQr';
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
 import { shortDay } from '@/features/reservas/format';
 import { clubTime, getApiReservation, laneNumbersOf } from '@/features/reservas/reservasApi';
@@ -14,7 +15,7 @@ import styles from './ConfirmacionPage.module.css';
 
 /**
  * Detalle de una reserva real (GET /api/reservas/{id}). Mientras no exista Mercado Pago (R05)
- * la reserva queda "Pendiente de pago" y vence; el QR de llegada llega con R05/R06.
+ * la reserva queda "Pendiente de pago" y vence. Pagada → QR de llegada (R06.1, GET /api/reservas/{id}/qr).
  */
 export default function ConfirmacionApi() {
   const { id = '' } = useParams();
@@ -68,7 +69,7 @@ export default function ConfirmacionApi() {
               </h1>
               <p className={styles.lead}>
                 {paid
-                  ? 'Tu pago está confirmado y tus líneas quedan reservadas. Llega unos minutos antes; el registro de llegada con QR estará disponible pronto.'
+                  ? 'Tu pago está confirmado y tus líneas quedan reservadas.'
                   : expired
                     ? 'No se registró el pago a tiempo y las líneas se liberaron. Puedes hacer una nueva reserva.'
                     : `El pago en línea aún no está activo. Si no se paga, las líneas se liberan a las ${clubTime(r.vencePagoEnUtc)}.`}
@@ -76,6 +77,7 @@ export default function ConfirmacionApi() {
             </div>
 
             <div className={styles.ticket}>
+              {paid && <ReservationQr reservationId={r.id} attendance={r.estadoAsistencia} />}
               <dl className={styles.details}>
                 <div>
                   <dt>Actividad</dt>

@@ -7,7 +7,7 @@
  *        mientras no hayan comenzado. Queda PendientePago (cobro con Mercado Pago, R05).
  *   GET  /api/reservas/mostrador/clientes?busqueda&pagina&tamanoPagina   (F18: clientes activos, Admin y Recepción)
  * Pendiente en la API (ver docs/ROADMAP.md §8):
- * disponibilidad para personal que ignore la anticipación web (F19), llegadas con QR (R06).
+ * R06.1 (2 dic): listados y detalle traen `estadoAsistencia`; las llegadas viven en features/llegadas/api.ts.
  */
 import { ApiError, apiGet, apiPost, type Page } from '@/lib/api';
 import { getAvailability, type ApiDay, type Participant, type ReservationState } from '@/features/reservas/reservasApi';
@@ -24,6 +24,8 @@ export type AdminReservation = {
   total: number;
   state: ReservationState;
   people: number;
+  /** R06.1: asistencia (undefined = API anterior). */
+  attendance?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
 };
 
 export type AdminReservationDetail = AdminReservation & {
@@ -46,6 +48,7 @@ type ApiSummary = {
   total: number;
   estado: ReservationState;
   cantidadParticipantes: number;
+  estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
 };
 
 type ApiDetail = Omit<ApiSummary, 'cantidadParticipantes'> & {
@@ -68,6 +71,7 @@ const toSummary = (r: ApiSummary): AdminReservation => ({
   total: r.total,
   state: r.estado,
   people: r.cantidadParticipantes,
+  attendance: r.estadoAsistencia,
 });
 
 /** Todas las reservas de una fecha local del club (recorre las páginas). */

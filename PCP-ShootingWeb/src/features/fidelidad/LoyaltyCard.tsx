@@ -9,6 +9,8 @@ type Props = {
   stamps: number;
   reward: string;
   pendingRewards?: number;
+  /** Premios ya habilitados por una visita QR posterior (se entregan en recepción). */
+  redeemable?: number;
   /** Nombre del titular (perfil y ficha del cliente). */
   holder?: string;
   /** Tarjeta apagada por el club: se ve atenuada. */
@@ -31,14 +33,18 @@ function IconGift({ size = 22 }: { size?: number }) {
  * F32 · Tarjeta de sellos tipo peluquería: una casilla por visita requerida y al final la del regalo.
  * Sello = visita autorizada con QR. Responsiva: casillas en 2 filas (hasta 6 por fila) que se encogen en celular.
  */
-export function LoyaltyCard({ required, stamps, reward, pendingRewards = 0, holder, inactive, badge }: Props) {
+export function LoyaltyCard({ required, stamps, reward, pendingRewards = 0, redeemable = 0, holder, inactive, badge }: Props) {
   const slots = required + 1;
   const cols = Math.min(6, Math.ceil(slots / 2));
   const left = Math.max(0, required - stamps);
   const status =
-    pendingRewards > 0
-      ? `Tienes ${pendingRewards === 1 ? 'una recompensa' : `${pendingRewards} recompensas`} por canjear en el club.`
-      : left === 0
+    redeemable > 0
+      ? `${redeemable === 1 ? 'Tu recompensa está lista' : `${redeemable} recompensas están listas`}: pídela en recepción.`
+      : pendingRewards > 0
+        ? pendingRewards === 1
+          ? 'Ganaste una recompensa: se entrega en tu próxima visita, al validar tu QR.'
+          : `Ganaste ${pendingRewards} recompensas: se entregan a partir de tu próxima visita, al validar tu QR.`
+        : left === 0
         ? 'Tu próxima visita lleva recompensa.'
         : `Te ${left === 1 ? 'falta 1 visita' : `faltan ${left} visitas`} para tu recompensa.`;
 

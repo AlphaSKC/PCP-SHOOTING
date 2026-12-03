@@ -10,7 +10,18 @@ type DetectorCtor = new (opts: { formats: string[] }) => Detector;
  * Escáner de QR con la cámara (API BarcodeDetector del navegador; Chrome/Edge en Android y escritorio).
  * Si el navegador no la soporta, se muestra un aviso para escribir el código.
  */
-export function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: () => void; onCode: (code: string) => void }) {
+export function QrScanner({
+  open,
+  onClose,
+  onCode,
+  fallback = 'Escribe el código de la reserva (PCP-…).',
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCode: (code: string) => void;
+  /** Qué hacer si no hay cámara o escáner (el QR real de la API no se puede teclear). */
+  fallback?: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +37,7 @@ export function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: (
     if (!open) return;
     const Ctor = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
     if (!Ctor || !navigator.mediaDevices?.getUserMedia) {
-      setError('Este navegador no puede escanear códigos. Escribe el código de la reserva (PCP-…).');
+      setError(`Este navegador no puede escanear códigos. ${fallback}`);
       return;
     }
     setError(null);
@@ -58,14 +69,14 @@ export function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: (
         };
         void tick();
       })
-      .catch(() => setError('No pudimos usar la cámara. Revisa los permisos o escribe el código.'));
+      .catch(() => setError(`No pudimos usar la cámara. Revisa los permisos. ${fallback}`));
 
     return () => {
       stopped = true;
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [open, onCode]);
+  }, [open, onCode, fallback]);
 
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-label="Escanear QR de llegada" onClose={onClose}>

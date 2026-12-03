@@ -31,7 +31,7 @@ export function MyLoyaltySection({ holder }: { holder?: string }) {
         <p className={styles.muted}>La tarjeta de fidelidad no está activa por ahora.</p>
       ) : (
         <div className={styles.loyaltyBody}>
-          <LoyaltyCard required={card.required} stamps={card.stamps} reward={card.reward} pendingRewards={card.pendingRewards} holder={holder} inactive={!card.active} />
+          <LoyaltyCard required={card.required} stamps={card.stamps} reward={card.reward} pendingRewards={card.pendingRewards} redeemable={card.redeemable} holder={holder} inactive={!card.active} />
           <div className={styles.loyaltyInfo}>
             <p className={styles.muted}>
               Cada visita con tu cuenta suma un sello cuando el personal valida el QR de tu reserva (máximo uno por día). Llevas <strong>{card.totalVisits}</strong>{' '}

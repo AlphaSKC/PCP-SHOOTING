@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, FormAlert, TextField } from '@/components/ui';
 import { ApiError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ADJUST_MAX, REASON_MAX, adjustStamps, getClientLoyalty, redeemReward, rewardText, validateAdjust, type LoyaltyCard as Card } from './api';
 import { LoyaltyCard } from './LoyaltyCard';
 import { LoyaltyHistory } from './LoyaltyHistory';
@@ -48,10 +49,13 @@ export function ClientLoyalty({ userId, name, canAdjust }: { userId: string; nam
     setBusy('redeem');
     setMsg(null);
     try {
-      setCard(await redeemReward(userId, redeemOp));
+      const { card: fresh, delivered } = await redeemReward(userId, redeemOp);
+      setCard(fresh);
       setRedeemOp(crypto.randomUUID());
+      // El premio entregado es el que ganó (texto histórico), aunque la configuración haya cambiado.
+      toast.success(`Recompensa entregada: ${rewardText(delivered?.description ?? fresh.reward)}.`);
     } catch (e) {
-      // 409 = ya no hay recompensas pendientes (otra persona la entregó): recargar.
+      // 409 = sin premio canjeable (falta la siguiente visita con QR, u otra persona ya lo entregó): el mensaje viene del servidor.
       if (e instanceof ApiError && e.status === 409) {
         setRedeemOp(crypto.randomUUID());
         await load();
@@ -72,6 +76,9 @@ export function ClientLoyalty({ userId, name, canAdjust }: { userId: string; nam
     try {
       setCard(await adjustStamps(userId, change, adjust.reason, adjust.op));
       setAdjust({ open: false, change: '', reason: '', op: crypto.randomUUID() });
+      // Un reintento devuelve la respuesta original: se vuelve a consultar para ver el estado actual.
+      const fresh = await getClientLoyalty(userId).catch(() => null);
+      if (fresh) setCard(fresh);
     } catch (e) {
       if (e instanceof ApiError && e.status !== 0) setAdjust((a) => ({ ...a, op: crypto.randomUUID() }));
       setMsg({ tone: 'error', text: errorText(e, 'No pudimos ajustar los sellos.') });
@@ -99,17 +106,36 @@ export function ClientLoyalty({ userId, name, canAdjust }: { userId: string; nam
       ) : (
         <>
           {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
-          <LoyaltyCard required={card.required} stamps={card.stamps} reward={card.reward} pendingRewards={card.pendingRewards} holder={name} inactive={!card.active} />
+          <LoyaltyCard
+            required={card.required}
+            stamps={card.stamps}
+            reward={card.reward}
+            pendingRewards={card.pendingRewards}
+            redeemable={card.redeemable}
+            holder={name}
+            inactive={!card.active}
+          />
           <p className={shared.muted}>
-            {card.totalVisits} {card.totalVisits === 1 ? 'visita' : 'visitas'} en total · {card.pendingRewards}{' '}
-            {card.pendingRewards === 1 ? 'recompensa por entregar' : 'recompensas por entregar'}
+            {card.totalVisits} {card.totalVisits === 1 ? 'visita registrada' : 'visitas registradas'} · {card.pendingRewards}{' '}
+            {card.pendingRewards === 1 ? 'recompensa ganada' : 'recompensas ganadas'} · {card.redeemable} {card.redeemable === 1 ? 'lista para entregar' : 'listas para entregar'}
           </p>
-          {card.pendingRewards > 0 && (
-            <Button fullWidth loading={busy === 'redeem'} disabled={busy !== null} onClick={() => void onRedeem()}>
-              Recompensa entregada · {rewardText(card.reward)}
-            </Button>
+          {!card.arrivalsReady && (
+            <p className={shared.muted}>
+              <strong>Aún sin sellos automáticos:</strong> el registro de llegadas con QR espera las cartas responsivas (R06.3). Por ahora solo puedes ajustar sellos a mano; no anuncies la tarjeta a los clientes todavía.
+            </p>
           )}
-          {canAdjust &&
+          {card.pendingRewards > 0 &&
+            (card.redeemable > 0 ? (
+              <Button fullWidth loading={busy === 'redeem'} disabled={busy !== null} onClick={() => void onRedeem()}>
+                Recompensa entregada · {rewardText(card.reward)}
+              </Button>
+            ) : (
+              <p className={shared.muted}>
+                La recompensa se entrega en la <strong>próxima visita</strong> del cliente, al validar su QR. Los ajustes manuales no la habilitan.
+              </p>
+            ))}
+          {canAdjust && !card.active && <p className={shared.muted}>La tarjeta está apagada en Configuración: para ajustar sellos, actívala primero.</p>}
+          {canAdjust && card.active &&
             (adjust.open ? (
               <div className={shared.stack}>
                 <TextField

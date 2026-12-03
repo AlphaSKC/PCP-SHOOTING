@@ -86,8 +86,11 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['POST', /^\/api\/pedidos\/[^/]+\/pagos$/, false], // va seguido de la confirmación del pago
   ['POST', /^\/api\/pagos\/[^/]+\/confirmacion$/, 'Pago registrado.'],
   ['PUT', /^\/api\/administracion\/fidelidad$/, 'Tarjeta de fidelidad guardada.'],
+  ['POST', /^\/api\/reservas\/administracion\/leer-qr$/, false], // leer no registra nada
+  ['POST', /^\/api\/reservas\/administracion\/[^/]+\/llegada\/no-asistio$/, 'Ausencia registrada (el cobro se conserva).'],
+  ['POST', /^\/api\/reservas\/administracion\/[^/]+\/llegada$/, 'Llegada registrada.'],
   ['POST', /^\/api\/administracion\/fidelidad\/clientes\/[^/]+\/ajustes$/, 'Sellos ajustados.'],
-  ['POST', /^\/api\/administracion\/fidelidad\/clientes\/[^/]+\/canjes$/, 'Recompensa entregada.'],
+  ['POST', /^\/api\/administracion\/fidelidad\/clientes\/[^/]+\/canjes$/, false], // la ficha avisa qué premio se entregó
   ['POST', /^\/api\/pedidos\/[^/]+\/recogida$/, 'Pedido marcado como entregado.'],
   ['POST', /^\/api\/pedidos\/[^/]+\/cancelacion$/, 'Pedido cancelado.'],
   ['POST', /^\/api\/pedidos$/, 'Pedido creado.'],
