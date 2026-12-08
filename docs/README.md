@@ -9,6 +9,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 | Documento | Contenido |
 | --- | --- |
 | [Roadmap compartido](ROADMAP.md) | Estado de backend/frontend, siguiente bloque, dependencias y pendientes del cliente. |
+| [Clip Sandbox · tokenización temporal](CLIP-SANDBOX.md) | Página Preview independiente, variables públicas, aislamiento de producción y pasos para generar un Card Token; no incorpora cargos ni sustituye Mercado Pago. |
 | [Llegadas, ausencias y fidelidad](LLEGADAS.md) | R06.1/R06.2: QR, consulta manual, utilización, consumo único y F32.2; admisión bloqueada hasta responsivas R06.3. |
 | [Historial y reportes de reservas](REPORTES-RESERVAS.md) | R08: asistencia separada del pago, filtro, indicadores sobre todo el conjunto y CSV; publicación/integración pendientes. |
 | [Respuestas del cliente · 27 nov](DEFINICIONES-CLIENTE-2026-11-27.md) | Reglas confirmadas de CARTAQ, responsivas, eventos y alimentos; dudas restantes y acceso a Mercado Pago. |

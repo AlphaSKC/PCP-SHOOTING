@@ -1,0 +1,33 @@
+/** Solo compilaciones Preview de Vercel o el servidor local opt-in. Nunca producción. */
+export function sandboxEnabled(flag: string | undefined, command: string, deployment: string | undefined) {
+  return flag === 'true' && deployment !== 'production' && (command === 'serve' || deployment === 'preview');
+}
+
+/** No confundir la clave pública con un header Basic, Bearer o API_KEY:SECRET_KEY. */
+export function publicKeyError(key: string): string | null {
+  if (!key.trim()) return 'Falta configurar VITE_CLIP_SANDBOX_PUBLIC_KEY con la API Key pública de Sandbox.';
+  if (key !== key.trim() || /\s|:/.test(key)) return 'Configura únicamente la API Key pública, sin Basic, Bearer ni Secret Key.';
+  try {
+    if (atob(key).includes(':')) return 'El valor parece una credencial Basic. Usa únicamente la API Key pública de Sandbox.';
+  } catch { /* Las claves públicas no tienen por qué ser Base64. */ }
+  if (!key.startsWith('test_')) return 'Esta prueba requiere la API Key pública de Sandbox con prefijo test_.';
+  return null;
+}
+
+/** Mostrar solo el ID, nunca volcar respuestas que podrían incluir otros datos de la tarjeta. */
+export function tokenId(result: unknown): string {
+  const id = typeof result === 'object' && result !== null && 'id' in result ? result.id : undefined;
+  if (typeof id !== 'string' || !id || id.length > 256 || /\s/.test(id) || /^\d{12,19}$/.test(id)) {
+    throw new Error('Clip no devolvió un Card Token ID válido.');
+  }
+  return id;
+}
+
+export function tokenError(error: unknown): string {
+  const raw = typeof error === 'object' && error !== null
+    ? ('code' in error ? error.code : 'error_code' in error ? error.error_code : undefined)
+    : undefined;
+  const code = typeof raw === 'string' && /^[A-Z]{2}\d{4}$/.test(raw) ? ` (${raw})` : '';
+  // El mensaje/detail crudo del proveedor no se imprime: puede contener información introducida.
+  return `No se pudo generar el token${code}. Revisa los campos del formulario y que la tarjeta y la clave sean de Sandbox.`;
+}
