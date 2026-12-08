@@ -2,7 +2,7 @@
 
 ## Definiciones nuevas · 3 dic 2026 · pendientes de implementación
 
-**Avance F32.3.1:** identidad personal, matrículas aleatorias permanentes de nueve dígitos y perfiles de menores ya implementados en backend, migración aplicada; [contrato](CLIENTES-PERSONAS.md). Pendiente publicar/integrar por Thiago. Esto no crea todavía tarjetas/sellos para menores: asignación de paquetes y adaptación del libro de fidelidad quedan para los siguientes bloques.
+**Avance F32.3.1/F32.3.2:** identidad personal, matrículas aleatorias permanentes de nueve dígitos y menores implementados; [identidad](CLIENTES-PERSONAS.md). F32.3.2 añade asignación de beneficiarios por participante antes del pago, lote con versión y recibo idempotente; [contrato de asignación](BENEFICIARIOS-RESERVA.md). Pendiente publicar e integrar la selección por Thiago. No crea todavía sellos ni recompensas; las compras de varias unidades por persona y el libro de fidelidad quedan para siguientes bloques.
 
 **Estas definiciones sustituyen las reglas de visita/QR, máximo diario y ausencia de caducidad descritas para la implementación del 2 dic. El código todavía conserva ese comportamiento anterior: no considerar completada la adaptación por esta actualización documental.**
 
@@ -25,7 +25,7 @@ Para completar diez sellos, la propuesta operativa es consumir primero los vigen
 
 ### Trabajo pendiente · F32.3
 
-Identidad de beneficiarios, perfiles de menores y matrículas aleatorias de nueve dígitos implementados en F32.3.1. Pendiente adaptar asignación de paquetes y persistencia del beneficiario; libro de sellos con obtención/vencimiento/consumo individual; acreditación desde pago confirmado; recompensa básica 30 y canje inmediato. Retirar la regla automática de sello por visita/QR y el límite diario al sustituir el flujo, sin duplicar créditos desde pago y llegada. Definir cómo identificar el paquete básico 30 en el catálogo, la fecha de lanzamiento y la transición de tarjetas existentes antes de habilitarlo. Conservar auditoría e idempotencia y coordinar el nuevo contrato con Thiago; frontend sin modificaciones en esta actualización.
+Identidad, menores y matrículas implementados en F32.3.1. Asignación y persistencia por participante implementadas en F32.3.2, sin cambiar cantidades/precios del modelo de reserva. Pendientes compras/unidades por beneficiario, libro de sellos con obtención/vencimiento/consumo individual, acreditación desde pago confirmado, recompensa básica 30 y canje inmediato. Retirar sello por visita/QR y máximo diario al sustituir el flujo, sin duplicar créditos desde pago y llegada. Falta identificar paquete básico 30, lanzamiento y transición de tarjetas antes de habilitarlo. Frontend sin modificaciones; integrar con [BENEFICIARIOS-RESERVA.md](BENEFICIARIOS-RESERVA.md).
 
 ## Estado implementado al 2 dic · referencia del código actual
 

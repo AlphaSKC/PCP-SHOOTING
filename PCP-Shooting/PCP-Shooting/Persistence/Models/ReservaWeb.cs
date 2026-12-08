@@ -2,6 +2,7 @@ namespace PCP_Shooting.Persistence.Models;
 
 public sealed class ReservaWeb
 {
+    public Guid VersionBeneficiarios { get; set; } = Guid.NewGuid();
     public EstadoAsistenciaReserva EstadoAsistencia { get; set; }
     public DateTime? AsistenciaRegistradaEnUtc { get; set; }
     public Guid? AsistenciaRegistradaPorId { get; set; }
@@ -71,6 +72,8 @@ public sealed class PagoReserva
 
 public sealed class ParticipanteReserva
 {
+    public Guid? ClientePersonaId { get; set; }
+    public string? NumeroCliente { get; set; }
     public Guid Id { get; set; }
     public Guid ReservaId { get; set; }
     public ReservaWeb Reserva { get; set; } = null!;
@@ -80,6 +83,16 @@ public sealed class ParticipanteReserva
     public DateOnly Nacimiento { get; set; }
     public string? TutorNombre { get; set; }
     public DateOnly? TutorNacimiento { get; set; }
+}
+
+public sealed class OperacionBeneficiariosReserva
+{
+    public Guid Id { get; set; }
+    public Guid ReservaId { get; set; }
+    public Guid ActorId { get; set; }
+    public string SolicitudHash { get; set; } = "";
+    public System.Text.Json.JsonElement Resultado { get; set; }
+    public DateTime FechaUtc { get; set; }
 }
 
 public sealed class ConsumoReserva

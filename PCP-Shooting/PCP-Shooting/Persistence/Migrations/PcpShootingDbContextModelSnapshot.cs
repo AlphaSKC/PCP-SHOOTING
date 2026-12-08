@@ -2067,6 +2067,37 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("OperacionesAsistencia", (string)null);
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionBeneficiariosReserva", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReservaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<JsonElement>("Resultado")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ReservaId", "FechaUtc");
+
+                    b.ToTable("OperacionesBeneficiariosReserva", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionClientePersona", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2492,6 +2523,9 @@ namespace PCP_Shooting.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClientePersonaId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("LineaId")
                         .HasColumnType("uuid");
 
@@ -2502,6 +2536,10 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NumeroCliente")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
 
                     b.Property<Guid>("ReservaId")
                         .HasColumnType("uuid");
@@ -2515,6 +2553,8 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClientePersonaId");
+
                     b.HasIndex("LineaId");
 
                     b.HasIndex("ReservaId", "LineaId")
@@ -2522,6 +2562,8 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("ParticipantesReserva", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Participante_Beneficiario", "(\"ClientePersonaId\" IS NULL AND \"NumeroCliente\" IS NULL) OR (\"ClientePersonaId\" IS NOT NULL AND \"NumeroCliente\" IS NOT NULL AND \"NumeroCliente\" ~ '^[1-9][0-9]{8}$')");
+
                             t.HasCheckConstraint("CK_Participante_Nombre", "length(trim(\"Nombre\")) > 0");
                         });
                 });
@@ -2894,6 +2936,12 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("VersionAsistencia")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("VersionBeneficiarios")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
@@ -3402,6 +3450,21 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionBeneficiariosReserva", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", null)
+                        .WithMany()
+                        .HasForeignKey("ReservaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OperacionClientePersona", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
@@ -3490,6 +3553,11 @@ namespace PCP_Shooting.Persistence.Migrations
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ParticipanteReserva", b =>
                 {
+                    b.HasOne("PCP_Shooting.Persistence.Models.ClientePersona", null)
+                        .WithMany()
+                        .HasForeignKey("ClientePersonaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("PCP_Shooting.Persistence.Models.LineaTiro", "Linea")
                         .WithMany()
                         .HasForeignKey("LineaId")
