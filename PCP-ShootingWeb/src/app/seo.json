@@ -107,5 +107,5 @@
       "changefreq": "monthly"
     }
   ],
-  "noindex": ["/login", "/registro", "/recuperar", "/restablecer", "/perfil", "/tienda/carrito", "/tienda/checkout", "/tienda/pedido", "/reservar/confirmacion", "/admin", "/dev"]
+  "noindex": ["/login", "/registro", "/recuperar", "/restablecer", "/perfil", "/tienda/carrito", "/tienda/checkout", "/tienda/pedido", "/reservar/confirmacion", "/admin", "/dev", "/clip-sandbox"]
 }

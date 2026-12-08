@@ -1,15 +1,19 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { sandboxEnabled } from './src/features/clipSandbox/safety';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const clipSandbox = sandboxEnabled(env.VITE_CLIP_SANDBOX_ENABLED, command, process.env.VERCEL_ENV);
   return {
+    define: { __CLIP_SANDBOX_ENABLED__: JSON.stringify(clipSandbox) },
     plugins: [react()],
     resolve: {
       alias: { '@': '/src' },
     },
     build: {
       rollupOptions: {
+        input: { main: 'index.html', ...(clipSandbox ? { clipSandbox: 'clip-sandbox.html' } : {}) },
         output: {
           // Librerías grandes en archivos aparte: cambian poco y el navegador las guarda en caché.
           manualChunks: {
