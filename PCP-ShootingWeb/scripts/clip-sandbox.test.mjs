@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage } from '../src/features/clipSandbox/safety.ts';
+import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage, checkoutDocumentAllowsClip } from '../src/features/clipSandbox/safety.ts';
+
+test('navegar dentro de la SPA no cambia la CSP del documento inicial', () => {
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/perfil'), false);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/tienda/checkout'), false);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/tienda/pedido/123'), true);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/reservar/confirmacion/123?test=1'), true);
+  assert.equal(checkoutDocumentAllowsClip(''), false);
+});
 
 test('3DS rechaza destinos ajenos y mensajes de otro iframe o pago', () => {
   assert.equal(threeDsUrl('https://3ds.payclip.com?transaction=test'), 'https://3ds.payclip.com/?transaction=test');
@@ -37,12 +45,13 @@ test('errores del SDK no filtran message, detail ni credenciales', () => {
 test('la excepción CSP de Clip no se superpone a la del sitio ni altera la reescritura de reservas', async () => {
   const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const headersFor = path => config.headers.filter(h => new RegExp(`^${h.source}$`).test(path)).flatMap(h => h.headers);
-  for (const path of ['/clip-sandbox', '/clip-sandbox.html', '/clip-sandbox/']) {
+  for (const path of ['/clip-sandbox', '/clip-sandbox.html', '/clip-sandbox/', '/reservar/confirmacion/00000000-0000-4000-8000-000000000001', '/tienda/pedido/00000000-0000-4000-8000-000000000001']) {
     const csp = headersFor(path).filter(h => h.key === 'Content-Security-Policy');
     assert.equal(csp.length, 1); assert.ok(csp[0].value.includes('https://sdk.clip.mx')); assert.ok(csp[0].value.includes('https://elements.clip.mx'));
     assert.ok(csp[0].value.split(';').find(d => d.trim().startsWith('script-src ')).includes('https://tools.clip.mx'));
+    assert.ok(csp[0].value.split(';').find(d => d.trim().startsWith('frame-src ')).includes('https://3ds.payclip.com'));
     assert.equal(headersFor(path).find(h => h.key === 'Cache-Control')?.value, 'no-store');
-    assert.equal(new RegExp(`^${config.rewrites[0].source}$`).test(path), false);
+    assert.equal(new RegExp(`^${config.rewrites[0].source}$`).test(path), !path.startsWith('/clip-sandbox'));
   }
   for (const path of ['/', '/reservar', '/admin', '/tienda', '/clip-sandbox-otro']) {
     const csp = headersFor(path).filter(h => h.key === 'Content-Security-Policy');

@@ -9,11 +9,13 @@ namespace PCP_Shooting.Domain.Services;
 public sealed class ClipSandboxOptions
 {
     public bool Enabled { get; set; }
+    public bool CheckoutEnabled { get; set; }
+    public bool ConciliacionEnabled { get; set; }
     public string ApiKey { get; set; } = "";
     public string SecretKey { get; set; } = "";
 }
 
-public sealed record ConsultaClipSandbox(Guid Id, decimal Importe, string Moneda, string Estado, string Codigo, bool Aprobado, string? AutenticacionUrl);
+public sealed record ConsultaClipSandbox(Guid Id, decimal Importe, string Moneda, string Estado, string Codigo, bool Aprobado, string? AutenticacionUrl, string? ReferenciaExterna = null);
 
 /// <summary>Herramienta administrativa de diagnóstico. Nunca aplica pagos a entidades de negocio.</summary>
 public sealed class ClipSandboxService(IHttpClientFactory clients, IOptions<ClipSandboxOptions> options)
@@ -53,7 +55,8 @@ public sealed class ClipSandboxService(IHttpClientFactory clients, IOptions<Clip
                 && uri.Scheme == "https" && uri.Host == "3ds.payclip.com" && uri.IsDefaultPort && uri.UserInfo.Length == 0)
                 url = uri.AbsoluteUri;
             return new(id, root.GetProperty("amount").GetDecimal(), "MXN", estado, codigo,
-                estado == "approved" && codigo == "AP-PAI01", url);
+                estado == "approved" && codigo == "AP-PAI01", url,
+                root.TryGetProperty("external_reference", out var reference) ? reference.GetString() : null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new OperacionException(504, "Clip tardó demasiado en responder."); }
         catch (HttpRequestException) { throw new OperacionException(502, "No se pudo conectar con Clip."); }

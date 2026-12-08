@@ -30,6 +30,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<DetallePedido> DetallesPedido => Set<DetallePedido>();
     public DbSet<Pago> Pagos => Set<Pago>();
+    public DbSet<IntentoPagoClip> IntentosPagoClip => Set<IntentoPagoClip>();
     public DbSet<PagoReserva> PagosReserva => Set<PagoReserva>();
     public DbSet<MembresiaCartaq> Membresias => Set<MembresiaCartaq>();
     public DbSet<MovimientoInventario> MovimientosInventario => Set<MovimientoInventario>();
@@ -214,6 +215,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.Entity<Producto>().ToTable(table => table.HasCheckConstraint("CK_Producto_Consumible", "\"Categoria\" <> 4 OR NOT \"EsVendible\""));
         modelBuilder.Entity<Producto>().Property(producto => producto.Precio).HasPrecision(12, 2);
         modelBuilder.Entity<DetallePedido>().Property(detalle => detalle.PrecioUnitario).HasPrecision(12, 2);
+        modelBuilder.ApplyConfiguration(new PCP_Shooting.Persistence.Configurations.IntentoPagoClipConfiguration());
         modelBuilder.Entity<Pago>().Property(pago => pago.Importe).HasPrecision(12, 2);
         modelBuilder.Entity<Pago>().Property(p => p.EsMercadoPago).HasDefaultValue(false);
         modelBuilder.Entity<Pago>().Property(p => p.PaginaConciliacion).HasDefaultValue(1);

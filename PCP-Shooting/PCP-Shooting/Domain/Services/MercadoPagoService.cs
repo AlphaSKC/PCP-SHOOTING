@@ -28,6 +28,7 @@ public sealed class MercadoPagoService(
             .SingleOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, ct)
             ?? throw new OperacionException(404, "Pedido inexistente.");
         if (pedido.Estado != EstadoPedido.PendientePago) throw new OperacionException(409, "El pedido ya no está pendiente de pago.");
+        if (await db.Pagos.AnyAsync(p => p.PedidoId == pedidoId && p.EsClip, ct)) throw new OperacionException(409, "El pedido utiliza Clip; consulta su intento de pago.");
         var pagoExistente = await db.Pagos.AsNoTracking().SingleOrDefaultAsync(p => p.PedidoId == pedidoId && p.PreferenciaMercadoPagoId != null, ct);
         if (pagoExistente is not null) return await ReabrirPedidoAsync(pagoExistente.Id, ct);
         var total = pedido.Detalles.Sum(d => d.Cantidad * d.PrecioUnitario);
@@ -37,6 +38,7 @@ public sealed class MercadoPagoService(
             var current = await db.Pedidos.Include(p => p.Detalles).SingleOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, ct)
                 ?? throw new OperacionException(404, "Pedido inexistente.");
             if (current.Estado != EstadoPedido.PendientePago) throw new OperacionException(409, "El pedido ya no está pendiente de pago.");
+            if (await db.Pagos.AnyAsync(p => p.PedidoId == pedidoId && p.EsClip, ct)) throw new OperacionException(409, "El pedido utiliza Clip.");
             var existing = await db.Pagos.SingleOrDefaultAsync(p => p.PedidoId == pedidoId && p.ReferenciaExterna == null, ct);
             if (existing is not null)
             {
@@ -105,6 +107,7 @@ public sealed class MercadoPagoService(
         var existing = await db.PagosReserva.AsNoTracking().SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
         if (existing is not null)
         {
+            if (existing.EsClip) throw new OperacionException(409, "La reserva utiliza Clip; consulta su intento de pago.");
             if (existing.Estado == EstadoPago.Rechazado && reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime)
                 throw new OperacionException(409, "El plazo para iniciar un nuevo intento de pago venció.");
             if (existing.PreferenciaMercadoPagoId is not null && existing.CheckoutUrl is not null)
@@ -120,6 +123,7 @@ public sealed class MercadoPagoService(
             var otro = await db.PagosReserva.SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
             if (otro is not null)
             {
+                if (otro.EsClip) throw new OperacionException(409, "La reserva utiliza Clip.");
                 if (otro.PreferenciaMercadoPagoId is null && otro.Estado == EstadoPago.Rechazado && actual.VencePagoEnUtc > inicioIntentoUtc)
                 {
                     otro.Estado = EstadoPago.Pendiente;
@@ -214,6 +218,8 @@ public sealed class MercadoPagoService(
             throw new OperacionException(400, "Indica pedidos o reservas, un identificador y una página entre 1 y 10000.");
         var existe = tipo == "pedidos" ? await db.Pedidos.AnyAsync(p => p.Id == id, ct) : await db.ReservasWeb.AnyAsync(r => r.Id == id, ct);
         if (!existe) throw new OperacionException(404, "Pedido o reserva inexistente.");
+        if (tipo == "pedidos" ? await db.Pagos.AnyAsync(p => p.PedidoId == id && p.EsClip, ct) : await db.PagosReserva.AnyAsync(p => p.ReservaId == id && p.EsClip, ct))
+            throw new OperacionException(409, "La operación utiliza Clip y no se concilia con Mercado Pago.");
         if (string.IsNullOrWhiteSpace(config.AccessToken)) throw new OperacionException(503, "Mercado Pago aún no está configurado en el backend.");
         var referencia = (tipo == "pedidos" ? "pedido:" : "reserva:") + id.ToString("D");
         const int limite = 50;
@@ -278,6 +284,7 @@ public sealed class MercadoPagoService(
         {
             var pedido = await db.Pedidos.Include(p => p.Detalles).Include(p => p.Pagos).SingleOrDefaultAsync(p => p.Id == pedidoId, ct);
             if (pedido is null || pedido.Detalles.Sum(d => d.Cantidad * d.PrecioUnitario) != importe) return Guid.Empty;
+            if (pedido.Pagos.Any(p => p.EsClip)) return Guid.Empty;
             var pago = await db.Pagos.SingleOrDefaultAsync(p => p.ReferenciaExterna == mpId, ct);
             if (pago is not null && pago.PedidoId != pedidoId) return Guid.Empty;
             pago ??= pedido.Pagos.FirstOrDefault(p => p.ReferenciaExterna is null && p.Estado == EstadoPago.Pendiente);
@@ -311,7 +318,7 @@ public sealed class MercadoPagoService(
         return transacciones.EjecutarAsync(async () =>
         {
             var pago = await db.PagosReserva.Include(p => p.Reserva).SingleOrDefaultAsync(p => p.ReservaId == reservaId, ct);
-            if (pago is null || pago.Importe != importe) return true;
+            if (pago is null || pago.EsClip || pago.Importe != importe) return true;
             if (pago.ReferenciaExterna is not null && pago.ReferenciaExterna != mpId &&
                 ((status != "approved" && !(EsPendienteProveedor(status) && pago.Estado == EstadoPago.Rechazado)) || pago.Estado is EstadoPago.Confirmado or EstadoPago.Cancelado)) return true;
             pago.ReferenciaExterna = mpId;
