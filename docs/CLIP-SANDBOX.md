@@ -2,7 +2,7 @@
 
 ## Objetivo y estado
 
-Página independiente **`/clip-sandbox`** para tokenizar tarjetas de pruebas y consultar un pago creado en Postman. Kevin confirmó el despliegue Preview, la generación de un Card Token y un POST/GET real de Sandbox: el pago quedó `pending / PE-3DS01`, esperando 3DS. **Todavía no hay evidencia de un pago aprobado.**
+Página independiente **`/clip-sandbox`** para tokenizar tarjetas de pruebas y consultar un pago creado en Postman. Kevin confirmó despliegue Preview, tokenización, POST/GET y finalmente **pago Sandbox aprobado de $100 MXN tras 3DS**. El acceso desde Preview requirió configurar su origen exacto en CORS de Azure. La integración posterior con reservas/pedidos está en [CLIP-CHECKOUT.md](CLIP-CHECKOUT.md), con banderas y alcance independientes.
 
 Este incremento incorpora consulta administrativa desde la API y un iframe para completar 3DS. La página no crea cargos ni aplica el resultado a reservas/pedidos. Mercado Pago permanece intacto. Las credenciales privadas quedan en el backend; nunca se pide pegarlas en el navegador.
 
@@ -97,7 +97,6 @@ Ejecutarlo desde `PCP-ShootingWeb`. El aviso de Node sobre soporte experimental 
 
 ## Pendientes
 
-- Publicar la actualización de API y Preview, configurar credenciales privadas/CORS y completar el 3DS real de Sandbox.
-- Tokenización y creación/consulta pending confirmadas por Kevin. Pendiente verificar pago aprobado, rechazos y webhooks. No usar tokenización ni mensaje del iframe como confirmación.
-- Incorporación formal futura de Clip como proveedor independiente, conservando Mercado Pago y reutilizando reglas de negocio sin mezclarlas con esta página temporal.
+- Herramienta técnica publicada y aprobación Sandbox confirmada por Kevin. Pendiente prueba de rechazos y webhooks; no usar tokenización ni mensaje del iframe como confirmación.
+- Checkout integrado de reservas/pedidos preparado para QA, descrito en [CLIP-CHECKOUT.md](CLIP-CHECKOUT.md). Publicar esta nueva entrega y probarla con destinos reales de QA; la aprobación manual anterior no acredita una reserva/pedido.
 - Antes de producción, resolver con el cliente/Clip los puntos comunicados por Kevin: tipo de cuenta/registro de persona moral, constancia fiscal, información bancaria y aprobación de la actividad comercial para Checkout. Esta entrega no comprueba ni da por aprobados esos requisitos.

@@ -10,6 +10,7 @@ public sealed class Pago
     public string? PreferenciaMercadoPagoId { get; set; }
     public string? CheckoutUrl { get; set; }
     public bool EsMercadoPago { get; set; }
+    public bool EsClip { get; set; }
     public DateTime? UltimaConciliacionEnUtc { get; set; }
     public int PaginaConciliacion { get; set; } = 1;
     public EstadoPago Estado { get; set; }

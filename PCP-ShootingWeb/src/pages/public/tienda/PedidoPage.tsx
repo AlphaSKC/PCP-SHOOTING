@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api';
 import { formatDate, formatMXN } from '@/lib/format';
 import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './PedidoPage.module.css';
+import ClipCheckout from '@/features/pagos/ClipCheckout';
 
 /** Pedido confirmado (MPedidoOk). Se recoge en el club; se avisa por WhatsApp cuando esté listo. */
 export default function PedidoPage() {
@@ -71,7 +72,7 @@ export default function PedidoPage() {
   const cancelled = order.status === 'cancelada';
   const ordersHref = user ? '/perfil#pedidos' : '/login?next=/perfil';
   const title = cancelled ? 'Pedido cancelado' : paid ? '¡Gracias por tu compra!' : ONLINE_PAYMENT ? 'Pago en proceso' : 'Pedido registrado';
-  const pendingText = ONLINE_PAYMENT
+  const pendingText = __CLIP_CHECKOUT_ENABLED__ ? 'Completa tu pago de pruebas con Clip o consulta el intento en curso.' : ONLINE_PAYMENT
     ? 'Te avisaremos en cuanto Mercado Pago confirme tu pago.'
     : 'Está pendiente de pago: el club te contactará por WhatsApp para completarlo. Lo recoges cuando esté pagado.';
   const paidText =
@@ -117,12 +118,13 @@ export default function PedidoPage() {
               Seguir comprando
             </ButtonLink>
           </div>
-          {order.status === 'pendiente_pago' && (
+          {order.status === 'pendiente_pago' && !__CLIP_CHECKOUT_ENABLED__ && (
             <Button variant="text" className={styles.cancel} loading={cancelling} onClick={() => void onCancel()}>
               Cancelar pedido
             </Button>
           )}
         </section>
+        {__CLIP_CHECKOUT_ENABLED__ && !paid && !cancelled && <ClipCheckout key={id} tipo="pedidos" id={id} importe={order.total} onPaid={() => setReload(n => n + 1)} />}
 
         <section className={styles.details} aria-label="Detalle del pedido">
           <div className={styles.detailsHead}>

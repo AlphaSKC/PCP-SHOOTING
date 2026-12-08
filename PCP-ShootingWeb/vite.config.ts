@@ -5,8 +5,9 @@ import { sandboxEnabled } from './src/features/clipSandbox/safety';
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const clipSandbox = sandboxEnabled(env.VITE_CLIP_SANDBOX_ENABLED, command, process.env.VERCEL_ENV);
+  const clipCheckout = sandboxEnabled(env.VITE_CLIP_CHECKOUT_ENABLED, command, process.env.VERCEL_ENV);
   return {
-    define: { __CLIP_SANDBOX_ENABLED__: JSON.stringify(clipSandbox) },
+    define: { __CLIP_SANDBOX_ENABLED__: JSON.stringify(clipSandbox), __CLIP_CHECKOUT_ENABLED__: JSON.stringify(clipCheckout) },
     plugins: [react()],
     resolve: {
       alias: { '@': '/src' },

@@ -135,6 +135,7 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
         return transacciones.EjecutarAsync(async () =>
         {
             var referencia = datos.ReferenciaExterna.Trim();
+            Exigir(!await db.Pagos.AnyAsync(p => p.PedidoId == pedidoId && p.EsClip, ct), 409, "El pedido utiliza Clip; no admite pagos manuales.");
             var existente = await db.Pagos.SingleOrDefaultAsync(p => p.Id == datos.IdOperacion || p.ReferenciaExterna == referencia, ct);
             if (existente is not null)
             {
@@ -154,11 +155,17 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
         }, ct);
     }
 
-    public Task<EscrituraResultado> ConfirmarPagoAsync(Guid pagoId, CancellationToken ct) =>
+    public Task<EscrituraResultado> ConfirmarPagoAsync(Guid pagoId, CancellationToken ct) => ConfirmarPagoInternoAsync(pagoId, false, ct);
+    public Task<EscrituraResultado> ConfirmarPagoClipAsync(Guid pagoId, CancellationToken ct) => ConfirmarPagoInternoAsync(pagoId, true, ct);
+    private Task<EscrituraResultado> ConfirmarPagoInternoAsync(Guid pagoId, bool clip, CancellationToken ct) =>
         transacciones.EjecutarAsync(async () =>
         {
             var pago = await db.Pagos.SingleOrDefaultAsync(p => p.Id == pagoId, ct);
             Exigir(pago is not null, 404, "Pago inexistente.");
+            Exigir(pago!.EsClip == clip, 409, "Este pago requiere confirmación verificada de su proveedor.");
+            if (clip) Exigir(await db.IntentosPagoClip.AnyAsync(i => i.PedidoId == pago.PedidoId && i.Estado == EstadoIntentoClip.Aprobado
+                && i.PaymentId != null && pago.ReferenciaExterna == "clip:" + i.PaymentId.ToString() && i.Importe == pago.Importe, ct),
+                409, "Clip aún no confirmó este pago.");
             var pedido = await CargarPedido(pago!.PedidoId, ct);
             if (pago.Estado == EstadoPago.Confirmado)
                 return new EscrituraResultado(pago.Id, pago.Estado.ToString());
@@ -272,6 +279,8 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
             Exigir(actor is not null, 403, "El perfil requiere estar activo.");
             var pedido = await CargarPedido(pedidoId, ct);
             Exigir(pedido.UsuarioId == actorId || actor!.Rol is RolUsuario.Administrador or RolUsuario.Recepcion, 404, "Pedido inexistente.");
+            Exigir(!await db.IntentosPagoClip.AnyAsync(i => i.PedidoId == pedidoId && i.Estado != EstadoIntentoClip.Rechazado, ct),
+                409, "Hay un cobro de Clip en curso o confirmado; consulta su resultado antes de cancelar.");
             if (pedido.Estado == EstadoPedido.Cancelado)
                 return new EscrituraResultado(pedido.Id, pedido.Estado.ToString());
             Exigir(pedido.Estado == EstadoPedido.PendientePago &&

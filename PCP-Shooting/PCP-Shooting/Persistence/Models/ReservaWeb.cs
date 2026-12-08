@@ -53,6 +53,7 @@ public sealed class OperacionAsistencia
 
 public sealed class PagoReserva
 {
+    public bool EsClip { get; set; }
     public bool ConciliacionEnCurso { get; set; }
     public DateTime? UltimaConciliacionEnUtc { get; set; }
     public int PaginaConciliacion { get; set; } = 1;

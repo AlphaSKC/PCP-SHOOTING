@@ -39,6 +39,12 @@ export function threeDsUrl(value: string): string | null {
   } catch { return null; }
 }
 
+/** La CSP se recibe con el documento, no al cambiar de ruta con React Router. */
+export function checkoutDocumentAllowsClip(documentUrl: string): boolean {
+  try { return /^\/(?:reservar\/confirmacion|tienda\/pedido)\/[^/]+\/?$/.test(new URL(documentUrl).pathname); }
+  catch { return false; }
+}
+
 /** El mensaje solo permite volver a consultar la API; jamás confirma un cobro. */
 export function validThreeDsMessage(event: { origin: string; source: unknown; data: unknown }, frame: unknown, paymentId: string): boolean {
   return Boolean(frame) && event.source === frame && event.origin === 'https://3ds.payclip.com'

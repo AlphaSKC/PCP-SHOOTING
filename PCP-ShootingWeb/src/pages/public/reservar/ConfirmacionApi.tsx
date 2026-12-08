@@ -12,6 +12,7 @@ import { ApiError } from '@/lib/api';
 import { formatMXN } from '@/lib/format';
 import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './ConfirmacionPage.module.css';
+import ClipCheckout from '@/features/pagos/ClipCheckout';
 
 /**
  * Detalle de una reserva real (GET /api/reservas/{id}). Mientras no exista Mercado Pago (R05)
@@ -72,6 +73,7 @@ export default function ConfirmacionApi() {
                   ? 'Tu pago está confirmado y tus líneas quedan reservadas.'
                   : expired
                     ? 'No se registró el pago a tiempo y las líneas se liberaron. Puedes hacer una nueva reserva.'
+                    : __CLIP_CHECKOUT_ENABLED__ ? `Completa el pago o consulta tu intento en curso. Plazo inicial: ${clubTime(r.vencePagoEnUtc)}.`
                     : `El pago en línea aún no está activo. Si no se paga, las líneas se liberan a las ${clubTime(r.vencePagoEnUtc)}.`}
               </p>
             </div>
@@ -119,6 +121,7 @@ export default function ConfirmacionApi() {
               </ButtonLink>
             </div>
           </section>
+          {__CLIP_CHECKOUT_ENABLED__ && !paid && !expired && <ClipCheckout key={id} tipo="reservas" id={id} importe={r.total} onPaid={() => setReload(n => n + 1)} />}
         </div>
         <aside className={styles.aside}>
           <ReservationSummary data={{ packageName: r.nombrePaquete, people, date: r.fecha, time, lines: lanes, total: r.total }} totalLabel={paid ? 'Total pagado' : 'Total'} />
