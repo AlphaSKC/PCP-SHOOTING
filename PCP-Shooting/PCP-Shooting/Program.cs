@@ -58,6 +58,10 @@ builder.Services.AddScoped<IEliminacionProductosService, EliminacionProductosSer
 builder.Services.AddHttpClient("MercadoPago", client => client.BaseAddress = new Uri("https://api.mercadopago.com/"));
 builder.Services.Configure<MercadoPagoOptions>(builder.Configuration.GetSection(MercadoPagoOptions.Section));
 builder.Services.AddScoped<IMercadoPagoService, MercadoPagoService>();
+builder.Services.Configure<ClipSandboxOptions>(builder.Configuration.GetSection("ClipSandbox"));
+builder.Services.AddScoped<ClipSandboxService>();
+builder.Services.AddHttpClient("ClipSandbox", client => { client.Timeout = TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize = 65536; })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddOptions<ConciliacionProgramadaOptions>().Bind(builder.Configuration.GetSection(ConciliacionProgramadaOptions.Section))
     .ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddScoped<IConciliacionProgramadaService,ConciliacionProgramadaService>();

@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage } from '../src/features/clipSandbox/safety.ts';
+
+test('3DS rechaza destinos ajenos y mensajes de otro iframe o pago', () => {
+  assert.equal(threeDsUrl('https://3ds.payclip.com?transaction=test'), 'https://3ds.payclip.com/?transaction=test');
+  for (const url of ['http://3ds.payclip.com', 'https://3ds.payclip.com.evil.test', 'https://user@3ds.payclip.com', 'https://3ds.payclip.com:444']) assert.equal(threeDsUrl(url), null);
+  const frame = {}; const event = { origin: 'https://3ds.payclip.com', source: frame, data: { paymentId: 'expected' } };
+  assert.equal(validThreeDsMessage(event, frame, 'expected'), true);
+  assert.equal(validThreeDsMessage({ ...event, source: {} }, frame, 'expected'), false);
+  assert.equal(validThreeDsMessage({ ...event, origin: 'https://evil.test' }, frame, 'expected'), false);
+  assert.equal(validThreeDsMessage(event, frame, 'other'), false);
+});
+
+test('producción nunca incluye Sandbox, ni con la bandera encendida', () => {
+  assert.equal(sandboxEnabled('true', 'build', 'production'), false);
+  assert.equal(sandboxEnabled('true', 'serve', 'production'), false);
+  assert.equal(sandboxEnabled('true', 'build', undefined), false);
+  assert.equal(sandboxEnabled(undefined, 'build', 'preview'), false);
+  assert.equal(sandboxEnabled('true', 'build', 'preview'), true);
+});
+test('no acepta headers privados en lugar de la clave pública', () => {
+  for (const key of ['', 'Basic abc', 'Bearer abc', 'api:secret', btoa('api:secret')]) assert.ok(publicKeyError(key));
+  assert.ok(publicKeyError('production-public-placeholder'));
+  assert.equal(publicKeyError('test_public-placeholder'), null);
+});
+test('el resultado exportado contiene solo un identificador, sin datos del tarjetahabiente', () => {
+  assert.equal(tokenId({ id: 'token-de-prueba', card: { number: 'dato-sensible' }, secret: 'privado' }), 'token-de-prueba');
+  for (const value of [null, {}, { id: '' }, { id: '4766944332216006' }, { id: 'id con espacios' }]) assert.throws(() => tokenId(value));
+});
+test('errores del SDK no filtran message, detail ni credenciales', () => {
+  const result = tokenError({ code: 'CL2200', message: 'dato-sensible', detail: ['secreto'] });
+  assert.ok(result.includes('CL2200')); assert.ok(!result.includes('dato-sensible')); assert.ok(!result.includes('secreto'));
+  assert.ok(!tokenError({ code: 'CL2200 secreto' }).includes('secreto'));
+});
+test('la excepción CSP de Clip no se superpone a la del sitio ni altera la reescritura de reservas', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const headersFor = path => config.headers.filter(h => new RegExp(`^${h.source}$`).test(path)).flatMap(h => h.headers);
+  for (const path of ['/clip-sandbox', '/clip-sandbox.html', '/clip-sandbox/']) {
+    const csp = headersFor(path).filter(h => h.key === 'Content-Security-Policy');
+    assert.equal(csp.length, 1); assert.ok(csp[0].value.includes('https://sdk.clip.mx')); assert.ok(csp[0].value.includes('https://elements.clip.mx'));
+    assert.ok(csp[0].value.split(';').find(d => d.trim().startsWith('script-src ')).includes('https://tools.clip.mx'));
+    assert.equal(headersFor(path).find(h => h.key === 'Cache-Control')?.value, 'no-store');
+    assert.equal(new RegExp(`^${config.rewrites[0].source}$`).test(path), false);
+  }
+  for (const path of ['/', '/reservar', '/admin', '/tienda', '/clip-sandbox-otro']) {
+    const csp = headersFor(path).filter(h => h.key === 'Content-Security-Policy');
+    assert.equal(csp.length, 1); assert.ok(!csp[0].value.includes('clip.mx'));
+    assert.equal(new RegExp(`^${config.rewrites[0].source}$`).test(path), true);
+  }
+});
