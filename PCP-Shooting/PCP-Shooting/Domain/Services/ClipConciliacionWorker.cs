@@ -18,7 +18,7 @@ public sealed class ClipConciliacionWorker(IServiceScopeFactory scopes, IOptions
                 try {
                     await using var read = scopes.CreateAsyncScope();
                     var db = read.ServiceProvider.GetRequiredService<PcpShootingDbContext>();
-                    var ids = await db.IntentosPagoClip.AsNoTracking().Where(i => i.PaymentId != null && i.AplicadoEnUtc == null && i.Estado != EstadoIntentoClip.Rechazado)
+                    var ids = await db.IntentosPagoClip.AsNoTracking().Where(i => i.Entorno == options.Value.Environment && i.PaymentId != null && i.AplicadoEnUtc == null && i.Estado != EstadoIntentoClip.Rechazado)
                         .OrderBy(i => i.UltimaConsultaEnUtc ?? i.CreadoEnUtc).Take(10).Select(i => i.Id).ToArrayAsync(stoppingToken);
                     foreach (var id in ids) {
                         try {

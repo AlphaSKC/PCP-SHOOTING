@@ -176,6 +176,11 @@ export default function ReservarApiPage() {
         onExpired={restart}
         onBack={() => goTo(1)}
         onReserved={(reservation) => {
+          if (__CLIP_CHECKOUT_ENABLED__) {
+            try { sessionStorage.removeItem(KEY); } catch { /* Continuar aunque el almacenamiento esté bloqueado. */ }
+            window.location.replace(`/reservar/confirmacion/${reservation.id}`);
+            return;
+          }
           update({ reservation, step: 3 });
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -546,7 +551,7 @@ function StepPayment({ reservation, laneNumbers, onDone }: { reservation: ApiRes
       </h2>
       <HoldTimer iso={reservation.vencePagoEnUtc} />
       {__CLIP_CHECKOUT_ENABLED__ ? <p>
-        Tu reserva de {formatMXN(reservation.total)} está pendiente de pago. Continúa para pagar con una tarjeta de pruebas de Clip.
+        Tu reserva de {formatMXN(reservation.total)} está pendiente de pago. Continúa para pagar con tarjeta.
         El plazo inicial termina a las {clubTime(reservation.vencePagoEnUtc)}; la reserva se confirma cuando la API verifica el cobro.
       </p> : <FormAlert tone="error">
         El pago en línea con Mercado Pago todavía no está activo. Tu reserva de {formatMXN(reservation.total)} quedó registrada como

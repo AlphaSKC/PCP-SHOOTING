@@ -202,7 +202,7 @@ export async function apiPostEnvelope<T>(path: string, body: unknown, opts: { qu
 }
 
 /** POST sin alertas: para comprobaciones internas que no son acciones del usuario. */
-export const apiPostQuiet = <T>(path: string, body?: unknown) => request<T>('POST', path, { body, quiet: true });
+export const apiPostQuiet = <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', path, { body, quiet: true, signal });
 export const apiPatch = <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body });
 export const apiDelete = <T = void>(path: string) => request<T>('DELETE', path);
 /** Envío multipart/form-data (subida de archivos). */

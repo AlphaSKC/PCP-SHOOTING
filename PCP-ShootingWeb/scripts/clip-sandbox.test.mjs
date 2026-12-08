@@ -1,7 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage, checkoutDocumentAllowsClip } from '../src/features/clipSandbox/safety.ts';
+import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage, checkoutDocumentAllowsClip, checkoutEnabled, shouldPollPayment } from '../src/features/clipSandbox/safety.ts';
+
+test('checkout selecciona entorno explícito sin publicar Sandbox en Production', () => {
+  assert.equal(checkoutEnabled('true', 'build', 'production', 'sandbox'), false);
+  assert.equal(checkoutEnabled('true', 'build', 'preview', 'sandbox'), true);
+  assert.equal(checkoutEnabled('true', 'build', 'production', 'production'), true);
+  assert.equal(checkoutEnabled('true', 'build', 'preview', 'production'), false);
+  assert.equal(checkoutEnabled('true', 'build', 'production', 'desconocido'), false);
+  assert.equal(checkoutEnabled('false', 'build', 'production', 'production'), false);
+});
+
+test('consulta automática continúa tras desconexión y termina al confirmar o rechazar', () => {
+  assert.equal(shouldPollPayment(null, true), true);
+  assert.equal(shouldPollPayment({ estado: 'Pendiente', aplicado: false }, false), true);
+  assert.equal(shouldPollPayment({ estado: 'Revision', aplicado: false }, false), true);
+  assert.equal(shouldPollPayment({ estado: 'Rechazado', aplicado: false }, false), false);
+  assert.equal(shouldPollPayment({ estado: 'Aprobado', aplicado: true }, false), false);
+});
 
 test('navegar dentro de la SPA no cambia la CSP del documento inicial', () => {
   assert.equal(checkoutDocumentAllowsClip('https://example.test/perfil'), false);
@@ -32,6 +49,8 @@ test('no acepta headers privados en lugar de la clave pública', () => {
   for (const key of ['', 'Basic abc', 'Bearer abc', 'api:secret', btoa('api:secret')]) assert.ok(publicKeyError(key));
   assert.ok(publicKeyError('production-public-placeholder'));
   assert.equal(publicKeyError('test_public-placeholder'), null);
+  assert.ok(publicKeyError('test_public-placeholder', 'production'));
+  assert.equal(publicKeyError('production-public-placeholder', 'production'), null);
 });
 test('el resultado exportado contiene solo un identificador, sin datos del tarjetahabiente', () => {
   assert.equal(tokenId({ id: 'token-de-prueba', card: { number: 'dato-sensible' }, secret: 'privado' }), 'token-de-prueba');

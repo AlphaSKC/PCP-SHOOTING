@@ -3,14 +3,24 @@ export function sandboxEnabled(flag: string | undefined, command: string, deploy
   return flag === 'true' && deployment !== 'production' && (command === 'serve' || deployment === 'preview');
 }
 
+export function checkoutEnabled(flag: string | undefined, command: string, deployment: string | undefined, environment: string) {
+  if (environment === 'sandbox') return sandboxEnabled(flag, command, deployment);
+  return environment === 'production' && flag === 'true' && command === 'build' && deployment === 'production';
+}
+
+export function shouldPollPayment(attempt: { estado: string; aplicado: boolean } | null, uncertain: boolean): boolean {
+  return attempt ? !attempt.aplicado && attempt.estado !== 'Rechazado' : uncertain;
+}
+
 /** No confundir la clave pública con un header Basic, Bearer o API_KEY:SECRET_KEY. */
-export function publicKeyError(key: string): string | null {
+export function publicKeyError(key: string, environment: 'sandbox' | 'production' = 'sandbox'): string | null {
   if (!key.trim()) return 'Falta configurar VITE_CLIP_SANDBOX_PUBLIC_KEY con la API Key pública de Sandbox.';
   if (key !== key.trim() || /\s|:/.test(key)) return 'Configura únicamente la API Key pública, sin Basic, Bearer ni Secret Key.';
   try {
     if (atob(key).includes(':')) return 'El valor parece una credencial Basic. Usa únicamente la API Key pública de Sandbox.';
   } catch { /* Las claves públicas no tienen por qué ser Base64. */ }
-  if (!key.startsWith('test_')) return 'Esta prueba requiere la API Key pública de Sandbox con prefijo test_.';
+  if (environment === 'sandbox' && !key.startsWith('test_')) return 'Esta prueba requiere la API Key pública de Sandbox con prefijo test_.';
+  if (environment === 'production' && key.startsWith('test_')) return 'La clave pública no corresponde al entorno configurado.';
   return null;
 }
 

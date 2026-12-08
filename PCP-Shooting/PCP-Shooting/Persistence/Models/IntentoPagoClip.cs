@@ -1,10 +1,13 @@
 namespace PCP_Shooting.Persistence.Models;
 
 public enum EstadoIntentoClip { Creando = 0, Pendiente = 1, Aprobado = 2, Rechazado = 3, Revision = 4 }
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EntornoClip>))]
+public enum EntornoClip { Sandbox = 0, Production = 1 }
 
 public sealed class IntentoPagoClip
 {
     public Guid Id { get; set; }
+    public EntornoClip Entorno { get; set; }
     public Guid UsuarioId { get; set; }
     public Guid? PedidoId { get; set; }
     public Guid? ReservaId { get; set; }
