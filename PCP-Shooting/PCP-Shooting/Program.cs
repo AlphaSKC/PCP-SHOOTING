@@ -58,7 +58,8 @@ builder.Services.AddScoped<IEliminacionProductosService, EliminacionProductosSer
 builder.Services.AddHttpClient("MercadoPago", client => client.BaseAddress = new Uri("https://api.mercadopago.com/"));
 builder.Services.Configure<MercadoPagoOptions>(builder.Configuration.GetSection(MercadoPagoOptions.Section));
 builder.Services.AddScoped<IMercadoPagoService, MercadoPagoService>();
-builder.Services.Configure<ClipSandboxOptions>(builder.Configuration.GetSection("ClipSandbox"));
+// Sección nueva completa; si no existe, conservar configuración Sandbox previamente desplegada.
+builder.Services.Configure<ClipSandboxOptions>(builder.Configuration.GetSection(builder.Configuration.GetSection("Clip").Exists() ? "Clip" : "ClipSandbox"));
 builder.Services.AddScoped<ClipSandboxService>();
 builder.Services.AddScoped<ClipCheckoutService>();
 builder.Services.AddHostedService<ClipConciliacionWorker>();

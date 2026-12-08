@@ -72,7 +72,7 @@ export default function PedidoPage() {
   const cancelled = order.status === 'cancelada';
   const ordersHref = user ? '/perfil#pedidos' : '/login?next=/perfil';
   const title = cancelled ? 'Pedido cancelado' : paid ? '¡Gracias por tu compra!' : ONLINE_PAYMENT ? 'Pago en proceso' : 'Pedido registrado';
-  const pendingText = __CLIP_CHECKOUT_ENABLED__ ? 'Completa tu pago de pruebas con Clip o consulta el intento en curso.' : ONLINE_PAYMENT
+  const pendingText = __CLIP_CHECKOUT_ENABLED__ ? 'Completa el pago con tarjeta. Confirmaremos el resultado automáticamente.' : ONLINE_PAYMENT
     ? 'Te avisaremos en cuanto Mercado Pago confirme tu pago.'
     : 'Está pendiente de pago: el club te contactará por WhatsApp para completarlo. Lo recoges cuando esté pagado.';
   const paidText =

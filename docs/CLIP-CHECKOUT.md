@@ -1,8 +1,8 @@
-# Clip · Checkout Sandbox de reservas y pedidos · 8 dic 2026
+# Clip · Checkout de reservas y pedidos · 8 dic 2026
 
 ## Estado y alcance
 
-Kevin confirmó tokenización, creación de un pago manual de $100 MXN y aprobación tras 3DS en el Preview. Esta entrega conecta el SDK con **reservas y pedidos propios**: tokenizar → API → Clip → 3DS si corresponde → consulta verificada → confirmación local. Implementado y probado localmente; **pendiente publicar esta entrega y probar el flujo completo con una reserva y un pedido de QA**. No es una habilitación de producción.
+Kevin confirmó tokenización, un pago manual de $100 MXN tras 3DS y después **una reserva pagada desde el flujo integrado Sandbox**. La nueva revisión simplifica la experiencia: formulario automático y un botón Pagar; consulta automática del resultado sin botón de diagnóstico. Preparada selección explícita Sandbox/Production, sin activar ni realizar cobros reales. **Pendiente publicar esta revisión de interfaz y validar también un pedido integrado. Producción no ha sido validada con dinero real.**
 
 Mercado Pago se conserva. No se conectan alimentos, eventos, membresías, cobros recurrentes ni dispositivos de terminal física. Recepción puede seguir creando reservas asistidas; el pago Clip de esta entrega requiere sesión del titular de la reserva/pedido, no autoriza al empleado a cargar tarjetas por otra cuenta.
 
@@ -17,21 +17,52 @@ Conservar las credenciales privadas ya configuradas en Azure: `ClipSandbox__Enab
 | Vercel **Preview** | `VITE_CLIP_CHECKOUT_ENABLED` | `true` |
 | Vercel Preview | `VITE_CLIP_SANDBOX_PUBLIC_KEY` | Conservar clave pública Sandbox `test_…` |
 
-Los indicadores del backend son false por defecto. En User Secrets se usa `ClipSandbox:CheckoutEnabled` y `ClipSandbox:ConciliacionEnabled`, con dos puntos. No colocar Secret Key ni Basic en Vercel. La validación rechaza claves sin prefijo `test_`; además exige que Clip identifique el comercio como Sandbox en cada consulta.
+Los indicadores del backend son false por defecto. En User Secrets se usa `ClipSandbox:CheckoutEnabled` y `ClipSandbox:ConciliacionEnabled`, con dos puntos. No colocar Secret Key ni Basic en Vercel. Sin nueva configuración el entorno sigue siendo Sandbox: exige prefijo `test_` y comercio Sandbox. Las variables existentes de QA siguen funcionando.
 
-El frontend excluye el formulario de Production incluso si la bandera está en true. Conservar configuración de Auth/Supabase y `VITE_DATA_SOURCE=api`/`VITE_API_URL` del sitio. Permitir el **origen exacto del nuevo Preview** en `Cors__AllowedOrigins__N` de Azure sin sobrescribir los existentes, reiniciar la API y reconstruir el Preview tras cambiar variables.
+El frontend excluye **checkout Sandbox** del despliegue Production incluso con la bandera true. Conservar Auth/Supabase y `VITE_DATA_SOURCE=api`/`VITE_API_URL`. Permitir el **origen exacto del Preview** en `Cors__AllowedOrigins__N` de Azure sin sobrescribir los existentes; reiniciar API y reconstruir Vercel tras cambiar variables.
+
+### Preparación para producción · no activada
+
+El cambio no se limita a sustituir claves de pruebas por reales. La cuenta/Checkout del cliente debe estar habilitada por Clip y hace falta seleccionar el mismo entorno en ambos lados y verificar el comercio esperado.
+
+Crear una sección **completa** `Clip` en Azure (no combinar claves entre las secciones):
+
+| Variable API | Valor al autorizar el lanzamiento real |
+| --- | --- |
+| `Clip__Enabled` | `true` |
+| `Clip__CheckoutEnabled` | `true` |
+| `Clip__ConciliacionEnabled` | `true` |
+| `Clip__Environment` | `Production` |
+| `Clip__ApiKey` | API Key real de Clip |
+| `Clip__SecretKey` | Secret Key real de Clip, solo en API |
+| `Clip__MerchantName` | Nombre **exacto** del comercio real devuelto por Clip, verificado con el cliente/proveedor; no inferirlo quitando SANDBOX del nombre de pruebas |
+
+En Vercel **Production**, cuando se autorice el lanzamiento:
+
+| Variable frontend | Valor |
+| --- | --- |
+| `VITE_CLIP_CHECKOUT_ENABLED` | `true` |
+| `VITE_CLIP_ENVIRONMENT` | `production` |
+| `VITE_CLIP_PUBLIC_KEY` | API Key pública real de Clip |
+
+Para QA, `VITE_CLIP_ENVIRONMENT=sandbox` (predeterminado) y clave pública Sandbox; se admite `VITE_CLIP_PUBLIC_KEY` y, como compatibilidad, `VITE_CLIP_SANDBOX_PUBLIC_KEY`. Una clave `test_` hace fallar la compilación si se habilita checkout Production. Los Preview no habilitan el modo Production; `/clip-sandbox` sigue excluido de Production. No se cambiaron variables reales ni se realizó despliegue desde esta entrega.
+
+Si existe la sección `Clip`, se usa completa; **no** se rellenan sus secretos ausentes desde `ClipSandbox`. Si no existe, se conserva la sección anterior sin cambios. Se puede usar `Clip__Environment=Sandbox` con una sección completa para unificar nombres en QA, pero no es obligatorio migrar ahora.
+
+Cada intento guarda `Entorno`; el POST incluye `entorno: Sandbox|Production` y rechaza discrepancias con 409 antes del cargo. GET y el worker no consultan intentos con credenciales de otro entorno. Migración `20261208220812_EntornoPagosClip`, aplicada en Supabase el 8 de diciembre: los intentos previos quedan Sandbox. No reutilizar reservas/pedidos de pruebas para cobros reales.
 
 Migración: `20261208174005_ClipSandboxCheckout`, **aplicada al Supabase compartido el 8 de diciembre de 2026**. Añade `EsClip=false` a pagos existentes y la tabla privada `IntentosPagoClip`, con RLS habilitado, FK restrictivas, precisión 12,2 e índices únicos para ID remoto y un intento activo por destino. No transforma pagos anteriores ni elimina datos.
 
 ## Uso en el sitio
 
 1. Iniciar sesión en el Preview con la cuenta dueña del destino.
-2. Crear una reserva o un pedido real de **QA** como hasta ahora. En la confirmación de reserva o detalle del pedido aparece **Pagar con Clip · Pruebas**.
-3. Si aparece **Continuar al pago seguro**, pulsarlo: abre el documento con sus permisos de tarjeta y 3DS. Navegar con React Router no cambia los headers del documento anterior, por lo que el componente no intenta cargar Clip bajo una política incompatible.
-4. Comprobar el teléfono de diez dígitos y aceptar las condiciones. Cargar el formulario, introducir únicamente una tarjeta oficial Sandbox y pulsar Pagar. La tarjeta vive en el iframe de Clip; la API recibe solo el token y datos de contacto.
-5. Completar 3DS si Clip lo solicita. Un mensaje del iframe solo vuelve a consultar la API: origen `https://3ds.payclip.com`, ventana concreta e ID remoto deben coincidir.
-6. Cuando la API verifique el pago, se actualiza la reserva/pedido y se recarga su detalle. El inventario del pedido se descuenta una vez; los consumibles de una reserva siguen descontándose al registrar llegada, según su flujo existente.
-7. Si se pierde conexión, **Consultar estado del pago** recupera el intento existente. Reabrir el detalle también lo recupera desde el servidor; no depende de localStorage ni del token anterior.
+2. Elegir actividad, horario, líneas y participantes, o confirmar el pedido del carrito. La reserva pasa directamente al pago sin una pantalla intermedia para volver a pulsar Continuar.
+3. La página **Pago seguro** comprueba intentos previos y carga automáticamente el formulario. Si viene desde otra ruta SPA sin los permisos CSP adecuados, recarga automáticamente el documento de pago; no pide pulsar otro botón.
+4. El teléfono se toma del perfil y solo se solicita si falta uno válido de diez dígitos. Capturar tarjeta, aceptar las condiciones y pulsar **Pagar**. En Sandbox permanece un aviso discreto de entorno de pruebas; usar solo tarjetas oficiales de pruebas. La tarjeta vive en el iframe de Clip; la API recibe token y contacto.
+5. Completar 3DS si Clip/banco lo solicitan; no se fuerza su solicitud desde el payload. El mensaje valida origen, ventana e ID y solo dispara una consulta del servidor.
+6. La confirmación llega automáticamente y actualiza el detalle. El inventario del pedido se descuenta una vez; consumibles de reserva siguen ligados a llegada, como antes.
+7. No hay botón Consultar pago en el flujo del cliente. Se consulta cada cuatro segundos mientras esté pendiente, sin superponer peticiones, con espera creciente hasta treinta segundos ante fallos y un minuto en pestaña oculta. Los intentos en revisión se consultan cada treinta segundos. Se detiene al aplicar/rechazar o desmontar la pantalla. El rechazo carga automáticamente un formulario para otro intento; Reintentar solo aparece ante error de carga/tokenización.
+8. Si se pierde la respuesta de creación, se bloquea otro cargo y se recupera automáticamente el intento. Una respuesta vacía no permite reenviar. Reabrir el detalle también recupera el estado del servidor; no depende de localStorage ni del token anterior.
 
 No se marca como pagado por tokenización, respuesta del iframe, retorno del navegador o estado `authorized`. La API exige `approved / AP-PAI01`, el mismo Payment ID, MXN, importe exacto del destino y `external_reference` igual al UUID local del intento.
 
@@ -54,7 +85,8 @@ POST de creación:
   "idOperacion": "UUID-nuevo-por-intento",
   "cardToken": "UUID-del-SDK",
   "email": "cliente@example.com",
-  "telefono": "5555555555"
+  "telefono": "5555555555",
+  "entorno": "Sandbox"
 }
 ```
 
@@ -79,8 +111,8 @@ Recuperación administrativa: cuerpo `{ "paymentId": "UUID-remoto" }`. El servid
 
 Pruebas HTTP con proveedor simulado: confirmación e idempotencia en reservas/pedidos, rechazo y nuevo intento, referencia/importe/moneda, propiedad, timeout y recuperación, aislamiento MP/manual y rotación tras fallo. Prueba PostgreSQL en esquema temporal: cobro aprobado con faltante, rollback sin descuento parcial y posterior aplicación una sola vez sin otro POST. No se ejecutan pruebas de concurrencia por indicación de Kevin.
 
-Resultado local: 654 pruebas aprobadas y 88 PostgreSQL omitidas en la suite general; la nueva prueba PostgreSQL se ejecutó por separado y pasó. Siete comprobaciones frontend y builds Preview/Production correctos; se comprobó que el build Production no contiene el formulario Clip aun con sus banderas true. EF no detecta cambios de modelo pendientes.
+La revisión actual pasó 659 pruebas locales (88 PostgreSQL omitidas en la suite general), una PostgreSQL ejecutada aparte y nueve comprobaciones frontend. Incluye comercio Production con proveedor simulado, cruce de entornos, reglas de compilación y decisión de polling. Build Production con clave pública ficticia aprobado: solo incluye checkout cuando se habilita explícitamente ese entorno, y nunca incluye la herramienta técnica Sandbox. No equivale a un cargo real ni valida la cuenta comercial del cliente.
 
 Documentación contrastada: [SDK y POST desde backend](https://developer.clip.mx/reference/realizar-el-pago-con-el-sdk-de-checkout-transparente), [consulta de transacción y referencia de máximo 36 caracteres](https://developer.clip.mx/reference/obtenerdetalletransaccion), [3DS](https://developer.clip.mx/reference/autenticacion-3ds-sdk). El UUID local usa 36 caracteres y no reutiliza el prefijo `reserva:` de Mercado Pago.
 
-Pendiente: QA de este flujo integrado en Vercel/Azure con tarjetas Sandbox, contrato/prueba de webhooks, operación de revisión de intentos ambiguos y habilitación de producción/credenciales comerciales. No cambiar credenciales por las de producción: esta entrega está limitada a Sandbox.
+Pendiente: publicar y validar esta simplificación, pedido completo Sandbox, contrato/prueba de webhooks, operación de revisión de intentos ambiguos y habilitación comercial/prueba supervisada de producción. Cambiar solo las claves anteriores no activa producción ni constituye validación de cobros reales.

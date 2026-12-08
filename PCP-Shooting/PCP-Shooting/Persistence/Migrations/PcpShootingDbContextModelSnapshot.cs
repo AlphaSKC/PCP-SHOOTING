@@ -1421,6 +1421,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime>("CreadoEnUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Entorno")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
 
@@ -1468,6 +1471,8 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("IntentosPagoClip", null, t =>
                         {
                             t.HasCheckConstraint("CK_Clip_Destino", "(\"PedidoId\" IS NOT NULL) <> (\"ReservaId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Clip_Entorno", "\"Entorno\" IN (0, 1)");
 
                             t.HasCheckConstraint("CK_Clip_Estado", "\"Estado\" BETWEEN 0 AND 4");
 
