@@ -536,7 +536,7 @@ function StepParticipants(props: {
   );
 }
 
-/* ---------------- Paso 4: pago (pendiente de Mercado Pago) ---------------- */
+/* ---------------- Paso 4: continuar al pago ---------------- */
 
 function StepPayment({ reservation, laneNumbers, onDone }: { reservation: ApiReservation; laneNumbers: number[]; onDone: () => void }) {
   return (
@@ -545,13 +545,16 @@ function StepPayment({ reservation, laneNumbers, onDone }: { reservation: ApiRes
         4. Pago
       </h2>
       <HoldTimer iso={reservation.vencePagoEnUtc} />
-      <FormAlert tone="error">
+      {__CLIP_CHECKOUT_ENABLED__ ? <p>
+        Tu reserva de {formatMXN(reservation.total)} está pendiente de pago. Continúa para pagar con una tarjeta de pruebas de Clip.
+        El plazo inicial termina a las {clubTime(reservation.vencePagoEnUtc)}; la reserva se confirma cuando la API verifica el cobro.
+      </p> : <FormAlert tone="error">
         El pago en línea con Mercado Pago todavía no está activo. Tu reserva de {formatMXN(reservation.total)} quedó registrada como
         «Pendiente de pago»; si no se paga, las líneas {laneNumbers.join(', ')} se liberan a las {clubTime(reservation.vencePagoEnUtc)}.
-      </FormAlert>
+      </FormAlert>}
       <div>
         <Button size="lg" onClick={onDone}>
-          Ver mi reserva
+          {__CLIP_CHECKOUT_ENABLED__ ? 'Continuar al pago' : 'Ver mi reserva'}
         </Button>
       </div>
     </section>

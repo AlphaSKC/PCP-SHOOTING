@@ -21,7 +21,7 @@ public sealed class ConciliacionProgramadaService(PcpShootingDbContext db, IServ
         var pedidos = db.Pagos.AsNoTracking().Where(p => p.EsMercadoPago && p.Pedido.Estado == EstadoPedido.PendientePago &&
             (p.Estado == EstadoPago.Pendiente || (p.Estado == EstadoPago.Rechazado && p.PaginaConciliacion > 0 && p.UltimaConciliacionEnUtc != null)) && p.Pedido.CreadoEnUtc <= limite)
             .Select(p => new { PagoId = p.Id, DestinoId = p.PedidoId, Tipo = "pedidos", Ultima = p.UltimaConciliacionEnUtc, Pagina = p.PaginaConciliacion, Creado = p.Pedido.CreadoEnUtc });
-        var reservas = db.PagosReserva.AsNoTracking().Where(p => p.Reserva.PagoConfirmadoEnUtc == null &&
+        var reservas = db.PagosReserva.AsNoTracking().Where(p => !p.EsClip && p.Reserva.PagoConfirmadoEnUtc == null &&
             (p.Estado == EstadoPago.Pendiente || (p.Estado == EstadoPago.Rechazado && p.ConciliacionEnCurso)) && p.CreadoEnUtc <= limite)
             .Select(p => new { PagoId = p.Id, DestinoId = p.ReservaId, Tipo = "reservas", Ultima = p.UltimaConciliacionEnUtc, Pagina = p.PaginaConciliacion, Creado = p.CreadoEnUtc });
         var trabajos = await pedidos.Concat(reservas).OrderBy(p => p.Ultima ?? p.Creado).ThenBy(p => p.Creado)
@@ -79,10 +79,10 @@ public sealed class ConciliacionProgramadaService(PcpShootingDbContext db, IServ
         if (tipo == "pedidos")
         {
             var p = await db.Pagos.Include(p => p.Pedido).SingleOrDefaultAsync(p => p.Id == id, ct);
-            return p is null ? null : new(p, null);
+            return p is null || p.EsClip ? null : new(p, null);
         }
         var reserva = await db.PagosReserva.Include(p => p.Reserva).SingleOrDefaultAsync(p => p.Id == id, ct);
-        return reserva is null ? null : new(null, reserva);
+        return reserva is null || reserva.EsClip ? null : new(null, reserva);
     }
     private sealed class Registro(Pago? pedido, PagoReserva? reserva)
     {

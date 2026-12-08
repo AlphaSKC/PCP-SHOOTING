@@ -136,7 +136,7 @@ export default function CheckoutPage() {
   }
 
   const busy = phase !== 'idle';
-  const payLabel = ONLINE_PAYMENT ? `Pagar ${formatMXN(subtotal)}` : `Confirmar pedido · ${formatMXN(subtotal)}`;
+  const payLabel = __CLIP_CHECKOUT_ENABLED__ ? `Continuar al pago · ${formatMXN(subtotal)}` : ONLINE_PAYMENT ? `Pagar ${formatMXN(subtotal)}` : `Confirmar pedido · ${formatMXN(subtotal)}`;
 
   return (
     <>
@@ -220,7 +220,9 @@ export default function CheckoutPage() {
                 3. Pago
               </h2>
               {error && <FormAlert>{error}</FormAlert>}
-              {ONLINE_PAYMENT ? (
+              {__CLIP_CHECKOUT_ENABLED__ ? (
+                <p>Al continuar se registra tu pedido pendiente de pago. En el siguiente paso podrás pagar el total con una tarjeta Sandbox de Clip; la confirmación llega después de verificar el cobro.</p>
+              ) : ONLINE_PAYMENT ? (
                 <>
                   <PaymentMethods intro="Pagas el 100% de tu pedido en Mercado Pago, con el método que prefieras:" />
                   {phase === 'redirecting' && <PaymentRedirect />}

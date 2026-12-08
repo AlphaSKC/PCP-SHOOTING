@@ -232,7 +232,7 @@ public sealed class MercadoPagoApiTests
         private readonly PerfilesFactory origen = new();
         private readonly WebApplicationFactory<Program> app;
         public PagoHandler Handler { get; } = new();
-        public AppPago()
+        public AppPago(Action<IServiceCollection>? configurar = null)
         {
             app = origen.WithWebHostBuilder(b => b.ConfigureServices(s =>
             {
@@ -242,6 +242,7 @@ public sealed class MercadoPagoApiTests
                 s.AddScoped<ITransaccionesPersistence, TransaccionLocal>();
                 s.Configure<MercadoPagoOptions>(o => { o.AccessToken = "prueba"; o.WebhookSecret = "secreto-prueba";
                     o.NotificationUrl = "https://ejemplo.test/webhook"; o.SuccessUrl = o.FailureUrl = o.PendingUrl = "https://ejemplo.test/retorno"; });
+                configurar?.Invoke(s);
             }));
         }
         public HttpClient Cliente(string? actor)

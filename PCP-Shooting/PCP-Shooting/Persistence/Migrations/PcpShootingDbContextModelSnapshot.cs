@@ -1401,6 +1401,80 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.IntentoPagoClip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AplicadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AutenticacionUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PedidoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReservaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UltimaConsultaEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("PedidoId")
+                        .IsUnique()
+                        .HasFilter("\"Estado\" <> 3 AND \"PedidoId\" IS NOT NULL");
+
+                    b.HasIndex("ReservaId")
+                        .IsUnique()
+                        .HasFilter("\"Estado\" <> 3 AND \"ReservaId\" IS NOT NULL");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("Estado", "UltimaConsultaEnUtc");
+
+                    b.ToTable("IntentosPagoClip", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Clip_Destino", "(\"PedidoId\" IS NOT NULL) <> (\"ReservaId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Clip_Estado", "\"Estado\" BETWEEN 0 AND 4");
+
+                            t.HasCheckConstraint("CK_Clip_Importe", "\"Importe\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.LineaApartado", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2207,6 +2281,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime?>("ConfirmadoEnUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("EsClip")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EsMercadoPago")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -2279,6 +2356,9 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.Property<DateTime>("CreadoEnUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EsClip")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
@@ -3179,6 +3259,25 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.IntentoPagoClip", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.Pedido", null)
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", null)
+                        .WithMany()
+                        .HasForeignKey("ReservaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.LineaApartado", b =>

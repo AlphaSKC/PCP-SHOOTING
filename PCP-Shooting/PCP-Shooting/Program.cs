@@ -60,6 +60,8 @@ builder.Services.Configure<MercadoPagoOptions>(builder.Configuration.GetSection(
 builder.Services.AddScoped<IMercadoPagoService, MercadoPagoService>();
 builder.Services.Configure<ClipSandboxOptions>(builder.Configuration.GetSection("ClipSandbox"));
 builder.Services.AddScoped<ClipSandboxService>();
+builder.Services.AddScoped<ClipCheckoutService>();
+builder.Services.AddHostedService<ClipConciliacionWorker>();
 builder.Services.AddHttpClient("ClipSandbox", client => { client.Timeout = TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize = 65536; })
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddOptions<ConciliacionProgramadaOptions>().Bind(builder.Configuration.GetSection(ConciliacionProgramadaOptions.Section))

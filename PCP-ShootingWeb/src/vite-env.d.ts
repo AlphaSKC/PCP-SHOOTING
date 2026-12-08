@@ -1,9 +1,11 @@
 /// <reference types="vite/client" />
 
 declare const __CLIP_SANDBOX_ENABLED__: boolean;
+declare const __CLIP_CHECKOUT_ENABLED__: boolean;
 
 interface ImportMetaEnv {
   readonly VITE_CLIP_SANDBOX_ENABLED?: string;
+  readonly VITE_CLIP_CHECKOUT_ENABLED?: string;
   readonly VITE_CLIP_SANDBOX_PUBLIC_KEY?: string;
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
