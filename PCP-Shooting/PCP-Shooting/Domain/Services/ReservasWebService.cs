@@ -269,7 +269,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.PrecioPorPersona, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
             r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteAdministrativaConsulta(p.LineaId,
-                db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento)).ToArray(),r.EstadoAsistencia)).SingleOrDefaultAsync(ct);
+                db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento, p.ClientePersonaId, p.NumeroCliente)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios)).SingleOrDefaultAsync(ct);
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)
         .Include(r => r.Pagos).AsSingleQuery();
@@ -287,6 +287,6 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                 ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
         r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteReservaConsulta(p.LineaId, p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
-            p.Linea.Numero, p.Linea.Nombre)).ToArray(),
-        r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia);
+            p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente)).ToArray(),
+        r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios);
 }

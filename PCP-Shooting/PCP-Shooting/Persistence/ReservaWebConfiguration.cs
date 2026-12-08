@@ -11,6 +11,7 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
         e.HasKey(r => r.Id);
         e.Property(r => r.Id).ValueGeneratedNever();
         e.Property(r=>r.VersionAsistencia).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
+        e.Property(r=>r.VersionBeneficiarios).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
         e.Property(r=>r.EstadoAsistencia).HasDefaultValue(EstadoAsistenciaReserva.Pendiente);
         e.HasOne<PerfilUsuario>().WithMany().HasForeignKey(r=>r.AsistenciaRegistradaPorId);
         e.ToTable(t=>t.HasCheckConstraint("CK_Reserva_Asistencia","(\"EstadoAsistencia\"=0 AND \"AsistenciaRegistradaEnUtc\" IS NULL AND \"AsistenciaRegistradaPorId\" IS NULL AND NOT \"LlegadaConQr\") OR (\"EstadoAsistencia\" IN (1,2) AND \"AsistenciaRegistradaEnUtc\" IS NOT NULL AND \"AsistenciaRegistradaPorId\" IS NOT NULL AND \"PagoConfirmadoEnUtc\" IS NOT NULL AND (\"EstadoAsistencia\"=1 OR NOT \"LlegadaConQr\"))"));
@@ -44,6 +45,9 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
         e.HasIndex(p => new { p.ReservaId, p.LineaId }).IsUnique();
         e.Property(p => p.Nombre).HasMaxLength(150).IsRequired();
         e.Property(p => p.TutorNombre).HasMaxLength(150);
+        e.Property(p => p.NumeroCliente).HasMaxLength(9);
+        e.HasOne<ClientePersona>().WithMany().HasForeignKey(p => p.ClientePersonaId).OnDelete(DeleteBehavior.Restrict);
+        e.ToTable(t => t.HasCheckConstraint("CK_Participante_Beneficiario", "(\"ClientePersonaId\" IS NULL AND \"NumeroCliente\" IS NULL) OR (\"ClientePersonaId\" IS NOT NULL AND \"NumeroCliente\" IS NOT NULL AND \"NumeroCliente\" ~ '^[1-9][0-9]{8}$')"));
         e.ToTable("ParticipantesReserva", t => t.HasCheckConstraint("CK_Participante_Nombre", "length(trim(\"Nombre\")) > 0"));
     }
     public void Configure(EntityTypeBuilder<ConsumoReserva> e)

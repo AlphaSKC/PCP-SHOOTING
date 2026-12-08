@@ -1,5 +1,11 @@
 # Ampliaciones para frontend
 
+## F32.3.2 · Beneficiarios de paquetes en reservas · 8 dic 2026
+
+Backend implementado desde `dev`; frontend sin cambios. Detalles propio y administrativo agregan `versionBeneficiarios` y, por participante, `clientePersonaId`/`numeroCliente` nullable. GET/PUT `/api/reservas/{id}/beneficiarios` para titular y `/api/reservas/administracion/{id}/beneficiarios` para Administrador/Recepción. PUT exige lote completo por línea con matrícula de nueve dígitos, versión e idOperacion. Menores solo del tutor titular; no se permite reasignar después de iniciar pago. [Contrato completo](BENEFICIARIOS-RESERVA.md).
+
+Integrar en el paso existente de participantes: crear reserva, asignar lote y **esperar PUT antes de la navegación automática a Clip**. No añadir una pantalla técnica ni iniciar cobro si falló la asignación. Este bloque no crea sellos ni modifica cantidades/precios; no anunciar todavía la tarjeta nueva como operativa.
+
 ## F14 · Reservas en ficha del cliente · 24 nov 2026
 
 `GET /api/administracion/usuarios/{id}/historial` agrega `reservas`, con la misma estructura paginada de las secciones existentes (`elementos`, `total`, `pagina`, `tamanoPagina`). Requiere Administrador activo; Recepción y Cliente conservan 403. Perfil inexistente: 404. Permite consultar perfiles desactivados para conservar el historial administrativo.

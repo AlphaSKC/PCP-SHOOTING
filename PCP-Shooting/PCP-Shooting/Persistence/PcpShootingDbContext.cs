@@ -134,6 +134,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<CargaImagenContenido>(contenido);
         modelBuilder.ApplyConfiguration(new ConfiguracionAvisosConfiguration());
         var reservas = new ReservaWebConfiguration();
+        modelBuilder.ApplyConfiguration(new PCP_Shooting.Persistence.Configurations.BeneficiariosReservaConfiguration());
         modelBuilder.ApplyConfiguration<ReservaWeb>(reservas);
         modelBuilder.ApplyConfiguration<ParticipanteReserva>(reservas);
         modelBuilder.ApplyConfiguration<ConsumoReserva>(reservas);

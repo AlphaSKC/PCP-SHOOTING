@@ -45,6 +45,7 @@ builder.Services.AddOptions<PCP_Shooting.Domain.Models.OrdenesAlimentosOptions>(
 builder.Services.AddScoped<IInventarioService, InventarioService>();
 builder.Services.AddScoped<IPerfilesService, PerfilesService>();
 builder.Services.AddScoped<IClientesPersonasService,ClientesPersonasService>();
+builder.Services.AddScoped<IBeneficiariosReservaService, BeneficiariosReservaService>();
 builder.Services.AddSingleton<IMatriculasClientes,MatriculasClientes>();
 builder.Services.AddScoped<IAuthorizationHandler, AccesoPerfilHandler>();
 builder.Services.AddScoped<AccesoAlimentosFilter>();
