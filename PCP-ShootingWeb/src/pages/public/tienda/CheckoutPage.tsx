@@ -221,7 +221,7 @@ export default function CheckoutPage() {
               </h2>
               {error && <FormAlert>{error}</FormAlert>}
               {__CLIP_CHECKOUT_ENABLED__ ? (
-                <p>Al continuar se registra tu pedido pendiente de pago. En el siguiente paso podrás pagar el total con una tarjeta Sandbox de Clip; la confirmación llega después de verificar el cobro.</p>
+                <p>Continúa para pagar el total con tarjeta. Tu pedido se confirma al verificar el cobro y se recoge en el club.</p>
               ) : ONLINE_PAYMENT ? (
                 <>
                   <PaymentMethods intro="Pagas el 100% de tu pedido en Mercado Pago, con el método que prefieras:" />

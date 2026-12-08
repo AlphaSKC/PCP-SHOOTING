@@ -1,6 +1,8 @@
 .panel { padding: 24px; margin-top: 24px; border: 1px solid var(--color-border-input); border-radius: 16px; display: grid; gap: 16px; min-width: 0; }
 .panel h2 { font-size: 20px; }
 .panel p { line-height: 1.6; }
+.form { display: grid; gap: 16px; }
+.environment { color: var(--color-muted); font-size: 13px; }
 .label { display: grid; gap: 8px; font-weight: 600; }
 .label input { padding: 12px; border: 1px solid var(--color-border-input); border-radius: 8px; font: inherit; width: 100%; box-sizing: border-box; }
 .consent { display: flex; gap: 12px; align-items: start; font-size: 14px; line-height: 1.6; }

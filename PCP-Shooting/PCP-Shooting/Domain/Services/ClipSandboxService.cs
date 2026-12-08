@@ -3,30 +3,47 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using PCP_Shooting.Domain.Models;
+using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Services;
 
 public sealed class ClipSandboxOptions
 {
+    public EntornoClip Environment { get; set; } = EntornoClip.Sandbox;
+    public string MerchantName { get; set; } = "";
     public bool Enabled { get; set; }
     public bool CheckoutEnabled { get; set; }
     public bool ConciliacionEnabled { get; set; }
     public string ApiKey { get; set; } = "";
     public string SecretKey { get; set; } = "";
+
+    public void ValidarCredenciales()
+    {
+        var sandbox = Environment == EntornoClip.Sandbox;
+        if (!Enum.IsDefined(Environment) || string.IsNullOrWhiteSpace(ApiKey) || ApiKey.Any(char.IsWhiteSpace) || ApiKey.Contains(':')
+            || ApiKey.StartsWith("Bearer", StringComparison.OrdinalIgnoreCase) || ApiKey.StartsWith("Basic", StringComparison.OrdinalIgnoreCase)
+            || ApiKey.StartsWith("test_", StringComparison.Ordinal) != sandbox || string.IsNullOrWhiteSpace(SecretKey) || SecretKey.Any(char.IsWhiteSpace)
+            || (!sandbox && (string.IsNullOrWhiteSpace(MerchantName) || MerchantName.EndsWith(" SANDBOX", StringComparison.OrdinalIgnoreCase))))
+            throw new OperacionException(503, "Configura las credenciales y el comercio de Clip para el entorno seleccionado.");
+    }
 }
 
 public sealed record ConsultaClipSandbox(Guid Id, decimal Importe, string Moneda, string Estado, string Codigo, bool Aprobado, string? AutenticacionUrl, string? ReferenciaExterna = null);
 
-/// <summary>Herramienta administrativa de diagnóstico. Nunca aplica pagos a entidades de negocio.</summary>
+/// <summary>Consulta verificada a Clip. Conserva la entrada de diagnóstico solo para Sandbox; nunca aplica pagos al negocio.</summary>
 public sealed class ClipSandboxService(IHttpClientFactory clients, IOptions<ClipSandboxOptions> options)
 {
     public async Task<ConsultaClipSandbox> ConsultarAsync(Guid id, CancellationToken ct)
     {
+        if (options.Value.Environment != EntornoClip.Sandbox) throw new OperacionException(404, "La herramienta Sandbox no está disponible en este entorno.");
+        return await ConsultarPagoAsync(id, ct);
+    }
+
+    public async Task<ConsultaClipSandbox> ConsultarPagoAsync(Guid id, CancellationToken ct)
+    {
         var config = options.Value;
-        if (!config.Enabled) throw new OperacionException(404, "Clip Sandbox no está habilitado.");
-        if (!config.ApiKey.StartsWith("test_", StringComparison.Ordinal) || config.ApiKey.Any(char.IsWhiteSpace)
-            || config.ApiKey.Contains(':') || string.IsNullOrWhiteSpace(config.SecretKey) || config.SecretKey.Any(char.IsWhiteSpace))
-            throw new OperacionException(503, "Configura las credenciales de pruebas de Clip en el backend.");
+        if (!config.Enabled) throw new OperacionException(404, "Clip no está habilitado.");
+        config.ValidarCredenciales();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.payclip.com/payments/{id:D}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(config.ApiKey + ":" + config.SecretKey)));
@@ -39,11 +56,14 @@ public sealed class ClipSandboxService(IHttpClientFactory clients, IOptions<Clip
             var raw = await response.Content.ReadAsStringAsync(ct);
             if (raw.Length > 65536) throw new OperacionException(502, "Respuesta de Clip inválida.");
             using var doc = JsonDocument.Parse(raw); var root = doc.RootElement;
-            // La clave test_ es necesaria, y se comprueba además el comercio Sandbox de la respuesta.
+            // Verificar el entorno del comercio y, en producción, el nombre configurado expresamente.
             var merchant = root.GetProperty("affiliation").GetProperty("merchant_name").GetString();
-            if (merchant is null || !merchant.EndsWith(" SANDBOX", StringComparison.OrdinalIgnoreCase)
+            var comercioValido = merchant is not null && (config.Environment == EntornoClip.Sandbox
+                ? merchant.EndsWith(" SANDBOX", StringComparison.OrdinalIgnoreCase)
+                : !merchant.EndsWith(" SANDBOX", StringComparison.OrdinalIgnoreCase) && merchant == config.MerchantName);
+            if (!comercioValido
                 || root.GetProperty("id").GetGuid() != id || root.GetProperty("currency").GetString() != "MXN")
-                throw new OperacionException(502, "La respuesta no corresponde al pago Sandbox solicitado.");
+                throw new OperacionException(502, "La respuesta no corresponde al pago o comercio de Clip configurado.");
             var estado = root.GetProperty("status").GetString() ?? "";
             var codigo = root.GetProperty("status_detail").GetProperty("code").GetString() ?? "";
             if (estado is not ("approved" or "pending" or "authorized" or "rejected" or "cancelled" or "refunded")

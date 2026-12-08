@@ -12,6 +12,7 @@ public sealed class IntentoPagoClipConfiguration : IEntityTypeConfiguration<Inte
             t.HasCheckConstraint("CK_Clip_Destino", "(\"PedidoId\" IS NOT NULL) <> (\"ReservaId\" IS NOT NULL)");
             t.HasCheckConstraint("CK_Clip_Importe", "\"Importe\" > 0");
             t.HasCheckConstraint("CK_Clip_Estado", "\"Estado\" BETWEEN 0 AND 4");
+            t.HasCheckConstraint("CK_Clip_Entorno", "\"Entorno\" IN (0, 1)");
         });
         b.HasKey(p => p.Id); b.Property(p => p.Id).ValueGeneratedNever();
         b.Property(p => p.Importe).HasPrecision(12, 2);

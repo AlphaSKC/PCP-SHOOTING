@@ -10,6 +10,52 @@ namespace PCP_Shooting.Tests;
 
 public sealed class ClipCheckoutTests
 {
+    [Theory]
+    [InlineData("PCP COMERCIO", true)]
+    [InlineData("PCP SANDBOX", false)]
+    [InlineData("OTRO COMERCIO", false)]
+    public async Task ProduccionExigeComercioConfiguradoYGuardaEntorno(string comercio, bool valido)
+    {
+        using var app = new MercadoPagoApiTests.AppPago(s => s.Configure<ClipSandboxOptions>(o => {
+            o.Enabled = true; o.CheckoutEnabled = true; o.Environment = EntornoClip.Production;
+            o.ApiKey = "production-public-placeholder"; o.SecretKey = "private-test"; o.MerchantName = "PCP COMERCIO";
+        }));
+        var reserva = app.Reserva(false); var intento = Guid.NewGuid(); var remoto = Guid.NewGuid();
+        app.Handler.Responder = _ => MercadoPagoApiTests.AppPago.Json(new { id = remoto, amount = 100, currency = "MXN", external_reference = intento.ToString(),
+            status = "approved", status_detail = new { code = "AP-PAI01" }, affiliation = new { merchant_name = comercio } });
+        using var cliente = app.Cliente("cliente");
+        var response = await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/checkout/clip", new {
+            idOperacion = intento, cardToken = Guid.NewGuid(), email = "cliente@example.test", telefono = "5555555555", entorno = "Production"
+        });
+        Assert.Equal(valido ? HttpStatusCode.OK : HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal(EntornoClip.Production, app.Leer(db => db.IntentosPagoClip.Single().Entorno));
+        Assert.Equal(valido, app.Leer(db => db.ReservasWeb.Single().PagoConfirmadoEnUtc != null));
+    }
+
+    [Fact]
+    public async Task NuncaConsultaUnIntentoConCredencialesDeOtroEntorno()
+    {
+        using var app = App(); var reserva = app.Reserva(false); var intento = Guid.NewGuid(); var remoto = Guid.NewGuid();
+        app.Handler.Responder = _ => Respuesta(remoto, intento, false);
+        using var cliente = app.Cliente("cliente");
+        (await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/checkout/clip", Datos(intento))).EnsureSuccessStatusCode();
+        app.Leer(db => { db.IntentosPagoClip.Single().Entorno = EntornoClip.Production; return db.SaveChanges(); });
+        var llamadas = app.Handler.Llamadas;
+        Assert.Equal(HttpStatusCode.Conflict, (await cliente.GetAsync($"/api/pagos/clip/{intento}")).StatusCode);
+        Assert.Equal(llamadas, app.Handler.Llamadas);
+    }
+
+    [Fact]
+    public async Task EntornoEquivocadoNoCreaIntentosNiContactaProveedor()
+    {
+        using var app = App(); var reserva = app.Reserva(false); using var cliente = app.Cliente("cliente");
+        var response = await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/checkout/clip", new {
+            idOperacion = Guid.NewGuid(), cardToken = Guid.NewGuid(), email = "cliente@example.test", telefono = "5555555555", entorno = "Production"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); Assert.Equal(0, app.Handler.Llamadas);
+        Assert.Equal(0, app.Leer(db => db.IntentosPagoClip.Count()));
+    }
+
     private static MercadoPagoApiTests.AppPago App() => new(s => s.Configure<ClipSandboxOptions>(o => {
         o.Enabled = true; o.CheckoutEnabled = true; o.ApiKey = "test_public"; o.SecretKey = "private-test";
     }));

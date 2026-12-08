@@ -16,6 +16,7 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class CrearPagoClip
 {
+    public EntornoClip Entorno { get; set; } = EntornoClip.Sandbox;
     public Guid IdOperacion { get; set; }
     [Required, RegularExpression(@"^[a-fA-F0-9-]{36}$")] public string CardToken { get; set; } = "";
     [Required, EmailAddress, StringLength(254)] public string Email { get; set; } = "";
@@ -24,22 +25,21 @@ public sealed class CrearPagoClip
 public sealed record EstadoPagoClip(Guid Id, Guid? PaymentId, decimal Importe, string Estado, string Codigo,
     string? AutenticacionUrl, bool Aplicado, bool RequiereRevision);
 
-/// <summary>Solo Sandbox. Conserva un intento durable antes del único POST al proveedor.</summary>
+/// <summary>Conserva un intento durable y su entorno antes del único POST al proveedor.</summary>
 public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesPersistence tx,
     IHttpClientFactory clients, IOptions<ClipSandboxOptions> options, ClipSandboxService clip,
     IEscriturasService escrituras, TimeProvider reloj)
 {
     private void Habilitado()
     {
-        if (!options.Value.Enabled || !options.Value.CheckoutEnabled) throw new OperacionException(404, "Checkout Clip de pruebas no habilitado.");
-        if (!options.Value.ApiKey.StartsWith("test_", StringComparison.Ordinal) || options.Value.ApiKey.Any(char.IsWhiteSpace)
-            || options.Value.ApiKey.Contains(':') || string.IsNullOrWhiteSpace(options.Value.SecretKey) || options.Value.SecretKey.Any(char.IsWhiteSpace))
-            throw new OperacionException(503, "Configura las credenciales Sandbox de Clip en el backend.");
+        if (!options.Value.Enabled || !options.Value.CheckoutEnabled) throw new OperacionException(404, "Checkout Clip no habilitado.");
+        options.Value.ValidarCredenciales();
     }
 
     public async Task<EstadoPagoClip> CrearAsync(Guid usuario, string tipo, Guid destino, CrearPagoClip datos, CancellationToken ct)
     {
         Habilitado();
+        if (datos.Entorno != options.Value.Environment) throw new OperacionException(409, "El entorno del checkout no coincide con el backend. Recarga la página antes de pagar.");
         if (tipo is not ("pedidos" or "reservas") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
             throw new OperacionException(400, "Destino, operación o token de Clip inválidos.");
         Validator.ValidateObject(datos, new ValidationContext(datos), true);
@@ -47,7 +47,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         var creado = await tx.EjecutarAsync(async () => {
             var anterior = await db.IntentosPagoClip.SingleOrDefaultAsync(i => i.Id == datos.IdOperacion, ct);
             if (anterior is not null) {
-                if (anterior.UsuarioId != usuario || anterior.PedidoId != (tipo == "pedidos" ? destino : (Guid?)null)
+                if (anterior.Entorno != options.Value.Environment || anterior.UsuarioId != usuario || anterior.PedidoId != (tipo == "pedidos" ? destino : (Guid?)null)
                     || anterior.ReservaId != (tipo == "reservas" ? destino : (Guid?)null) || anterior.SolicitudHash != hash)
                     throw new OperacionException(409, "El IdOperacion ya pertenece a otro intento de pago.");
                 return false;
@@ -85,6 +85,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
             if (await db.IntentosPagoClip.AnyAsync(i => (tipo == "pedidos" ? i.PedidoId == destino : i.ReservaId == destino) && i.Estado != EstadoIntentoClip.Rechazado, ct))
                 throw new OperacionException(409, "Existe un intento de Clip; consulta su resultado antes de volver a pagar.");
             db.IntentosPagoClip.Add(new IntentoPagoClip { Id = datos.IdOperacion, UsuarioId = usuario,
+                Entorno = options.Value.Environment,
                 PedidoId = tipo == "pedidos" ? destino : null, ReservaId = tipo == "reservas" ? destino : null,
                 Importe = total, SolicitudHash = hash, CreadoEnUtc = reloj.GetUtcNow().UtcDateTime });
             return true;
@@ -95,9 +96,9 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.payclip.com/payments");
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(options.Value.ApiKey + ":" + options.Value.SecretKey)));
             request.Content = JsonContent.Create(new {
-                amount = intento.Importe, currency = "MXN", description = "PCP Shooting - " + tipo + " Sandbox",
+                amount = intento.Importe, currency = "MXN", description = "PCP Shooting - " + tipo,
                 external_reference = intento.Id.ToString("D"), payment_method = new { token = datos.CardToken },
-                customer = new { email = datos.Email, phone = datos.Telefono }, prevention_data = new { request_3ds = true }
+                customer = new { email = datos.Email, phone = datos.Telefono }
             });
             using var response = await clients.CreateClient("ClipSandbox").SendAsync(request, ct);
             if (!response.IsSuccessStatusCode) throw new OperacionException(502, "Clip no confirmó la creación del pago. No vuelvas a pagar; consulta el intento o solicita su revisión.");
@@ -138,6 +139,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         Habilitado();
         var intento = await db.IntentosPagoClip.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id && (administrador || i.UsuarioId == usuario), ct)
             ?? throw new OperacionException(404, "Intento de Clip inexistente.");
+        if (intento.Entorno != options.Value.Environment) throw new OperacionException(409, "El intento pertenece a otro entorno de Clip.");
         if (intento.Estado == EstadoIntentoClip.Rechazado || intento.AplicadoEnUtc != null) return Resultado(intento);
         var remoteId = recuperarPaymentId ?? intento.PaymentId;
         if (recuperarPaymentId.HasValue && (!administrador || (intento.PaymentId.HasValue && intento.PaymentId != recuperarPaymentId)))
@@ -148,7 +150,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
             var actual = await db.IntentosPagoClip.SingleAsync(i => i.Id == id, ct);
             actual.UltimaConsultaEnUtc = reloj.GetUtcNow().UtcDateTime; return true;
         }, ct);
-        var remoto = await clip.ConsultarAsync(remoteId.Value, ct);
+        var remoto = await clip.ConsultarPagoAsync(remoteId.Value, ct);
         if (remoto.Importe != intento.Importe || remoto.Moneda != "MXN" || remoto.ReferenciaExterna != intento.Id.ToString("D"))
             throw new OperacionException(502, "El pago de Clip no coincide en importe, moneda o referencia con este intento.");
         await tx.EjecutarAsync(async () => {
