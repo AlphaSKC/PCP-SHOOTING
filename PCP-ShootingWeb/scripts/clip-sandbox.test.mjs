@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sandboxEnabled, publicKeyError, tokenId, tokenError } from '../src/features/clipSandbox/safety.ts';
+import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage } from '../src/features/clipSandbox/safety.ts';
+
+test('3DS rechaza destinos ajenos y mensajes de otro iframe o pago', () => {
+  assert.equal(threeDsUrl('https://3ds.payclip.com?transaction=test'), 'https://3ds.payclip.com/?transaction=test');
+  for (const url of ['http://3ds.payclip.com', 'https://3ds.payclip.com.evil.test', 'https://user@3ds.payclip.com', 'https://3ds.payclip.com:444']) assert.equal(threeDsUrl(url), null);
+  const frame = {}; const event = { origin: 'https://3ds.payclip.com', source: frame, data: { paymentId: 'expected' } };
+  assert.equal(validThreeDsMessage(event, frame, 'expected'), true);
+  assert.equal(validThreeDsMessage({ ...event, source: {} }, frame, 'expected'), false);
+  assert.equal(validThreeDsMessage({ ...event, origin: 'https://evil.test' }, frame, 'expected'), false);
+  assert.equal(validThreeDsMessage(event, frame, 'other'), false);
+});
 
 test('producción nunca incluye Sandbox, ni con la bandera encendida', () => {
   assert.equal(sandboxEnabled('true', 'build', 'production'), false);

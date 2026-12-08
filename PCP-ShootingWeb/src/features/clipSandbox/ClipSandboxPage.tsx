@@ -3,6 +3,7 @@ import { Button, ButtonAnchor } from '@/components/ui/Button';
 import { loadClipSdk, type ClipCard } from './sdk';
 import { publicKeyError, tokenError, tokenId } from './safety';
 import styles from './ClipSandboxPage.module.css';
+import ClipPaymentCheck from './ClipPaymentCheck';
 
 const KEY = import.meta.env.VITE_CLIP_SANDBOX_PUBLIC_KEY ?? '';
 const HOST_ID = 'clip-sandbox-checkout';
@@ -143,6 +144,7 @@ export default function ClipSandboxPage() {
           <p className={styles.note}>Consulta en Clip el vencimiento y CVV de cada tarjeta de prueba; aquí no se asumen valores.</p>
         </section>
       </div>
+      <ClipPaymentCheck />
     </main>
   );
 }

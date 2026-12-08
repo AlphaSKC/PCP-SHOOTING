@@ -1,4 +1,6 @@
 .page { max-width: 1160px; padding: 32px; margin: 0 auto; }
+.threeDs { width: 100%; height: 680px; border: 1px solid var(--color-border-input); margin-top: 16px; background: white; }
+.columns + .panel { margin-top: 24px; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--color-border-input); }
 .brand { font-weight: 700; letter-spacing: .08em; }
 .environment { font-size: 14px; color: var(--color-muted); }

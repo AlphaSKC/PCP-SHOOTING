@@ -31,3 +31,16 @@ export function tokenError(error: unknown): string {
   // El mensaje/detail crudo del proveedor no se imprime: puede contener información introducida.
   return `No se pudo generar el token${code}. Revisa los campos del formulario y que la tarjeta y la clave sean de Sandbox.`;
 }
+
+export function threeDsUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.origin === 'https://3ds.payclip.com' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+
+/** El mensaje solo permite volver a consultar la API; jamás confirma un cobro. */
+export function validThreeDsMessage(event: { origin: string; source: unknown; data: unknown }, frame: unknown, paymentId: string): boolean {
+  return Boolean(frame) && event.source === frame && event.origin === 'https://3ds.payclip.com'
+    && typeof event.data === 'object' && event.data !== null && 'paymentId' in event.data && event.data.paymentId === paymentId;
+}
