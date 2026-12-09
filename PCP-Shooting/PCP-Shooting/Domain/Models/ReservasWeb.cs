@@ -12,6 +12,7 @@ public sealed class CrearReservaWeb
 }
 public sealed class ParticipanteReservaDatos
 {
+    [Range(1, int.MaxValue)] public int CantidadPaquetes { get; init; } = 1;
     public Guid LineaId { get; init; }
     [Required, StringLength(150)] public required string Nombre { get; init; }
     [Required] public DateOnly? Nacimiento { get; init; }
@@ -21,7 +22,7 @@ public sealed class ParticipanteReservaDatos
 [JsonConverter(typeof(JsonStringEnumConverter<EstadoReservaWeb>))]
 public enum EstadoReservaWeb { PendientePago = 0, Vencida = 1, Pagada = 2 }
 public sealed record ParticipanteReservaConsulta(Guid LineaId, string Nombre, DateOnly Nacimiento, string? TutorNombre, DateOnly? TutorNacimiento,
-    int NumeroLinea, string NombreLinea, Guid? ClientePersonaId = null, string? NumeroCliente = null);
+    int NumeroLinea, string NombreLinea, Guid? ClientePersonaId = null, string? NumeroCliente = null, int CantidadPaquetes = 1);
 public sealed record ConsumoReservaConsulta(Guid ProductoId, string Sku, string Nombre, int CantidadPorPersona, int CantidadTotal);
 public sealed record ReservaWebResumen(Guid Id, Guid? ApartadoId, string NombrePaquete, DateTime InicioUtc, DateTime VencePagoEnUtc, decimal Total, EstadoReservaWeb Estado,
     int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente);

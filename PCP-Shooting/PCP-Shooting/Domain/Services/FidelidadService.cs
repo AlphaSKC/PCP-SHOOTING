@@ -7,17 +7,22 @@ using PCP_Shooting.Domain.Models;
 using PCP_Shooting.Persistence;
 using PCP_Shooting.Persistence.Interfaces;
 using PCP_Shooting.Persistence.Models;
+using Microsoft.Extensions.Options;
 
 namespace PCP_Shooting.Domain.Services;
 
-public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj,IResponsivasReserva responsivas) : IFidelidadService
+public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj,IResponsivasReserva responsivas,
+    IOptions<SellosPaquetesOptions>? sellosPaquetes = null) : IFidelidadService
 {
+    private bool ModoPaquetes => sellosPaquetes?.Value.ModoPaquetes == true || sellosPaquetes?.Value.Habilitado == true;
+    private void ExigirModoAnterior() => Exigir(!ModoPaquetes, 409, "El programa por paquetes está seleccionado; no se admiten ajustes o canjes del sistema anterior.");
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     public async Task<ConfiguracionFidelidadConsulta> ConfiguracionAsync(Guid actor,CancellationToken ct)
     {await Autorizar(actor,false,ct);return Dto(await Config(ct));}
 
     public async Task<ConfiguracionFidelidadConsulta> GuardarConfiguracionAsync(Guid actor,GuardarConfiguracionFidelidad datos,CancellationToken ct)
     {
+        ExigirModoAnterior();
         Validator.ValidateObject(datos,new(datos),true);
         try{return await tx.EjecutarAsync(async()=>
         {
@@ -39,6 +44,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
 
     public async Task<TarjetaFidelidadConsulta> AjustarAsync(Guid actor,Guid usuario,AjustarFidelidad datos,CancellationToken ct)
     {
+        ExigirModoAnterior();
         Validator.ValidateObject(datos,new(datos),true);
         Exigir(datos.IdOperacion!=Guid.Empty && datos.Cambio!=0 && datos.Motivo.Trim().Length>=3,400,"Indica operación válida, cambio distinto de cero y motivo de al menos tres caracteres.");
         var hash=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new{usuario,datos.Cambio,motivo=datos.Motivo.Trim()},Json)));
@@ -64,6 +70,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
 
     public async Task RegistrarVisitaAsync(Guid actor,ReservaWeb reserva,CancellationToken ct)
     {
+        if (ModoPaquetes) return;
         await Autorizar(actor,true,ct);
         Exigir(reserva.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada,409,"La reserva todavía no está utilizada.");
         if(!await db.PerfilesUsuario.AnyAsync(p=>p.Id==reserva.UsuarioId && p.Rol==RolUsuario.Cliente,ct))return;
@@ -87,6 +94,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
 
     public async Task<TarjetaFidelidadConsulta> CanjearAsync(Guid actor,Guid usuario,CanjearFidelidad datos,CancellationToken ct)
     {
+        ExigirModoAnterior();
         Exigir(datos.IdOperacion!=Guid.Empty,400,"Se requiere un IdOperacion válido.");
         var hash=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new{usuario,accion="canje"},Json)));
         try{return await tx.EjecutarAsync(async()=>
@@ -134,7 +142,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
         var t=await db.Set<TarjetaFidelidad>().AsNoTracking().SingleOrDefaultAsync(t=>t.Id==usuario,ct);
         var historial=await db.Set<MovimientoFidelidad>().AsNoTracking().Where(m=>m.UsuarioId==usuario).OrderByDescending(m=>m.Secuencia).Take(20)
             .Select(m=>new MovimientoFidelidadConsulta(m.Id,m.Tipo,m.FechaUtc,m.ReservaId,null,m.Cambio,m.Motivo,operativa?(Guid?)m.ActorId:null)).ToListAsync(ct);
-        return new(cfg.Activa,cfg.VisitasRequeridas,cfg.Recompensa,t?.Sellos??0,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null,ct),t?.TotalVisitas??0,historial,responsivas.Disponible,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId!=null,ct));
+        return new(cfg.Activa && !ModoPaquetes,cfg.VisitasRequeridas,cfg.Recompensa,t?.Sellos??0,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null,ct),t?.TotalVisitas??0,historial,responsivas.Disponible && !ModoPaquetes,ModoPaquetes ? 0 : await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId!=null,ct));
     }
     private Task<ConfiguracionFidelidad> Config(CancellationToken ct)=>db.Set<ConfiguracionFidelidad>().SingleAsync(ct);
     private async Task Autorizar(Guid actor,bool recepcion,CancellationToken ct)
@@ -145,6 +153,6 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
         Exigir(p is not null,404,"Cliente inexistente.");Exigir(!activo || p!.Activo,409,"El cliente está inactivo.");
     }
     private DateTime Ahora()=>reloj.GetUtcNow().UtcDateTime;
-    private static ConfiguracionFidelidadConsulta Dto(ConfiguracionFidelidad c)=>new(c.Activa,c.VisitasRequeridas,c.Recompensa,c.Version,c.ActualizadoEnUtc);
+    private ConfiguracionFidelidadConsulta Dto(ConfiguracionFidelidad c)=>new(c.Activa && !ModoPaquetes,c.VisitasRequeridas,c.Recompensa,c.Version,c.ActualizadoEnUtc);
     private static void Exigir(bool condicion,int status,string mensaje){if(!condicion)throw new OperacionException(status,mensaje);}
 }

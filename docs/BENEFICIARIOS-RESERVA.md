@@ -4,7 +4,7 @@
 
 Cada participante de una reserva puede vincularse a una **ClientePersona** mediante su matrícula permanente de nueve dígitos: comprador, otro adulto registrado o menor vinculado al tutor titular. El pagador sigue siendo `ReservaWeb.UsuarioId`; la matrícula elegida no cambia la cuenta que paga ni da acceso a esa cuenta.
 
-Este bloque añade la asignación del paquete que ya corresponde a cada participante según el modelo actual. **No cambia precios, cantidades de paquetes, líneas, horarios, apartados ni consumibles.** Comprar varias unidades para una misma persona y el libro de sellos por unidad quedan para la siguiente adaptación; no se simulan paquetes extra ocupando líneas ficticias.
+F32.3.2 añadió el vínculo de identidad sin cambiar precios/cantidades. **Actualización 9 dic, F32.3.3:** se permiten varias unidades por participante y cantidad opcional en el PUT; el servidor recalcula importe/consumibles antes de pagar. Omitir la cantidad conserva la actual. [Contrato de unidades y confirmación de cotización](UNIDADES-PAQUETES.md). No se crean líneas u horarios extra. El libro de sellos sigue pendiente.
 
 No se generan sellos, tarjetas para menores ni recompensas. La fidelidad anterior no se ha sustituido ni habilitado; siguen pendientes los siguientes bloques de F32.3 y la responsiva oficial para admisión. Frontend sin cambios: Thiago debe integrar la selección en el paso existente de participantes.
 
@@ -87,4 +87,4 @@ Pruebas HTTP: titular, otro adulto, adulto anterior sin nacimiento, fecha incomp
 
 Verificado: **672 pruebas locales aprobadas**, 89 PostgreSQL omitidas en la suite general; **dos pruebas PostgreSQL aprobadas por separado** (módulo nuevo y regresión de reservas). EF sin cambios de modelo pendientes; revisión independiente sin hallazgos P1/P2. No se hicieron asignaciones ni cobros a clientes reales.
 
-Pendiente después de este bloque: integración frontend, compras/unidades por beneficiario, libro de sellos con vencimiento individual, acreditación por pago, eliminación del sello anterior por QR y recompensa/canje nuevo. El paquete básico 30, lanzamiento/transición y vigencia de premios siguen en las definiciones abiertas correspondientes.
+Unidades por beneficiario implementadas en F32.3.3, por integrar en frontend. Pendientes libro de sellos con vencimiento individual, acreditación por pago, eliminación del sello anterior por QR y recompensa/canje nuevo. El paquete básico 30, lanzamiento/transición y vigencia de premios siguen en las definiciones abiertas correspondientes.

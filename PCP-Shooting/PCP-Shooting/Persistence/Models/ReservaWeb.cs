@@ -54,6 +54,8 @@ public sealed class OperacionAsistencia
 
 public sealed class PagoReserva
 {
+    public bool EsPrueba { get; set; } = true;
+    public bool AcreditaSellosPaquetes { get; set; }
     public bool EsClip { get; set; }
     public bool ConciliacionEnCurso { get; set; }
     public DateTime? UltimaConciliacionEnUtc { get; set; }
@@ -72,6 +74,7 @@ public sealed class PagoReserva
 
 public sealed class ParticipanteReserva
 {
+    public int CantidadPaquetes { get; set; } = 1;
     public Guid? ClientePersonaId { get; set; }
     public string? NumeroCliente { get; set; }
     public Guid Id { get; set; }

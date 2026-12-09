@@ -8,10 +8,12 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 
 | Documento | Contenido |
 | --- | --- |
+| [Sellos por paquetes · F32.3.4](SELLOS-PAQUETES.md) | Crédito por pago y beneficiario, vencimiento individual, consultas privadas y configuración apagada; premios y canje pendientes. |
 | [Roadmap compartido](ROADMAP.md) | Estado de backend/frontend, siguiente bloque, dependencias y pendientes del cliente. |
 | [Clip Sandbox · tokenización temporal](CLIP-SANDBOX.md) | Página Preview de tokenización, consulta administrativa de pagos Sandbox y validación 3DS; variables públicas/privadas y límites de alcance. No crea cargos ni sustituye Mercado Pago. |
 | [Clip · checkout y entornos](CLIP-CHECKOUT.md) | Pago directo con tarjeta y confirmación automática; intentos durables y configuración Sandbox/Production. Producción no activada ni validada con dinero real. |
 | [Beneficiarios de reservas · F32.3.2](BENEFICIARIOS-RESERVA.md) | Matrícula por participante antes del pago, menores del tutor, snapshots y reintentos; frontend y sellos nuevos pendientes. |
+| [Unidades por beneficiario · F32.3.3](UNIDADES-PAQUETES.md) | Varias unidades por participante, cálculo de importes/consumibles y confirmación de cotización antes de cobrar; frontend de selección pendiente. |
 | [Llegadas, ausencias y fidelidad](LLEGADAS.md) | R06.1/R06.2: QR, consulta manual, utilización, consumo único y F32.2; admisión bloqueada hasta responsivas R06.3. |
 | [Historial y reportes de reservas](REPORTES-RESERVAS.md) | R08: asistencia separada del pago, filtro, indicadores sobre todo el conjunto y CSV; publicación/integración pendientes. |
 | [Respuestas del cliente · 27 nov](DEFINICIONES-CLIENTE-2026-11-27.md) | Reglas confirmadas de CARTAQ, responsivas, eventos y alimentos; dudas restantes y acceso a Mercado Pago. |

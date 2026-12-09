@@ -1,8 +1,8 @@
-# F32 · Tarjeta de fidelidad · actualizado 3 dic 2026
+# F32 · Tarjeta de fidelidad · actualizado 9 dic 2026
 
 ## Definiciones nuevas · 3 dic 2026 · pendientes de implementación
 
-**Avance F32.3.1/F32.3.2:** identidad personal, matrículas aleatorias permanentes de nueve dígitos y menores implementados; [identidad](CLIENTES-PERSONAS.md). F32.3.2 añade asignación de beneficiarios por participante antes del pago, lote con versión y recibo idempotente; [contrato de asignación](BENEFICIARIOS-RESERVA.md). Pendiente publicar e integrar la selección por Thiago. No crea todavía sellos ni recompensas; las compras de varias unidades por persona y el libro de fidelidad quedan para siguientes bloques.
+**Avance F32.3.1–F32.3.4:** identidad, beneficiarios, unidades y [sellos individuales por pago](SELLOS-PAQUETES.md) implementados en backend. Nuevo programa apagado por defecto. ModoPaquetes impide sellos y canjes anteriores por QR; no hay premios ni canje nuevo todavía. Integración frontend por Thiago.
 
 **Estas definiciones sustituyen las reglas de visita/QR, máximo diario y ausencia de caducidad descritas para la implementación del 2 dic. El código todavía conserva ese comportamiento anterior: no considerar completada la adaptación por esta actualización documental.**
 
@@ -25,7 +25,7 @@ Para completar diez sellos, la propuesta operativa es consumir primero los vigen
 
 ### Trabajo pendiente · F32.3
 
-Identidad, menores y matrículas implementados en F32.3.1. Asignación y persistencia por participante implementadas en F32.3.2, sin cambiar cantidades/precios del modelo de reserva. Pendientes compras/unidades por beneficiario, libro de sellos con obtención/vencimiento/consumo individual, acreditación desde pago confirmado, recompensa básica 30 y canje inmediato. Retirar sello por visita/QR y máximo diario al sustituir el flujo, sin duplicar créditos desde pago y llegada. Falta identificar paquete básico 30, lanzamiento y transición de tarjetas antes de habilitarlo. Frontend sin modificaciones; integrar con [BENEFICIARIOS-RESERVA.md](BENEFICIARIOS-RESERVA.md).
+Identidad, asignación, unidades y libro de sellos implementados en F32.3.1–F32.3.4. Quedan recompensa básica 30 y canje inmediato, definición de paquete, lanzamiento/transición y vigencia de premios. El libro conserva cantidades y vencimientos por obtención; no migra tarjetas ni acredita pagos anteriores. [Contrato y configuración](SELLOS-PAQUETES.md).
 
 ## Estado implementado al 2 dic · referencia del código actual
 

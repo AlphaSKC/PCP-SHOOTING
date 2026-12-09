@@ -101,6 +101,7 @@ export function createHold(input: { operationId: string; packageId: string; date
 export type Participant = { laneId: string; name: string; birth: string; tutorName: string; tutorBirth: string };
 
 export type ApiReservation = {
+  versionBeneficiarios?: string;
   id: string;
   apartadoId: string;
   paqueteId: string;

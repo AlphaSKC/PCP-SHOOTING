@@ -39,6 +39,8 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
     }
     public void Configure(EntityTypeBuilder<ParticipanteReserva> e)
     {
+        e.Property(p => p.CantidadPaquetes).HasDefaultValue(1);
+        e.ToTable(t => t.HasCheckConstraint("CK_Participante_Unidades", "\"CantidadPaquetes\" >= 1"));
         e.HasKey(p => p.Id);
         e.HasOne(p => p.Reserva).WithMany(r => r.Participantes).HasForeignKey(p => p.ReservaId);
         e.HasOne(p => p.Linea).WithMany().HasForeignKey(p => p.LineaId);
