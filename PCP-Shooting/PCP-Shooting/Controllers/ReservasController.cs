@@ -19,11 +19,11 @@ public sealed class ReservasController(IReservasWebService reservas, IUsuariosSe
     }
 
     [HttpPost("{id:guid}/checkout")]
-    public async Task<ActionResult<CheckoutMercadoPago>> CrearCheckout(Guid id, [FromServices] IMercadoPagoService mercadoPago, CancellationToken ct)
+    public async Task<ActionResult<CheckoutMercadoPago>> CrearCheckout(Guid id, [FromServices] IMercadoPagoService mercadoPago, CancellationToken ct, [FromQuery] Guid? versionReserva = null, [FromQuery] decimal? importeEsperado = null)
     {
         var usuario = usuarios.ObtenerActual(User);
         if (usuario is null) return Unauthorized();
-        return Ok(await mercadoPago.CrearCheckoutReservaAsync(usuario.Id, id, ct));
+        return Ok(await mercadoPago.CrearCheckoutReservaAsync(usuario.Id, id, ct, versionReserva, importeEsperado));
     }
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ReservaWebConsulta>> Consultar(Guid id, CancellationToken ct)
@@ -70,6 +70,6 @@ public sealed class ReservasController(IReservasWebService reservas, IUsuariosSe
     }
 
     [HttpPost("administracion/{id:guid}/checkout"), Authorize(Policy = "OperacionReservas")]
-    public async Task<ActionResult<CheckoutMercadoPago>> CrearCheckoutMostrador(Guid id, [FromServices] IMercadoPagoService mercadoPago, CancellationToken ct) =>
-        Ok(await mercadoPago.CrearCheckoutReservaMostradorAsync(id, ct));
+    public async Task<ActionResult<CheckoutMercadoPago>> CrearCheckoutMostrador(Guid id, [FromServices] IMercadoPagoService mercadoPago, CancellationToken ct, [FromQuery] Guid? versionReserva = null, [FromQuery] decimal? importeEsperado = null) =>
+        Ok(await mercadoPago.CrearCheckoutReservaMostradorAsync(id, ct, versionReserva, importeEsperado));
 }

@@ -43,6 +43,9 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(beneficiarios, db.Model)) {
             await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
         }
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new UnidadesPaquetesReserva().UpOperations, db.Model)) {
+            await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
+        }
         await db.Database.CloseConnectionAsync();
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"IntentosPagoClip\" ADD CONSTRAINT \"FK_IntentosPagoClip_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"OperacionesBeneficiariosReserva\" ADD CONSTRAINT \"FK_OperacionesBeneficiariosReserva_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");

@@ -1,5 +1,11 @@
 # Ampliaciones para frontend
 
+## F32.3.3 · Varias unidades por participante · 9 dic 2026
+
+Backend en `dev`: `cantidadPaquetes` por participante en creación web/mostrador (default uno), campo opcional en PUT de beneficiarios (omitir conserva), y cantidad devuelta en detalles/asignaciones. Unidades multiplican precio/consumos en servidor sin aumentar personas, líneas ni duración. [Contrato completo](UNIDADES-PAQUETES.md).
+
+Thiago debe añadir la selección en el paso existente, guardar y recargar total/`versionBeneficiarios` antes de pagar. Clip ya manda `importeEsperado` y `versionReserva`; Mercado Pago propio/mostrador recibe esos valores por query. Son obligatorios para reservas con unidades múltiples o beneficiarios asignados; un importe o versión anterior devuelve 409 sin crear cargo. Ante resultado ambiguo no reenviar cobro. No se generan todavía sellos.
+
 ## F32.3.2 · Beneficiarios de paquetes en reservas · 8 dic 2026
 
 Backend implementado desde `dev`; frontend sin cambios. Detalles propio y administrativo agregan `versionBeneficiarios` y, por participante, `clientePersonaId`/`numeroCliente` nullable. GET/PUT `/api/reservas/{id}/beneficiarios` para titular y `/api/reservas/administracion/{id}/beneficiarios` para Administrador/Recepción. PUT exige lote completo por línea con matrícula de nueve dígitos, versión e idOperacion. Menores solo del tutor titular; no se permite reasignar después de iniciar pago. [Contrato completo](BENEFICIARIOS-RESERVA.md).

@@ -86,22 +86,22 @@ public sealed class MercadoPagoService(
         }
     }
 
-    public async Task<CheckoutMercadoPago> CrearCheckoutReservaAsync(Guid usuarioId, Guid reservaId, CancellationToken ct)
+    public async Task<CheckoutMercadoPago> CrearCheckoutReservaAsync(Guid usuarioId, Guid reservaId, CancellationToken ct, Guid? versionReserva = null, decimal? importeEsperado = null)
     {
         var reserva = await db.ReservasWeb.AsNoTracking().Include(r => r.Participantes)
             .SingleOrDefaultAsync(r => r.Id == reservaId && r.UsuarioId == usuarioId, ct)
             ?? throw new OperacionException(404, "Reserva inexistente.");
-        return await CrearCheckoutReservaInternoAsync(reserva, ct);
+        return await CrearCheckoutReservaInternoAsync(reserva, ct, versionReserva, importeEsperado);
     }
 
-    public async Task<CheckoutMercadoPago> CrearCheckoutReservaMostradorAsync(Guid reservaId, CancellationToken ct)
+    public async Task<CheckoutMercadoPago> CrearCheckoutReservaMostradorAsync(Guid reservaId, CancellationToken ct, Guid? versionReserva = null, decimal? importeEsperado = null)
     {
         var reserva = await db.ReservasWeb.AsNoTracking().Include(r => r.Participantes)
             .SingleOrDefaultAsync(r => r.Id == reservaId, ct) ?? throw new OperacionException(404, "Reserva inexistente.");
-        return await CrearCheckoutReservaInternoAsync(reserva, ct);
+        return await CrearCheckoutReservaInternoAsync(reserva, ct, versionReserva, importeEsperado);
     }
 
-    private async Task<CheckoutMercadoPago> CrearCheckoutReservaInternoAsync(ReservaWeb reserva, CancellationToken ct)
+    private async Task<CheckoutMercadoPago> CrearCheckoutReservaInternoAsync(ReservaWeb reserva, CancellationToken ct, Guid? versionReserva, decimal? importeEsperado)
     {
         if (reserva.PagoConfirmadoEnUtc is not null) throw new OperacionException(409, "La reserva ya está pagada.");
         var existing = await db.PagosReserva.AsNoTracking().SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
@@ -111,7 +111,7 @@ public sealed class MercadoPagoService(
             if (existing.Estado == EstadoPago.Rechazado && reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime)
                 throw new OperacionException(409, "El plazo para iniciar un nuevo intento de pago venció.");
             if (existing.PreferenciaMercadoPagoId is not null && existing.CheckoutUrl is not null)
-                return await ReabrirReservaAsync(existing.Id, ct);
+                return await ReabrirReservaAsync(existing.Id, ct, versionReserva, importeEsperado);
             if (existing.Estado != EstadoPago.Rechazado)
                 throw new OperacionException(409, "La creación del checkout sigue en proceso; vuelve a intentarlo en unos segundos.");
         }
@@ -119,7 +119,8 @@ public sealed class MercadoPagoService(
         if (reserva.VencePagoEnUtc <= inicioIntentoUtc) throw new OperacionException(409, "El plazo para iniciar el pago venció.");
         var (intento, crearPreferencia) = await transacciones.EjecutarAsync<(Guid Id, bool CrearPreferencia)>(async () =>
         {
-            var actual = await db.ReservasWeb.SingleAsync(r => r.Id == reserva.Id, ct);
+            var actual = await db.ReservasWeb.Include(r => r.Participantes).SingleAsync(r => r.Id == reserva.Id, ct);
+            UnidadesReserva.ValidarCotizacion(actual, versionReserva, importeEsperado);
             var otro = await db.PagosReserva.SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
             if (otro is not null)
             {
@@ -140,7 +141,7 @@ public sealed class MercadoPagoService(
             {
                 Id = Guid.NewGuid(),
                 ReservaId = reserva.Id,
-                Importe = reserva.Total,
+                Importe = actual.Total,
                 Estado = EstadoPago.Pendiente,
                 CreadoEnUtc = inicioIntentoUtc
             };
@@ -154,14 +155,15 @@ public sealed class MercadoPagoService(
                 throw new OperacionException(409, "La creación del checkout sigue en proceso; vuelve a intentarlo en unos segundos.");
             return new(existente.Id, existente.PreferenciaMercadoPagoId, existente.CheckoutUrl, existente.Importe, existente.Estado.ToString());
         }
-        var pagoExistente = await db.PagosReserva.AsNoTracking().SingleAsync(p => p.Id == intento, ct);
+        var pagoExistente = await db.PagosReserva.AsNoTracking().Include(p => p.Reserva).ThenInclude(r => r.Participantes).SingleAsync(p => p.Id == intento, ct);
         if (pagoExistente.PreferenciaMercadoPagoId is not null && pagoExistente.CheckoutUrl is not null)
             return new(pagoExistente.Id, pagoExistente.PreferenciaMercadoPagoId, pagoExistente.CheckoutUrl, pagoExistente.Importe, pagoExistente.Estado.ToString());
         var reference = $"reserva:{reserva.Id:D}";
         try
         {
-            var preference = await CrearPreferenciaAsync(reference, reserva.Total,
-                [("Reserva " + reserva.NombrePaquete, reserva.Participantes.Count, reserva.PrecioPorPersona)], ct, restringirMediosPago: true);
+            // El pago ya fijó el importe y congela las unidades: no usar la reserva leída antes de abrir la transacción.
+            var preference = await CrearPreferenciaAsync(reference, pagoExistente.Importe,
+                [("Reserva " + pagoExistente.Reserva.NombrePaquete, UnidadesReserva.Contar(pagoExistente.Reserva.Participantes.Select(p => p.CantidadPaquetes)), pagoExistente.Reserva.PrecioPorPersona)], ct, restringirMediosPago: true);
             return await transacciones.EjecutarAsync<CheckoutMercadoPago>(async () =>
             {
                 var pago = await db.PagosReserva.SingleAsync(p => p.Id == intento, ct);
@@ -192,9 +194,10 @@ public sealed class MercadoPagoService(
         return new CheckoutMercadoPago(pago.Id, pago.PreferenciaMercadoPagoId!, pago.CheckoutUrl!, pago.Importe, pago.Estado.ToString());
     }, ct);
 
-    private Task<CheckoutMercadoPago> ReabrirReservaAsync(Guid pagoId, CancellationToken ct) => transacciones.EjecutarAsync(async () =>
+    private Task<CheckoutMercadoPago> ReabrirReservaAsync(Guid pagoId, CancellationToken ct, Guid? versionReserva, decimal? importeEsperado) => transacciones.EjecutarAsync(async () =>
     {
-        var pago = await db.PagosReserva.Include(p => p.Reserva).SingleAsync(p => p.Id == pagoId, ct);
+        var pago = await db.PagosReserva.Include(p => p.Reserva).ThenInclude(r => r.Participantes).SingleAsync(p => p.Id == pagoId, ct);
+        UnidadesReserva.ValidarCotizacion(pago.Reserva, versionReserva, importeEsperado);
         if (pago.Reserva.PagoConfirmadoEnUtc != null || pago.Estado is EstadoPago.Confirmado or EstadoPago.Cancelado)
             throw new OperacionException(409, "La reserva o pago ya cambió de estado.");
         if (pago.Estado == EstadoPago.Rechazado)

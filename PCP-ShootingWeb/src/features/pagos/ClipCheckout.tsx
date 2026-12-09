@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { apiGet, apiPostQuiet } from '@/lib/api';
+import { apiGet, apiPostQuiet, ApiError } from '@/lib/api';
 import { formatMXN } from '@/lib/format';
 import { loadClipSdk, type ClipCard } from '@/features/clipSandbox/sdk';
 import { publicKeyError, threeDsUrl, tokenId, validThreeDsMessage, checkoutDocumentAllowsClip, shouldPollPayment } from '@/features/clipSandbox/safety';
@@ -11,7 +11,7 @@ type Attempt = { id: string; paymentId: string | null; importe: number; estado: 
 const ENVIRONMENT = __CLIP_ENVIRONMENT__;
 const KEY = import.meta.env.VITE_CLIP_PUBLIC_KEY || (ENVIRONMENT === 'sandbox' ? import.meta.env.VITE_CLIP_SANDBOX_PUBLIC_KEY : '') || '';
 
-export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'reservas' | 'pedidos'; id: string; importe: number; onPaid: () => void }) {
+export default function ClipCheckout({ tipo, id, importe, versionReserva, onPaid }: { tipo: 'reservas' | 'pedidos'; id: string; importe: number; versionReserva?: string; onPaid: () => void }) {
   const { user } = useAuth();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,6 +23,7 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
   const [phone, setPhone] = useState((user?.phone ?? '').replace(/\D/g, '').slice(-10));
   const [needsPhone] = useState(!/^\d{10}$/.test(phone));
   const [cardError, setCardError] = useState('');
+  const [requiresReload, setRequiresReload] = useState(false);
   const [queryError, setQueryError] = useState('');
   const card = useRef<ClipCard | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -53,6 +54,9 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
     if (value) {
       setAttempt(value); setUncertain(false);
       if (value.estado === 'Rechazado') sent.current = false;
+      if (value.estado === 'Rechazado' && value.importe !== importe) {
+        setRequiresReload(true); setReady(false); setCardError('El importe cambió. Actualiza el total antes de volver a pagar.');
+      }
       if (value.aplicado) callback.current();
     } else if (!sent.current) { setAttempt(null); setUncertain(false); }
     else setUncertain(true);
@@ -101,7 +105,7 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
   }, [attempt?.paymentId]);
 
   useEffect(() => {
-    if (!documentAllowsClip || !checked || active || uncertain) return;
+    if (!documentAllowsClip || !checked || active || uncertain || requiresReload) return;
     let cancelled = false; let instance: ClipCard | null = null;
     setReady(false); setCardError('');
     void (async () => {
@@ -118,11 +122,11 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
       if (card.current === instance) card.current = null;
       host.current?.replaceChildren();
     };
-  }, [checked, active, uncertain, formVersion, documentAllowsClip, hostId]);
+  }, [checked, active, uncertain, formVersion, documentAllowsClip, hostId, requiresReload]);
 
   async function pay(event: FormEvent) {
     event.preventDefault();
-    if (locked.current || active || uncertain || !card.current || !ready || !accepted || !/^\d{10}$/.test(phone) || !user) return;
+    if (locked.current || active || uncertain || requiresReload || !card.current || !ready || !accepted || !/^\d{10}$/.test(phone) || !user) return;
     locked.current = true; setBusy(true); setCardError('');
     let timer: number | undefined;
     try {
@@ -135,9 +139,20 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
       window.clearTimeout(timer);
       const controller = new AbortController(); timer = window.setTimeout(() => controller.abort(), 75_000);
       receive(await apiPostQuiet<Attempt>(path, { idOperacion: operation, cardToken: token, email: user.email, telefono: phone,
-        entorno: ENVIRONMENT === 'production' ? 'Production' : 'Sandbox' }, controller.signal));
-    } catch {
+        entorno: ENVIRONMENT === 'production' ? 'Production' : 'Sandbox', importeEsperado: importe,
+        versionReserva: tipo === 'reservas' ? versionReserva : undefined }, controller.signal));
+    } catch (e) {
       if (alive.current) {
+        if (sent.current && e instanceof ApiError && e.status === 409) {
+          try {
+            const controller = new AbortController(); window.clearTimeout(timer); timer = window.setTimeout(() => controller.abort(), 25_000);
+            const existing = await apiGet<Attempt | null>(path, undefined, controller.signal);
+            if (!alive.current) return;
+            if (existing) { receive(existing); return; }
+            // Solo un 204 de la API confirma que no se creó intento: no inferirlo de un timeout o un 409 aislado.
+            sent.current = false; setAttempt(null); setUncertain(false); setReady(false); setRequiresReload(true); setCardError(e.message); return;
+          } catch { /* Resultado ambiguo: mantener bloqueado otro cargo y seguir conciliando. */ }
+        }
         if (sent.current) { setUncertain(true); setQueryError('Estamos verificando el resultado de tu pago. No vuelvas a pagarlo.'); }
         else {
           try { card.current?.unmount?.(); } catch { /* Sin logs de tarjeta. */ }
@@ -151,7 +166,7 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
   return <section className={styles.panel} aria-labelledby={`clip-title-${id}`}>
     <h2 id={`clip-title-${id}`}>Pago seguro</h2>
     {ENVIRONMENT === 'sandbox' && <p className={styles.environment}>Entorno de pruebas · Usa únicamente tarjetas Sandbox.</p>}
-    <p>Total a pagar: <strong>{formatMXN(importe)}</strong></p>
+    <p>Total a pagar: <strong>{formatMXN(attempt?.importe ?? importe)}</strong></p>
     {!checked && !queryError && <p role="status">Preparando tu pago…</p>}
     {queryError && <p className={styles.error} role="status">{queryError}</p>}
     {attempt && <p role="status">{attempt.aplicado ? 'Pago confirmado.' : attempt.requiereRevision ? 'Estamos verificando tu pago. Puedes volver a esta página para ver su confirmación.' : attempt.estado === 'Rechazado' ? 'El pago fue rechazado. Puedes corregir los datos o usar otra tarjeta.' : challenge ? 'Completa la validación de tu banco. Confirmaremos el resultado automáticamente.' : 'Procesando tu pago…'}</p>}
@@ -163,8 +178,8 @@ export default function ClipCheckout({ tipo, id, importe, onPaid }: { tipo: 'res
         {!ready && !cardError && <p role="status">Cargando formulario seguro…</p>}
       </>}
       <div ref={host} id={hostId} />
-      {cardError && <div role="alert"><p className={styles.error}>{cardError}</p><Button variant="secondary" onClick={() => setFormVersion(n => n + 1)}>Reintentar</Button></div>}
-      {ready && !active && !uncertain && <>
+      {cardError && <div role="alert"><p className={styles.error}>{cardError}</p><Button variant="secondary" onClick={() => requiresReload ? window.location.reload() : setFormVersion(n => n + 1)}>{requiresReload ? 'Actualizar total' : 'Reintentar'}</Button></div>}
+      {ready && !active && !uncertain && !requiresReload && <>
         <label className={styles.consent}><input type="checkbox" checked={accepted} disabled={busy} onChange={e => setAccepted(e.target.checked)} />
           Acepto las condiciones de compra: no hay cancelaciones, devoluciones ni reembolsos.</label>
         <Button type="submit" loading={busy} disabled={!accepted || !/^\d{10}$/.test(phone)}>Pagar {formatMXN(importe)}</Button>

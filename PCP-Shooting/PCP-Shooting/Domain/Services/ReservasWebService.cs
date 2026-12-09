@@ -1,6 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PCP_Shooting.Domain.Interfaces;
@@ -37,12 +35,12 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         }
         if (datos.Participantes.Select(p => p.LineaId).Distinct().Count() != datos.Participantes.Count)
             throw new ValidationException("Cada participante debe ocupar una línea distinta.");
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        var hash = UnidadesReserva.HashCreacion(JsonSerializer.Serialize(new
         {
             datos.ApartadoId,
             Participantes = datos.Participantes.OrderBy(p => p.LineaId).Select(p => new { p.LineaId, Nombre = p.Nombre.Trim(), p.Nacimiento,
                 TutorNombre = p.TutorNombre?.Trim(), p.TutorNacimiento })
-        }))));
+        }), datos.Participantes);
         try
         {
             return db.Database.IsRelational() ? await transacciones.EjecutarAsync(() => CrearInterno(usuarioId, datos, hash, ct), ct)
@@ -68,12 +66,12 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             if (participante.LineaId == Guid.Empty || string.IsNullOrWhiteSpace(participante.Nombre))
                 throw new ValidationException("Cada participante requiere nombre y línea.");
         }
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        var hash = UnidadesReserva.HashCreacion(JsonSerializer.Serialize(new
         {
             datos.ClienteId, datos.PaqueteId, datos.Fecha, datos.Hora,
             Participantes = datos.Participantes.OrderBy(p => p.LineaId).Select(p => new { p.LineaId, Nombre = p.Nombre.Trim(), p.Nacimiento,
                 TutorNombre = p.TutorNombre?.Trim(), p.TutorNacimiento })
-        }))));
+        }), datos.Participantes);
         try
         {
             return db.Database.IsRelational()
@@ -142,8 +140,8 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         if (!paquete.Activo || !(paquete.PrecioPorPersona > 0) || paquete.Consumibles.Any(c => !c.Producto.Activo ||
                 c.Producto.Categoria != CategoriaProducto.Consumible || c.Producto.EsVendible))
             throw new OperacionException(409, "El paquete no está disponible para reservar.");
-        var total = paquete.PrecioPorPersona!.Value * datos.Participantes.Count;
-        if (total > 9999999999.99m) throw new ValidationException("El importe total excede el límite permitido.");
+        var unidades = UnidadesReserva.Contar(datos.Participantes.Select(p => p.CantidadPaquetes));
+        var total = UnidadesReserva.Importe(paquete.PrecioPorPersona!.Value, unidades);
         var reserva = new ReservaWeb
         {
             Id = datos.IdOperacion, ApartadoId = null, EsMostrador = true, UsuarioId = datos.ClienteId, CreadoPorId = actorId,
@@ -156,11 +154,11 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         };
         foreach (var p in datos.Participantes)
             reserva.Participantes.Add(new ParticipanteReserva { Id = Guid.NewGuid(), LineaId = p.LineaId, Nombre = p.Nombre.Trim(),
-                Nacimiento = p.Nacimiento!.Value, TutorNombre = p.TutorNombre?.Trim(), TutorNacimiento = p.TutorNacimiento });
+                Nacimiento = p.Nacimiento!.Value, TutorNombre = p.TutorNombre?.Trim(), TutorNacimiento = p.TutorNacimiento, CantidadPaquetes = p.CantidadPaquetes });
         foreach (var c in paquete.Consumibles)
             reserva.Consumibles.Add(new ConsumoReserva { Id = Guid.NewGuid(), ProductoId = c.ProductoId, Sku = c.Producto.Sku,
                 Nombre = c.Producto.Nombre, CantidadPorPersona = c.CantidadPorPersona,
-                CantidadTotal = checked(c.CantidadPorPersona * datos.Participantes.Count) });
+                CantidadTotal = UnidadesReserva.Consumo(c.CantidadPorPersona, unidades) });
         if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime) throw new OperacionException(409, "El plazo de pago no es válido.");
         db.ReservasWeb.Add(reserva);
         await db.SaveChangesAsync(ct);
@@ -205,8 +203,8 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         if (!paquete.Activo || paquete.Version != apartado.PaqueteVersion || !(paquete.PrecioPorPersona > 0) ||
             paquete.Consumibles.Any(c => !c.Producto.Activo || c.Producto.Categoria != CategoriaProducto.Consumible || c.Producto.EsVendible))
             throw new OperacionException(409, "El paquete cambió o no está disponible. Revisa el catálogo y crea otro apartado.");
-        var total = paquete.PrecioPorPersona!.Value * datos.Participantes.Count;
-        if (total > 9999999999.99m) throw new ValidationException("El importe total excede el límite permitido.");
+        var unidades = UnidadesReserva.Contar(datos.Participantes.Select(p => p.CantidadPaquetes));
+        var total = UnidadesReserva.Importe(paquete.PrecioPorPersona!.Value, unidades);
         var reserva = new ReservaWeb
         {
             Id = datos.IdOperacion, ApartadoId = apartado.Id, UsuarioId = usuarioId, CreadoPorId = usuarioId, PaqueteId = paquete.Id,
@@ -217,9 +215,9 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             FinActividadUtc = apartado.FinActividadUtc, FinOcupacionUtc = apartado.FinOcupacionUtc, VencePagoEnUtc = apartado.VenceEnUtc, CreadoEnUtc = ahora
         };
         foreach (var p in datos.Participantes) reserva.Participantes.Add(new ParticipanteReserva { Id = Guid.NewGuid(), LineaId = p.LineaId,
-            Nombre = p.Nombre.Trim(), Nacimiento = p.Nacimiento!.Value, TutorNombre = p.TutorNombre?.Trim(), TutorNacimiento = p.TutorNacimiento });
+            Nombre = p.Nombre.Trim(), Nacimiento = p.Nacimiento!.Value, TutorNombre = p.TutorNombre?.Trim(), TutorNacimiento = p.TutorNacimiento, CantidadPaquetes = p.CantidadPaquetes });
         foreach (var c in paquete.Consumibles) reserva.Consumibles.Add(new ConsumoReserva { Id = Guid.NewGuid(), ProductoId = c.ProductoId,
-            Sku = c.Producto.Sku, Nombre = c.Producto.Nombre, CantidadPorPersona = c.CantidadPorPersona, CantidadTotal = checked(c.CantidadPorPersona * lineas.Length) });
+            Sku = c.Producto.Sku, Nombre = c.Producto.Nombre, CantidadPorPersona = c.CantidadPorPersona, CantidadTotal = UnidadesReserva.Consumo(c.CantidadPorPersona, unidades) });
         // Revalidar el plazo después de cargar los datos, sin ampliarlo.
         if (apartado.VenceEnUtc <= reloj.GetUtcNow().UtcDateTime) throw new OperacionException(409, "El apartado venció durante la operación.");
         db.ReservasWeb.Add(reserva);
@@ -269,7 +267,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.PrecioPorPersona, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
             r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteAdministrativaConsulta(p.LineaId,
-                db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento, p.ClientePersonaId, p.NumeroCliente)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios)).SingleOrDefaultAsync(ct);
+                db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios)).SingleOrDefaultAsync(ct);
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)
         .Include(r => r.Pagos).AsSingleQuery();
@@ -287,6 +285,6 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                 ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
         r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteReservaConsulta(p.LineaId, p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
-            p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente)).ToArray(),
+            p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes)).ToArray(),
         r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios);
 }

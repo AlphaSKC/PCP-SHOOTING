@@ -72,6 +72,7 @@ public sealed class PagoReserva
 
 public sealed class ParticipanteReserva
 {
+    public int CantidadPaquetes { get; set; } = 1;
     public Guid? ClientePersonaId { get; set; }
     public string? NumeroCliente { get; set; }
     public Guid Id { get; set; }

@@ -145,8 +145,8 @@ public sealed class ConciliacionProgramadaTests
     {
         public Task<ConciliacionMercadoPago> ConciliarAsync(string tipo,Guid id,int pagina,CancellationToken ct){plan.Llamadas.Add((tipo,id,pagina));return plan.Responder(db,tipo,id,pagina,ct);}
         public Task<CheckoutMercadoPago> CrearCheckoutPedidoAsync(Guid u,Guid p,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<CheckoutMercadoPago> CrearCheckoutReservaAsync(Guid u,Guid p,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<CheckoutMercadoPago> CrearCheckoutReservaMostradorAsync(Guid p,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CheckoutMercadoPago> CrearCheckoutReservaAsync(Guid u,Guid p,CancellationToken ct,Guid? versionReserva=null,decimal? importeEsperado=null)=>throw new NotSupportedException();
+        public Task<CheckoutMercadoPago> CrearCheckoutReservaMostradorAsync(Guid p,CancellationToken ct,Guid? versionReserva=null,decimal? importeEsperado=null)=>throw new NotSupportedException();
         public Task<bool> ProcesarNotificacionAsync(string? id,string? f,string? r,CancellationToken ct)=>throw new NotSupportedException();
     }
 }

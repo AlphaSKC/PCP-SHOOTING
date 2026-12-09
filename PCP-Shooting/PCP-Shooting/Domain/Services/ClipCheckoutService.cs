@@ -16,6 +16,8 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class CrearPagoClip
 {
+    public decimal? ImporteEsperado { get; set; }
+    public Guid? VersionReserva { get; set; }
     public EntornoClip Entorno { get; set; } = EntornoClip.Sandbox;
     public Guid IdOperacion { get; set; }
     [Required, RegularExpression(@"^[a-fA-F0-9-]{36}$")] public string CardToken { get; set; } = "";
@@ -43,7 +45,10 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         if (tipo is not ("pedidos" or "reservas") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
             throw new OperacionException(400, "Destino, operación o token de Clip inválidos.");
         Validator.ValidateObject(datos, new ValidationContext(datos), true);
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { datos.CardToken, datos.Email, datos.Telefono }))));
+        var contenidoHash = JsonSerializer.Serialize(new { datos.CardToken, datos.Email, datos.Telefono });
+        if (datos.ImporteEsperado.HasValue || datos.VersionReserva.HasValue)
+            contenidoHash += "|cotizacion:" + JsonSerializer.Serialize(new { datos.ImporteEsperado, datos.VersionReserva });
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(contenidoHash)));
         var creado = await tx.EjecutarAsync(async () => {
             var anterior = await db.IntentosPagoClip.SingleOrDefaultAsync(i => i.Id == datos.IdOperacion, ct);
             if (anterior is not null) {
@@ -59,6 +64,8 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 if (pedido.Estado != EstadoPedido.PendientePago || pedido.Pagos.Any(p => !p.EsClip))
                     throw new OperacionException(409, "El pedido ya tiene otro pago o proveedor.");
                 total = pedido.Detalles.Sum(d => d.Cantidad * d.PrecioUnitario);
+                if (datos.ImporteEsperado.HasValue && datos.ImporteEsperado.Value != total)
+                    throw new OperacionException(409, "El importe cambió. Recarga el pedido antes de pagar.");
                 foreach (var detalle in pedido.Detalles) {
                     var stock = await db.MovimientosInventario.Where(m => m.ProductoId == detalle.ProductoId && m.Talla == detalle.Talla && m.OpcionId == detalle.OpcionId)
                         .SumAsync(m => (long?)m.VariacionCantidad, ct) ?? 0;
@@ -70,11 +77,12 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 if (pago is null) db.Pagos.Add(new Pago { Id = Guid.NewGuid(), PedidoId = destino, Importe = total, EsClip = true });
                 else { if (pago.Estado != EstadoPago.Rechazado) throw new OperacionException(409, "Consulta el intento de Clip existente antes de volver a pagar."); pago.Estado = EstadoPago.Pendiente; pago.ReferenciaExterna = null; }
             } else {
-                var reserva = await db.ReservasWeb.Include(r => r.Pagos)
+                var reserva = await db.ReservasWeb.Include(r => r.Pagos).Include(r => r.Participantes)
                     .SingleOrDefaultAsync(r => r.Id == destino && r.UsuarioId == usuario, ct) ?? throw new OperacionException(404, "Reserva inexistente.");
                 if (reserva.PagoConfirmadoEnUtc != null || reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime || reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente)
                     throw new OperacionException(409, "La reserva ya está pagada, venció o cambió de estado.");
                 total = reserva.Total;
+                UnidadesReserva.ValidarCotizacion(reserva, datos.VersionReserva, datos.ImporteEsperado);
                 var pago = reserva.Pagos.SingleOrDefault();
                 if (pago is not null && (!pago.EsClip || pago.Estado != EstadoPago.Rechazado))
                     throw new OperacionException(409, "La reserva tiene un pago en curso u otro proveedor.");

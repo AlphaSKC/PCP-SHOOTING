@@ -2523,6 +2523,11 @@ namespace PCP_Shooting.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("CantidadPaquetes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid?>("ClientePersonaId")
                         .HasColumnType("uuid");
 
@@ -2565,6 +2570,8 @@ namespace PCP_Shooting.Persistence.Migrations
                             t.HasCheckConstraint("CK_Participante_Beneficiario", "(\"ClientePersonaId\" IS NULL AND \"NumeroCliente\" IS NULL) OR (\"ClientePersonaId\" IS NOT NULL AND \"NumeroCliente\" IS NOT NULL AND \"NumeroCliente\" ~ '^[1-9][0-9]{8}$')");
 
                             t.HasCheckConstraint("CK_Participante_Nombre", "length(trim(\"Nombre\")) > 0");
+
+                            t.HasCheckConstraint("CK_Participante_Unidades", "\"CantidadPaquetes\" >= 1");
                         });
                 });
 

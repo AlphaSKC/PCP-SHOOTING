@@ -121,7 +121,7 @@ export default function ConfirmacionApi() {
               </ButtonLink>
             </div>
           </section>
-          {__CLIP_CHECKOUT_ENABLED__ && !paid && !expired && <ClipCheckout key={id} tipo="reservas" id={id} importe={r.total} onPaid={() => setReload(n => n + 1)} />}
+          {__CLIP_CHECKOUT_ENABLED__ && !paid && !expired && <ClipCheckout key={id} tipo="reservas" id={id} importe={r.total} versionReserva={r.versionBeneficiarios} onPaid={() => setReload(n => n + 1)} />}
         </div>
         <aside className={styles.aside}>
           <ReservationSummary data={{ packageName: r.nombrePaquete, people, date: r.fecha, time, lines: lanes, total: r.total }} totalLabel={paid ? 'Total pagado' : 'Total'} />

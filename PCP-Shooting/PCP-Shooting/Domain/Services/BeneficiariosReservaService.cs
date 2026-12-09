@@ -29,15 +29,18 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
         Exigir(datos.IdOperacion != Guid.Empty && datos.Asignaciones.All(a => a is not null && a.LineaId != Guid.Empty), 400, "Indica operación y asignaciones válidas.");
         foreach (var a in datos.Asignaciones) Validator.ValidateObject(a, new ValidationContext(a), true);
         Exigir(datos.Asignaciones.Select(a => a.LineaId).Distinct().Count() == datos.Asignaciones.Count, 400, "Cada línea requiere una sola asignación.");
-        var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
+        var contenidoHash = JsonSerializer.Serialize(new {
             reservaId, actor, administracion, datos.Version,
             asignaciones = datos.Asignaciones.OrderBy(a => a.LineaId).Select(a => new { a.LineaId, a.NumeroCliente })
-        }, Json)));
+        }, Json);
+        if (datos.Asignaciones.Any(a => a.CantidadPaquetes.HasValue))
+            contenidoHash += "|unidades:" + JsonSerializer.Serialize(datos.Asignaciones.OrderBy(a => a.LineaId).Select(a => new { a.LineaId, a.CantidadPaquetes }), Json);
+        var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(contenidoHash)));
 
         async Task<BeneficiariosReservaConsulta> Operacion()
         {
             await Autorizar(actor, administracion, ct);
-            var reserva = await db.ReservasWeb.Include(r => r.Participantes).Include(r => r.Pagos)
+            var reserva = await db.ReservasWeb.Include(r => r.Participantes).Include(r => r.Pagos).Include(r => r.Consumibles).AsSplitQuery()
                 .SingleOrDefaultAsync(r => r.Id == reservaId && (administracion || r.UsuarioId == actor), ct)
                 ?? throw new OperacionException(404, "Reserva inexistente.");
             var recibo = await db.Set<OperacionBeneficiariosReserva>().SingleOrDefaultAsync(o => o.Id == datos.IdOperacion, ct);
@@ -68,11 +71,20 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
                     && (persona.UsuarioId.HasValue ? edad >= 18 : edad < 18), 409,
                     "La identidad del beneficiario no coincide con los datos del participante.");
             }
+            var cantidades = reserva.Participantes.ToDictionary(p => p.LineaId,
+                p => datos.Asignaciones.Single(a => a.LineaId == p.LineaId).CantidadPaquetes ?? p.CantidadPaquetes);
+            var unidades = UnidadesReserva.Contar(cantidades.Values);
+            var cambiaUnidades = datos.Asignaciones.Any(a => a.CantidadPaquetes.HasValue);
+            var importe = cambiaUnidades ? UnidadesReserva.Importe(reserva.PrecioPorPersona, unidades) : reserva.Total;
+            var consumos = cambiaUnidades ? reserva.Consumibles.ToDictionary(c => c.Id, c => UnidadesReserva.Consumo(c.CantidadPorPersona, unidades)) : null;
             foreach (var participante in reserva.Participantes) {
                 var numero = datos.Asignaciones.Single(a => a.LineaId == participante.LineaId).NumeroCliente;
                 participante.ClientePersonaId = personas.Single(p => p.NumeroCliente == numero).Id;
                 participante.NumeroCliente = numero;
+                participante.CantidadPaquetes = cantidades[participante.LineaId];
             }
+            reserva.Total = importe;
+            if (consumos is not null) foreach (var consumo in reserva.Consumibles) consumo.CantidadTotal = consumos[consumo.Id];
             // Tocar la reserva serializa el cambio con los servicios que abren su pago.
             reserva.VersionBeneficiarios = Guid.NewGuid();
             var resultado = Consulta(reserva);
@@ -98,6 +110,6 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
         && (!administracion || p.Rol == RolUsuario.Administrador || p.Rol == RolUsuario.Recepcion), ct), 403, "No tienes permiso para gestionar esta asignación.");
     private static BeneficiariosReservaConsulta Consulta(ReservaWeb r) => new(r.Id, r.VersionBeneficiarios,
         r.Participantes.Count > 0 && r.Participantes.All(p => p.ClientePersonaId.HasValue),
-        r.Participantes.OrderBy(p => p.LineaId).Select(p => new BeneficiarioReservaConsulta(p.LineaId, p.ClientePersonaId, p.NumeroCliente)).ToArray());
+        r.Participantes.OrderBy(p => p.LineaId).Select(p => new BeneficiarioReservaConsulta(p.LineaId, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes)).ToArray());
     private static void Exigir(bool condicion, int status, string mensaje) { if (!condicion) throw new OperacionException(status, mensaje); }
 }
