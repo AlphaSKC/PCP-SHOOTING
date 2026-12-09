@@ -18,7 +18,7 @@ public sealed class MercadoPagoService(
     IOptions<MercadoPagoOptions> options,
     ITransaccionesPersistence transacciones,
     IEscriturasService escrituras,
-    TimeProvider reloj) : IMercadoPagoService
+    TimeProvider reloj, ISellosPaquetesService? sellos = null) : IMercadoPagoService
 {
     private readonly MercadoPagoOptions config = options.Value;
 
@@ -122,6 +122,8 @@ public sealed class MercadoPagoService(
             var actual = await db.ReservasWeb.Include(r => r.Participantes).SingleAsync(r => r.Id == reserva.Id, ct);
             UnidadesReserva.ValidarCotizacion(actual, versionReserva, importeEsperado);
             var otro = await db.PagosReserva.SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
+            var acreditaSellos = sellos is not null && (otro is null || otro.AcreditaSellosPaquetes)
+                && await sellos.ValidarAntesPagoAsync(actual, otro?.EsPrueba ?? config.UsarEntornoPruebas, ct);
             if (otro is not null)
             {
                 if (otro.EsClip) throw new OperacionException(409, "La reserva utiliza Clip.");
@@ -143,6 +145,8 @@ public sealed class MercadoPagoService(
                 ReservaId = reserva.Id,
                 Importe = actual.Total,
                 Estado = EstadoPago.Pendiente,
+                EsPrueba = config.UsarEntornoPruebas,
+                AcreditaSellosPaquetes = acreditaSellos,
                 CreadoEnUtc = inicioIntentoUtc
             };
             db.PagosReserva.Add(pago);
@@ -198,6 +202,7 @@ public sealed class MercadoPagoService(
     {
         var pago = await db.PagosReserva.Include(p => p.Reserva).ThenInclude(r => r.Participantes).SingleAsync(p => p.Id == pagoId, ct);
         UnidadesReserva.ValidarCotizacion(pago.Reserva, versionReserva, importeEsperado);
+        if (sellos is not null && pago.AcreditaSellosPaquetes) await sellos.ValidarAntesPagoAsync(pago.Reserva, pago.EsPrueba, ct);
         if (pago.Reserva.PagoConfirmadoEnUtc != null || pago.Estado is EstadoPago.Confirmado or EstadoPago.Cancelado)
             throw new OperacionException(409, "La reserva o pago ya cambió de estado.");
         if (pago.Estado == EstadoPago.Rechazado)
@@ -328,10 +333,11 @@ public sealed class MercadoPagoService(
             if (EsPendienteProveedor(status) && pago.Estado == EstadoPago.Rechazado) pago.Estado = EstadoPago.Pendiente;
             if (status == "approved")
             {
-                if (pago.Estado == EstadoPago.Confirmado) return true;
+                if (pago.Estado == EstadoPago.Confirmado) { if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct); return true; }
                 pago.Estado = EstadoPago.Confirmado;
                 pago.ConfirmadoEnUtc = reloj.GetUtcNow().UtcDateTime;
                 pago.Reserva.PagoConfirmadoEnUtc = pago.ConfirmadoEnUtc;
+                if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct);
             }
             else if (status is "rejected" or "cancelled" && pago.Estado == EstadoPago.Pendiente)
                 pago.Estado = EstadoPago.Rechazado;

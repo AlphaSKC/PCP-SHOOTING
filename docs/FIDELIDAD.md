@@ -2,7 +2,7 @@
 
 ## Definiciones nuevas · 3 dic 2026 · pendientes de implementación
 
-**Avance F32.3.1–F32.3.3:** identidad personal, matrículas y menores implementados; [identidad](CLIENTES-PERSONAS.md). F32.3.2 añadió beneficiarios y F32.3.3 permite varias unidades del mismo paquete por participante con importes/consumibles y cotización confirmada antes de cobrar; [contrato de unidades](UNIDADES-PAQUETES.md). Pendiente publicar e integrar el selector por Thiago. No crea todavía sellos ni recompensas; sigue pendiente el libro de fidelidad y su acreditación por pago.
+**Avance F32.3.1–F32.3.4:** identidad, beneficiarios, unidades y [sellos individuales por pago](SELLOS-PAQUETES.md) implementados en backend. Nuevo programa apagado por defecto. ModoPaquetes impide sellos y canjes anteriores por QR; no hay premios ni canje nuevo todavía. Integración frontend por Thiago.
 
 **Estas definiciones sustituyen las reglas de visita/QR, máximo diario y ausencia de caducidad descritas para la implementación del 2 dic. El código todavía conserva ese comportamiento anterior: no considerar completada la adaptación por esta actualización documental.**
 
@@ -25,7 +25,7 @@ Para completar diez sellos, la propuesta operativa es consumir primero los vigen
 
 ### Trabajo pendiente · F32.3
 
-Identidad, asignación y unidades implementadas en F32.3.1–F32.3.3. Pendientes libro de sellos con obtención/vencimiento/consumo individual, acreditación desde pago confirmado, recompensa básica 30 y canje inmediato. Retirar sello por visita/QR y máximo diario al sustituir el flujo, sin duplicar créditos desde pago y llegada. Falta identificar paquete básico 30, lanzamiento y transición de tarjetas antes de habilitarlo. Selector frontend por integrar con [UNIDADES-PAQUETES.md](UNIDADES-PAQUETES.md); Clip ya envía importe y versión vistos antes de cobrar.
+Identidad, asignación, unidades y libro de sellos implementados en F32.3.1–F32.3.4. Quedan recompensa básica 30 y canje inmediato, definición de paquete, lanzamiento/transición y vigencia de premios. El libro conserva cantidades y vencimientos por obtención; no migra tarjetas ni acredita pagos anteriores. [Contrato y configuración](SELLOS-PAQUETES.md).
 
 ## Estado implementado al 2 dic · referencia del código actual
 

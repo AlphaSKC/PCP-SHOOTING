@@ -229,6 +229,7 @@ public sealed class MercadoPagoApiTests
 
     internal sealed class AppPago : IDisposable
     {
+        public IServiceProvider Services => app.Services;
         private readonly PerfilesFactory origen = new();
         private readonly WebApplicationFactory<Program> app;
         public PagoHandler Handler { get; } = new();

@@ -1,5 +1,11 @@
 # Ampliaciones para frontend
 
+## F32.3.4 · Sellos por paquetes pagados · 9 dic 2026
+
+Backend implementado en `dev`, programa apagado por defecto. Consultas propias, de menores del tutor y administrativas, saldo/historial de lotes con vencimiento individual de seis meses. Clip/Mercado Pago acreditan al beneficiario por unidad de reserva, sin repeticiones. [Endpoints, configuración y alcance](SELLOS-PAQUETES.md).
+
+Thiago debe integrar estas consultas separadas de la tarjeta anterior: no inferir recompensas ni habilitar canjes nuevos todavía. Al seleccionar `ModoPaquetes` el programa anterior deja de sellar por QR y rechaza ajustes/canjes. Frontend sin modificaciones en este bloque. Pagos abiertos antes de activar conservan su confirmación sin sellos retroactivos. Premios, paquete básico 30 y transición/lanzamiento pendientes.
+
 ## F32.3.3 · Varias unidades por participante · 9 dic 2026
 
 Backend en `dev`: `cantidadPaquetes` por participante en creación web/mostrador (default uno), campo opcional en PUT de beneficiarios (omitir conserva), y cantidad devuelta en detalles/asignaciones. Unidades multiplican precio/consumos en servidor sin aumentar personas, líneas ni duración. [Contrato completo](UNIDADES-PAQUETES.md).

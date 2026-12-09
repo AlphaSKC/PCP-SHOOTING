@@ -30,7 +30,7 @@ public sealed record EstadoPagoClip(Guid Id, Guid? PaymentId, decimal Importe, s
 /// <summary>Conserva un intento durable y su entorno antes del único POST al proveedor.</summary>
 public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesPersistence tx,
     IHttpClientFactory clients, IOptions<ClipSandboxOptions> options, ClipSandboxService clip,
-    IEscriturasService escrituras, TimeProvider reloj)
+    IEscriturasService escrituras, TimeProvider reloj, ISellosPaquetesService? sellos = null)
 {
     private void Habilitado()
     {
@@ -84,10 +84,14 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 total = reserva.Total;
                 UnidadesReserva.ValidarCotizacion(reserva, datos.VersionReserva, datos.ImporteEsperado);
                 var pago = reserva.Pagos.SingleOrDefault();
+                var acreditaSellos = sellos is not null && (pago is null || pago.AcreditaSellosPaquetes)
+                    && await sellos.ValidarAntesPagoAsync(reserva, options.Value.Environment == EntornoClip.Sandbox, ct);
                 if (pago is not null && (!pago.EsClip || pago.Estado != EstadoPago.Rechazado))
                     throw new OperacionException(409, "La reserva tiene un pago en curso u otro proveedor.");
-                if (pago is null) db.PagosReserva.Add(new PagoReserva { Id = Guid.NewGuid(), ReservaId = destino, Importe = total, EsClip = true, CreadoEnUtc = reloj.GetUtcNow().UtcDateTime });
-                else { pago.Estado = EstadoPago.Pendiente; pago.ReferenciaExterna = null; pago.CreadoEnUtc = reloj.GetUtcNow().UtcDateTime; }
+                if (pago is null) db.PagosReserva.Add(new PagoReserva { Id = Guid.NewGuid(), ReservaId = destino, Importe = total, EsClip = true,
+                    EsPrueba = options.Value.Environment == EntornoClip.Sandbox, AcreditaSellosPaquetes = acreditaSellos, CreadoEnUtc = reloj.GetUtcNow().UtcDateTime });
+                else { pago.Estado = EstadoPago.Pendiente; pago.ReferenciaExterna = null; pago.CreadoEnUtc = reloj.GetUtcNow().UtcDateTime;
+                    pago.EsPrueba = options.Value.Environment == EntornoClip.Sandbox; pago.AcreditaSellosPaquetes = acreditaSellos; }
             }
             if (total <= 0) throw new OperacionException(409, "El importe no es válido.");
             if (await db.IntentosPagoClip.AnyAsync(i => (tipo == "pedidos" ? i.PedidoId == destino : i.ReservaId == destino) && i.Estado != EstadoIntentoClip.Rechazado, ct))
@@ -180,6 +184,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     if (reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente) { actual.Estado = EstadoIntentoClip.Revision; return true; }
                     pago.Estado = EstadoPago.Confirmado; pago.ConfirmadoEnUtc ??= reloj.GetUtcNow().UtcDateTime;
                     reserva.PagoConfirmadoEnUtc ??= pago.ConfirmadoEnUtc;
+                    if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct);
                     actual.AplicadoEnUtc = pago.ConfirmadoEnUtc; actual.AutenticacionUrl = null;
                 } else if (actual.Estado == EstadoIntentoClip.Rechazado) pago.Estado = EstadoPago.Rechazado;
             } else {
