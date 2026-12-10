@@ -74,6 +74,13 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<IntentoPagoClip>().Property(i => i.WebhookTokenHash).HasMaxLength(64);
+        modelBuilder.Entity<IntentoPagoClip>().HasIndex(i => new { i.Entorno, i.WebhookProximaConsultaEnUtc, i.Id })
+            .HasFilter("\"WebhookPendiente\"");
+        modelBuilder.Entity<IntentoPagoClip>().ToTable(t => {
+            t.HasCheckConstraint("CK_Clip_WebhookHash", "\"WebhookTokenHash\" IS NULL OR \"WebhookTokenHash\" ~ '^[A-F0-9]{64}$'");
+            t.HasCheckConstraint("CK_Clip_WebhookPendiente", "\"WebhookFallos\" BETWEEN 0 AND 30 AND (NOT \"WebhookPendiente\" OR (\"WebhookTokenHash\" IS NOT NULL AND \"WebhookPaymentId\" IS NOT NULL AND \"WebhookVersion\" IS NOT NULL AND \"WebhookProximaConsultaEnUtc\" IS NOT NULL AND \"WebhookRecibidoEnUtc\" IS NOT NULL))");
+        });
         modelBuilder.Entity<Producto>().Property(p => p.CreadoEnUtc).HasDefaultValueSql("CURRENT_TIMESTAMP");
         var clientes=new ClientePersonaConfiguration();
         modelBuilder.ApplyConfiguration<ClientePersona>(clientes);

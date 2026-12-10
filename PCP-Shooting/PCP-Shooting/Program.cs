@@ -71,6 +71,8 @@ builder.Services.AddScoped<IMercadoPagoService, MercadoPagoService>();
 builder.Services.Configure<ClipSandboxOptions>(builder.Configuration.GetSection(builder.Configuration.GetSection("Clip").Exists() ? "Clip" : "ClipSandbox"));
 builder.Services.AddScoped<ClipSandboxService>();
 builder.Services.AddScoped<ClipCheckoutService>();
+builder.Services.AddScoped<ClipWebhookService>();
+builder.Services.AddHostedService<ClipWebhookWorker>();
 builder.Services.AddHostedService<ClipConciliacionWorker>();
 builder.Services.AddHttpClient("ClipSandbox", client => { client.Timeout = TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize = 65536; })
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
@@ -147,6 +149,9 @@ builder.Services.AddScoped<IContenidoSitioService, ContenidoSitioService>();
 builder.Services.AddScoped<IContactoService, ContactoService>();
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("ClipWebhook", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
     options.AddPolicy("Contacto", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(5), QueueLimit = 0, AutoReplenishment = true }));

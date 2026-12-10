@@ -16,9 +16,14 @@ public sealed class ClipSandboxOptions
     public bool ConciliacionEnabled { get; set; }
     public string ApiKey { get; set; } = "";
     public string SecretKey { get; set; } = "";
+    public bool WebhookEnabled { get; set; }
+    public string WebhookUrl { get; set; } = "";
 
     public void ValidarCredenciales()
     {
+        if (WebhookEnabled && (WebhookUrl.Length > 2048 || WebhookUrl.Any(char.IsWhiteSpace) || !Uri.TryCreate(WebhookUrl, UriKind.Absolute, out var webhook) || webhook.Scheme != "https"
+            || !string.IsNullOrEmpty(webhook.UserInfo) || !string.IsNullOrEmpty(webhook.Query) || !string.IsNullOrEmpty(webhook.Fragment)))
+            throw new OperacionException(503, "Configura WebhookUrl de Clip como URL HTTPS del endpoint, sin credenciales, query ni fragmento.");
         var sandbox = Environment == EntornoClip.Sandbox;
         if (!Enum.IsDefined(Environment) || string.IsNullOrWhiteSpace(ApiKey) || ApiKey.Any(char.IsWhiteSpace) || ApiKey.Contains(':')
             || ApiKey.StartsWith("Bearer", StringComparison.OrdinalIgnoreCase) || ApiKey.StartsWith("Basic", StringComparison.OrdinalIgnoreCase)

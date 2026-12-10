@@ -20,4 +20,11 @@ public sealed class IntentoPagoClip
     public DateTime CreadoEnUtc { get; set; }
     public DateTime? UltimaConsultaEnUtc { get; set; }
     public DateTime? AplicadoEnUtc { get; set; }
+    public string? WebhookTokenHash { get; set; }
+    public Guid? WebhookPaymentId { get; set; }
+    public Guid? WebhookVersion { get; set; }
+    public bool WebhookPendiente { get; set; }
+    public DateTime? WebhookRecibidoEnUtc { get; set; }
+    public DateTime? WebhookProximaConsultaEnUtc { get; set; }
+    public int WebhookFallos { get; set; }
 }

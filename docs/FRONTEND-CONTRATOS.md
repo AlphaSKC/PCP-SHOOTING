@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## Clip · Webhook de pagos · 10 dic 2026
+
+Backend implementado en `dev`: recepción persistente de notificaciones del checkout transparente y verificación asíncrona del pago desde servidor. [Contrato/configuración/prueba de entrega](CLIP-WEBHOOK.md). Sin cambios de frontend o variables de Vercel: conservar la consulta automática como respaldo. Nunca acreditar por el body de un webhook. Activación de WebhookEnabled/WebhookUrl en la sección efectiva de Clip, después de publicar API; intentos anteriores siguen con polling. No automatiza reembolsos o contracargos posteriores.
+
 ## F33 · Fecha de alta de productos · 10 dic 2026
 
 `creadoEnUtc` agregado al catálogo público, ficha por SKU y gestión administrativa. Fecha UTC de creación, inmutable al editar/importar; `null` en históricos sin evidencia de alta. [Contrato para «Novedades»](PRODUCTOS-FECHA-ALTA.md). Sin variables nuevas ni cambios de orden/paginación. Thiago integra el campo; frontend sin cambios en este bloque.

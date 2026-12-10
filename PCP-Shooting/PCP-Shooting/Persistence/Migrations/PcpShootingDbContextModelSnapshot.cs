@@ -1547,6 +1547,28 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<Guid>("UsuarioId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("WebhookFallos")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("WebhookPaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("WebhookPendiente")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("WebhookProximaConsultaEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("WebhookRecibidoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WebhookTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("WebhookVersion")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PaymentId")
@@ -1564,6 +1586,9 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.HasIndex("Estado", "UltimaConsultaEnUtc");
 
+                    b.HasIndex("Entorno", "WebhookProximaConsultaEnUtc", "Id")
+                        .HasFilter("\"WebhookPendiente\"");
+
                     b.ToTable("IntentosPagoClip", null, t =>
                         {
                             t.HasCheckConstraint("CK_Clip_Destino", "(\"PedidoId\" IS NOT NULL) <> (\"ReservaId\" IS NOT NULL)");
@@ -1573,6 +1598,10 @@ namespace PCP_Shooting.Persistence.Migrations
                             t.HasCheckConstraint("CK_Clip_Estado", "\"Estado\" BETWEEN 0 AND 4");
 
                             t.HasCheckConstraint("CK_Clip_Importe", "\"Importe\" > 0");
+
+                            t.HasCheckConstraint("CK_Clip_WebhookHash", "\"WebhookTokenHash\" IS NULL OR \"WebhookTokenHash\" ~ '^[A-F0-9]{64}$'");
+
+                            t.HasCheckConstraint("CK_Clip_WebhookPendiente", "\"WebhookFallos\" BETWEEN 0 AND 30 AND (NOT \"WebhookPendiente\" OR (\"WebhookTokenHash\" IS NOT NULL AND \"WebhookPaymentId\" IS NOT NULL AND \"WebhookVersion\" IS NOT NULL AND \"WebhookProximaConsultaEnUtc\" IS NOT NULL AND \"WebhookRecibidoEnUtc\" IS NOT NULL))");
                         });
                 });
 

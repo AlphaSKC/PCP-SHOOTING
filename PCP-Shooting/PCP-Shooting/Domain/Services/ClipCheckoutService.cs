@@ -45,6 +45,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         if (tipo is not ("pedidos" or "reservas") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
             throw new OperacionException(400, "Destino, operación o token de Clip inválidos.");
         Validator.ValidateObject(datos, new ValidationContext(datos), true);
+        var webhookToken = options.Value.WebhookEnabled ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant() : null;
         var contenidoHash = JsonSerializer.Serialize(new { datos.CardToken, datos.Email, datos.Telefono });
         if (datos.ImporteEsperado.HasValue || datos.VersionReserva.HasValue)
             contenidoHash += "|cotizacion:" + JsonSerializer.Serialize(new { datos.ImporteEsperado, datos.VersionReserva });
@@ -98,6 +99,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 throw new OperacionException(409, "Existe un intento de Clip; consulta su resultado antes de volver a pagar.");
             db.IntentosPagoClip.Add(new IntentoPagoClip { Id = datos.IdOperacion, UsuarioId = usuario,
                 Entorno = options.Value.Environment,
+                WebhookTokenHash = webhookToken == null ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(webhookToken))),
                 PedidoId = tipo == "pedidos" ? destino : null, ReservaId = tipo == "reservas" ? destino : null,
                 Importe = total, SolicitudHash = hash, CreadoEnUtc = reloj.GetUtcNow().UtcDateTime });
             return true;
@@ -107,17 +109,20 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         try {
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.payclip.com/payments");
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(options.Value.ApiKey + ":" + options.Value.SecretKey)));
-            request.Content = JsonContent.Create(new {
-                amount = intento.Importe, currency = "MXN", description = "PCP Shooting - " + tipo,
-                external_reference = intento.Id.ToString("D"), payment_method = new { token = datos.CardToken },
-                customer = new { email = datos.Email, phone = datos.Telefono }
-            });
+            var payload = new Dictionary<string, object> {
+                ["amount"] = intento.Importe, ["currency"] = "MXN", ["description"] = "PCP Shooting - " + tipo,
+                ["external_reference"] = intento.Id.ToString("D"), ["payment_method"] = new { token = datos.CardToken },
+                ["customer"] = new { email = datos.Email, phone = datos.Telefono }
+            };
+            if (webhookToken != null) payload["webhook_url"] = options.Value.WebhookUrl.TrimEnd('/') + "/" + intento.Id.ToString("D") + "?token=" + webhookToken;
+            request.Content = JsonContent.Create(payload);
             using var response = await clients.CreateClient("ClipSandbox").SendAsync(request, ct);
             if (!response.IsSuccessStatusCode) throw new OperacionException(502, "Clip no confirmó la creación del pago. No vuelvas a pagar; consulta el intento o solicita su revisión.");
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var paymentId = json.RootElement.GetProperty("id").GetGuid();
             if (paymentId == Guid.Empty) throw new JsonException();
             // Persistir el ID incluso si el navegador se desconecta después del cargo.
+            db.ChangeTracker.Clear();
             await tx.EjecutarAsync(async () => {
                 var actual = await db.IntentosPagoClip.SingleAsync(i => i.Id == intento.Id, CancellationToken.None);
                 if (actual.PaymentId.HasValue && actual.PaymentId != paymentId) throw new OperacionException(409, "El intento tiene otro pago asociado; requiere revisión.");
@@ -127,9 +132,12 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
             }, CancellationToken.None);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or KeyNotFoundException or FormatException or InvalidOperationException or OperacionException) {
+            db.ChangeTracker.Clear();
             await tx.EjecutarAsync(async () => {
                 var actual = await db.IntentosPagoClip.SingleAsync(i => i.Id == intento.Id, CancellationToken.None);
-                actual.Estado = EstadoIntentoClip.Revision; return true;
+                if (actual.PaymentId == null && actual.AplicadoEnUtc == null && actual.Estado == EstadoIntentoClip.Creando)
+                    actual.Estado = EstadoIntentoClip.Revision;
+                return true;
             }, CancellationToken.None);
             if (e is OperationCanceledException && ct.IsCancellationRequested) throw;
             throw new OperacionException(502, "Clip no confirmó la creación del pago. No vuelvas a pagar; el intento requiere revisión.");
@@ -158,6 +166,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
             throw new OperacionException(409, "El intento ya tiene otro identificador de Clip.");
         if (remoteId is null) return Resultado(intento);
         // Rotar también los intentos que fallen en Clip; no deben monopolizar los lotes de conciliación.
+        db.ChangeTracker.Clear();
         await tx.EjecutarAsync(async () => {
             var actual = await db.IntentosPagoClip.SingleAsync(i => i.Id == id, ct);
             actual.UltimaConsultaEnUtc = reloj.GetUtcNow().UtcDateTime; return true;
@@ -165,9 +174,12 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         var remoto = await clip.ConsultarPagoAsync(remoteId.Value, ct);
         if (remoto.Importe != intento.Importe || remoto.Moneda != "MXN" || remoto.ReferenciaExterna != intento.Id.ToString("D"))
             throw new OperacionException(502, "El pago de Clip no coincide en importe, moneda o referencia con este intento.");
+        db.ChangeTracker.Clear();
         await tx.EjecutarAsync(async () => {
             var actual = await db.IntentosPagoClip.SingleAsync(i => i.Id == id, ct);
             if (actual.AplicadoEnUtc != null || actual.Estado == EstadoIntentoClip.Rechazado) return true;
+            if (actual.PaymentId.HasValue && actual.PaymentId != remoto.Id)
+                throw new OperacionException(409, "El intento ya está asociado a otro pago de Clip.");
             actual.PaymentId = remoto.Id; actual.UltimaConsultaEnUtc = reloj.GetUtcNow().UtcDateTime;
             if (actual.Estado == EstadoIntentoClip.Aprobado && !remoto.Aprobado) {
                 actual.Estado = EstadoIntentoClip.Revision; actual.Codigo = remoto.Codigo; actual.AutenticacionUrl = null;
