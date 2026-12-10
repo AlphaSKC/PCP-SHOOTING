@@ -4,6 +4,16 @@ Fuente: preguntas de `Cuestionario_Definiciones_PCP_Shooting_Parte2.pdf` (cinco 
 
 ## CARTAQ · OQ-02 / F12
 
+### Actualización · CARTAQ INTRO.pdf recibido el 10 dic 2026
+
+Revisión visual de la guía de cuatro páginas compartida por Kevin. Página 2, «Cuotas de membresía»: **inscripción $3,000 MXN, pago único; anualidad $9,000 MXN, pago anual**. La suma de ambos conceptos para el alta inicial es $12,000 MXN; una renovación ordinaria solo contempla la anualidad de $9,000. No se implementaron plan, cobro ni activación por recibir el documento. Los importes y el documento intro dejan de ser información faltante.
+
+**Conflicto de beneficios pendiente:** página 3 dice expresamente que el socio paga el 50% de las recargas y que la recarga sí tiene costo. Las respuestas del 27 nov indicaban aire gratuito para socio con costo por exceso. No sustituir una regla por otra sin aclaración de Kevin/cliente; recibir este PDF para informar costos no confirma que todas sus reglas sustituyan el cuestionario. La página 4 indica que acompañantes participantes pagan renta por sesión, con municiones incluidas; no fija monto y no permite concluir por sí sola qué cubren los $250 antes mencionados.
+
+Página 2 también enumera solicitud, cuatro fotos infantiles a color/fondo mate, INE y comprobante de domicilio, carta de modo honesto de vivir y antecedentes no penales. Admite socios menores con firma del padre/tutor. Falta definir si esta documentación se revisa presencialmente o se carga al sitio y si condiciona la activación; no añadir carga de documentos sensibles ni una aprobación automática por inferencia. Persisten renovación tras vencimiento y detalle de consumos/excesos.
+
+Las respuestas siguientes conservan su contexto del **27 nov**, anterior a la confirmación de importes de este documento.
+
 - 1.1: un solo plan, inscripción única y cuota/vigencia anual. Alta desde el pago de la anualidad. **No se proporcionaron importes** ni se confirmó que «inscripción única» implique una cuota adicional a la anualidad.
 - 1.2: beneficios referidos al «documento intro» (no adjunto en esta entrega); carga de aire gratuita para socio, invitado paga $250 y consumo duplicado/triplicado tiene costo. La pregunta trata beneficios: **no trasladar $250 al precio de la tirada ni a la cuota CARTAQ**. Falta unidad/alcance del cobro al invitado, consumo incluido y tarifas del exceso.
 - 1.3: beneficios solo del titular, no de acompañantes.
