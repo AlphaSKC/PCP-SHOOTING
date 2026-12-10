@@ -19,7 +19,43 @@ Conservar las credenciales privadas ya configuradas en Azure: `ClipSandbox__Enab
 
 Los indicadores del backend son false por defecto. En User Secrets se usa `ClipSandbox:CheckoutEnabled` y `ClipSandbox:ConciliacionEnabled`, con dos puntos. No colocar Secret Key ni Basic en Vercel. Sin nueva configuración el entorno sigue siendo Sandbox: exige prefijo `test_` y comercio Sandbox. Las variables existentes de QA siguen funcionando.
 
-El frontend excluye **checkout Sandbox** del despliegue Production incluso con la bandera true. Conservar Auth/Supabase y `VITE_DATA_SOURCE=api`/`VITE_API_URL`. Permitir el **origen exacto del Preview** en `Cors__AllowedOrigins__N` de Azure sin sobrescribir los existentes; reiniciar API y reconstruir Vercel tras cambiar variables.
+Por defecto el frontend excluye **checkout Sandbox** de Vercel Production. Desde el 10 dic puede habilitarse explícitamente en el dominio principal mediante `VITE_CLIP_SANDBOX_ON_PRODUCTION=true`, como se describe a continuación. La herramienta `/clip-sandbox` continúa excluida. Conservar Auth/Supabase y `VITE_DATA_SOURCE=api`/`VITE_API_URL`. Permitir el origen exacto usado en `Cors__AllowedOrigins__N` de Azure sin sobrescribir los existentes; reiniciar API y reconstruir Vercel tras cambiar variables.
+
+### Sandbox en pcp-shooting.vercel.app · 10 dic 2026
+
+Autorizado por Kevin para probar en el dominio principal sin Preview. Vercel Production identifica el despliegue, no el entorno de cobro de Clip. El opt-in requiere ambas banderas de checkout y entorno Sandbox explícito; no habilita cobros reales ni la herramienta temporal.
+
+En el proyecto Vercel, ámbito **Production**:
+
+```text
+VITE_CLIP_CHECKOUT_ENABLED=true
+VITE_CLIP_SANDBOX_ON_PRODUCTION=true
+VITE_CLIP_ENVIRONMENT=sandbox
+VITE_CLIP_PUBLIC_KEY=<API Key pública de pruebas, prefijo test_>
+VITE_CLIP_SANDBOX_ENABLED=false
+```
+
+Conservar `VITE_DATA_SOURCE=api`, `VITE_API_URL` y las dos variables públicas de Supabase. Guardar las variables y hacer un nuevo despliegue Production tras publicar el código: cambiar variables no cambia un bundle ya compilado.
+
+En Azure, usando la sección existente `ClipSandbox` de la captura de Kevin:
+
+```text
+ClipSandbox__Enabled=true
+ClipSandbox__CheckoutEnabled=true
+ClipSandbox__ConciliacionEnabled=true
+ClipSandbox__Environment=Sandbox
+ClipSandbox__ApiKey=<API Key pública de pruebas>
+ClipSandbox__SecretKey=<Secret Key de pruebas, únicamente backend>
+Cors__AllowedOrigins__N=https://pcp-shooting.vercel.app
+```
+
+`N` es un índice libre de la lista de orígenes; no añadir otro si ya está permitido. Guardar y reiniciar la API. Si ya existe una sección `Clip`, esta prevalece completa sobre `ClipSandbox`: configurar el entorno/credenciales de pruebas en la sección efectiva, sin mezclar secretos de ambas. No es necesario crear `Clip` para este ajuste.
+
+El checkout de reservas y pedidos muestra **«Pago de prueba (Sandbox). No se realiza un cobro real»**. Compilar un checkout habilitado exige clave pública compatible con el entorno; Sandbox acepta únicamente `test_`, mientras Production rechaza esas claves. La Secret Key permanece fuera del frontend. La confirmación sigue consultándose desde el backend; cambiar esta bandera no altera idempotencia, 3DS, importes ni aplicación de pagos.
+
+Al habilitar cobros reales posteriormente, quitar la excepción (`VITE_CLIP_SANDBOX_ON_PRODUCTION=false`) y seguir la configuración comercial completa de la sección siguiente. No basta con cambiar una clave.
+
+Verificación: nueve comprobaciones del checkout aprobadas; build completo TypeScript/Vite/SEO con `VERCEL_ENV=production`, Sandbox y opt-in usando clave pública ficticia; `/clip-sandbox.html` ausente aun con bandera técnica true. Compilación con clave de otro entorno rechazada. No se cambiaron variables de Azure/Vercel ni se desplegó desde Codex; prueba real en el dominio pendiente del despliegue de Kevin.
 
 ### Preparación para producción · no activada
 

@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sandboxEnabled, publicKeyError, tokenId, tokenError, threeDsUrl, validThreeDsMessage, checkoutDocumentAllowsClip, checkoutEnabled, shouldPollPayment } from '../src/features/clipSandbox/safety.ts';
 
-test('checkout selecciona entorno explícito sin publicar Sandbox en Production', () => {
+test('checkout permite Sandbox en Production solo con autorización explícita adicional', () => {
   assert.equal(checkoutEnabled('true', 'build', 'production', 'sandbox'), false);
+  assert.equal(checkoutEnabled('true', 'build', 'production', 'sandbox', 'true'), true);
+  assert.equal(checkoutEnabled('true', 'build', 'production', 'sandbox', 'false'), false);
+  assert.equal(checkoutEnabled('false', 'build', 'production', 'sandbox', 'true'), false);
+  assert.equal(checkoutEnabled('true', 'serve', 'production', 'sandbox', 'true'), false);
+  assert.equal(checkoutEnabled('true', 'build', undefined, 'sandbox', 'true'), false);
   assert.equal(checkoutEnabled('true', 'build', 'preview', 'sandbox'), true);
   assert.equal(checkoutEnabled('true', 'build', 'production', 'production'), true);
   assert.equal(checkoutEnabled('true', 'build', 'preview', 'production'), false);
@@ -38,7 +43,7 @@ test('3DS rechaza destinos ajenos y mensajes de otro iframe o pago', () => {
   assert.equal(validThreeDsMessage(event, frame, 'other'), false);
 });
 
-test('producción nunca incluye Sandbox, ni con la bandera encendida', () => {
+test('la herramienta de tokenización nunca se incluye en Production', () => {
   assert.equal(sandboxEnabled('true', 'build', 'production'), false);
   assert.equal(sandboxEnabled('true', 'serve', 'production'), false);
   assert.equal(sandboxEnabled('true', 'build', undefined), false);
