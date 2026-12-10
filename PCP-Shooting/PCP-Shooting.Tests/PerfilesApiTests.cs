@@ -234,7 +234,7 @@ public sealed class PerfilesFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<PcpShootingDbContext>();
-            services.AddScoped(_ => new PcpShootingDbContext(options));
+            services.AddScoped(sp => new PcpShootingDbContext(options, reloj: sp.GetService<TimeProvider>()));
             services.Replace(ServiceDescriptor.Singleton<ISupabaseUsuariosPersistence>(new CuentasSinCorreo()));
             services.AddAuthentication(options =>
             {

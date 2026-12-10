@@ -8,6 +8,8 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 
 | Documento | Contenido |
 | --- | --- |
+| [Clip · webhook verificado](CLIP-WEBHOOK.md) | Recepción persistente, consulta privada del pago y reintentos; dos variables de Azure y prueba de entrega pendiente. |
+| [Fecha de alta de productos · F33](PRODUCTOS-FECHA-ALTA.md) | `creadoEnUtc` en catálogo/ficha/gestión; UTC, históricos desconocidos nulos y conservación al editar/importar. |
 | [Premios y reserva gratuita · F32.3.5](PREMIOS-PAQUETES.md) | Diez sellos vigentes por premio, consumo trazable y reserva gratuita por cliente/tutor o Recepción; contrato y banderas de activación. |
 | [Sellos por paquetes · F32.3.4](SELLOS-PAQUETES.md) | Crédito por pago y beneficiario, vencimiento individual, consultas privadas y configuración apagada; premios y canje pendientes. |
 | [Roadmap compartido](ROADMAP.md) | Estado de backend/frontend, siguiente bloque, dependencias y pendientes del cliente. |

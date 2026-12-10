@@ -218,7 +218,7 @@ public sealed class ImportacionProductosService(PcpShootingDbContext db,ITransac
         }
     }
 
-    private static Producto Copiar(Producto p)=>new(){Id=p.Id,Sku=p.Sku,Nombre=p.Nombre,Descripcion=p.Descripcion,Categoria=p.Categoria,CategoriaTiendaId=p.CategoriaTiendaId,MarcaId=p.MarcaId,ImagenUrl=p.ImagenUrl,NotasMarkdown=p.NotasMarkdown,Activo=p.Activo,StockMinimo=p.StockMinimo,EsVendible=p.EsVendible,UsaTallas=p.UsaTallas,NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Precio=p.Precio,EspecificacionesTecnicas=p.EspecificacionesTecnicas?.Clone()};
+    private static Producto Copiar(Producto p)=>new(){Id=p.Id,CreadoEnUtc=p.CreadoEnUtc,Sku=p.Sku,Nombre=p.Nombre,Descripcion=p.Descripcion,Categoria=p.Categoria,CategoriaTiendaId=p.CategoriaTiendaId,MarcaId=p.MarcaId,ImagenUrl=p.ImagenUrl,NotasMarkdown=p.NotasMarkdown,Activo=p.Activo,StockMinimo=p.StockMinimo,EsVendible=p.EsVendible,UsaTallas=p.UsaTallas,NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Precio=p.Precio,EspecificacionesTecnicas=p.EspecificacionesTecnicas?.Clone()};
     private static bool Permitida(CategoriaProducto c)=>c is CategoriaProducto.SinClasificar or CategoriaProducto.Playera or CategoriaProducto.ReplicaDecorativa;
     private static void Exigir(bool condicion,string mensaje) {if(!condicion) throw new OperacionException(400,mensaje);}
     private static void Texto(string? valor,int max,string nombre)=>Exigir(!string.IsNullOrWhiteSpace(valor) && valor.Trim().Length<=max,$"El campo {nombre} es obligatorio y admite hasta {max} caracteres.");

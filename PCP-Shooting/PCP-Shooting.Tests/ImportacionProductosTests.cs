@@ -64,10 +64,10 @@ public sealed class ImportacionProductosTests
         using var app=new ContenidoImagenesApiTests.App(); using var admin=app.Cliente("admin");
         var key=Guid.NewGuid(); admin.DefaultRequestHeaders.Add("Idempotency-Key",key.ToString());
         Assert.Equal(HttpStatusCode.OK,(await admin.PostAsJsonAsync(Ruta+"?soloValidar=false",Filas())).StatusCode);
-        Guid id;
+        Guid id; DateTime? fechaAlta;
         using(var scope=app.Services.CreateScope())
         {
-            var db=scope.ServiceProvider.GetRequiredService<PcpShootingDbContext>(); var p=await db.Productos.SingleAsync(p=>p.Sku=="DEC-LOTE-A"); id=p.Id;
+            var db=scope.ServiceProvider.GetRequiredService<PcpShootingDbContext>(); var p=await db.Productos.SingleAsync(p=>p.Sku=="DEC-LOTE-A"); id=p.Id; fechaAlta=p.CreadoEnUtc; Assert.NotNull(fechaAlta);
             p.ImagenUrl="https://ejemplo.test/foto.png"; p.NotasMarkdown="- Nota";
             db.Add(new MovimientoInventario{Id=Guid.NewGuid(),ProductoId=id,VariacionCantidad=-1,Tipo=TipoMovimientoInventario.Salida,RegistradoEnUtc=DateTime.UtcNow}); await db.SaveChangesAsync();
         }
@@ -80,6 +80,7 @@ public sealed class ImportacionProductosTests
         {
             var db=scope.ServiceProvider.GetRequiredService<PcpShootingDbContext>(); var p=await db.Productos.SingleAsync(p=>p.Id==id);
             Assert.Equal("Editado",p.Nombre); Assert.Equal("https://ejemplo.test/foto.png",p.ImagenUrl); Assert.Equal("- Nota",p.NotasMarkdown);
+            Assert.Equal(fechaAlta,p.CreadoEnUtc);
             Assert.Equal(1,await db.MovimientosInventario.Where(m=>m.ProductoId==id).SumAsync(m=>m.VariacionCantidad));
             Assert.Equal(2,await db.Productos.CountAsync()); Assert.True(p.Activo);
         }

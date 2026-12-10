@@ -4,7 +4,7 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Persistence;
 
-public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> options, IHttpContextAccessor? solicitud = null) : DbContext(options)
+public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> options, IHttpContextAccessor? solicitud = null, TimeProvider? reloj = null) : DbContext(options)
 {
     public DbSet<EliminacionProducto> EliminacionesProducto => Set<EliminacionProducto>();
     public DbSet<ArchivoProductoEliminado> ArchivosProductoEliminado => Set<ArchivoProductoEliminado>();
@@ -37,6 +37,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        PrepararFechasProductos();
         var eventos = AuditoriaCambios.Preparar(this, solicitud?.HttpContext);
         try
         {
@@ -51,6 +52,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        PrepararFechasProductos();
         var eventos = AuditoriaCambios.Preparar(this, solicitud?.HttpContext);
         try
         {
@@ -63,8 +65,23 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         }
     }
 
+    private void PrepararFechasProductos()
+    {
+        var ahora = (reloj ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        foreach (var entrada in ChangeTracker.Entries<Producto>().Where(e => e.State == EntityState.Added))
+            entrada.Entity.CreadoEnUtc ??= ahora;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<IntentoPagoClip>().Property(i => i.WebhookTokenHash).HasMaxLength(64);
+        modelBuilder.Entity<IntentoPagoClip>().HasIndex(i => new { i.Entorno, i.WebhookProximaConsultaEnUtc, i.Id })
+            .HasFilter("\"WebhookPendiente\"");
+        modelBuilder.Entity<IntentoPagoClip>().ToTable(t => {
+            t.HasCheckConstraint("CK_Clip_WebhookHash", "\"WebhookTokenHash\" IS NULL OR \"WebhookTokenHash\" ~ '^[A-F0-9]{64}$'");
+            t.HasCheckConstraint("CK_Clip_WebhookPendiente", "\"WebhookFallos\" BETWEEN 0 AND 30 AND (NOT \"WebhookPendiente\" OR (\"WebhookTokenHash\" IS NOT NULL AND \"WebhookPaymentId\" IS NOT NULL AND \"WebhookVersion\" IS NOT NULL AND \"WebhookProximaConsultaEnUtc\" IS NOT NULL AND \"WebhookRecibidoEnUtc\" IS NOT NULL))");
+        });
+        modelBuilder.Entity<Producto>().Property(p => p.CreadoEnUtc).HasDefaultValueSql("CURRENT_TIMESTAMP");
         var clientes=new ClientePersonaConfiguration();
         modelBuilder.ApplyConfiguration<ClientePersona>(clientes);
         modelBuilder.ApplyConfiguration<OperacionClientePersona>(clientes);

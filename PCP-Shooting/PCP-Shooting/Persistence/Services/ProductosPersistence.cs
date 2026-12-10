@@ -46,7 +46,7 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
                 ? new CategoriaTiendaReferencia(p.CategoriaTienda.Id, p.CategoriaTienda.Nombre, p.CategoriaTienda.Slug)
                     {Padre=p.CategoriaTienda.CategoriaPadre==null ? null : new CategoriaTiendaReferencia(p.CategoriaTienda.CategoriaPadre.Id,p.CategoriaTienda.CategoriaPadre.Nombre,p.CategoriaTienda.CategoriaPadre.Slug)} : null,
             p.Marca != null && p.Marca.Activo ? new MarcaTiendaReferencia(p.Marca.Id, p.Marca.Nombre, p.Marca.Slug, p.Marca.LogoUrl, p.Marca.Orden) : null)
-            { NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Imagenes=p.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() });
+            { CreadoEnUtc=p.CreadoEnUtc,NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Imagenes=p.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() });
 
     public async Task<PaginaConsulta<ProductoGestion>> ListarGestionAsync(FiltroProductosAdministrativo filtro, CancellationToken ct)
     {
@@ -59,7 +59,7 @@ public sealed class ProductosPersistence(PcpShootingDbContext db) : IProductosPe
         var pagina = await PaginacionConsulta.CrearAsync(consulta.OrderBy(p => p.Nombre).ThenBy(p => p.Sku).ThenBy(p => p.Id)
             .Select(p => new ProductoGestion(p.Id, p.Sku, p.Nombre, p.Descripcion,
                 p.EsVendible, p.Precio, p.Activo, p.StockMinimo, p.Categoria, p.ImagenUrl, p.NotasMarkdown, p.UsaTallas, null, p.CategoriaTiendaId, p.MarcaId)
-                { NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Imagenes=p.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() }), filtro, ct);
+                { CreadoEnUtc=p.CreadoEnUtc,NombreOpcion=p.NombreOpcion,VersionOpciones=p.VersionOpciones,Imagenes=p.Fotos.OrderBy(f=>f.Orden).ThenBy(f=>f.Id).Select(f=>new FotoProductoResultado(f.Id,f.Url,f.Orden)).ToArray() }), filtro, ct);
         var tallas = await ConsultasTallas.CargarAsync(db, pagina.Elementos.Where(p => p.UsaTallas).Select(p => p.Id).ToArray(), ct);
         var opciones=await ConsultasOpciones.CargarAsync(db,pagina.Elementos.Select(p=>p.Id).ToArray(),true,ct);
         return pagina with { Elementos = pagina.Elementos.Select(p => p with { Tallas = tallas.GetValueOrDefault(p.Id),Opciones=opciones.GetValueOrDefault(p.Id)??Array.Empty<OpcionProductoConsulta>() }).ToArray() };

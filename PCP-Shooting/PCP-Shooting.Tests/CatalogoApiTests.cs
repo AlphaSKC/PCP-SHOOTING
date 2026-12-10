@@ -10,6 +10,16 @@ namespace PCP_Shooting.Tests;
 
 public sealed class CatalogoApiTests : IClassFixture<PerfilesFactory>
 {
+    [Fact]
+    public async Task CatalogoExponeFechaDeAltaUtcDelProducto()
+    {
+        using var client = factory.CrearCliente(null);
+        var pagina = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/productos?busqueda=CAT-001");
+        var producto = pagina.GetProperty("elementos")[0];
+        Assert.True(producto.TryGetProperty("creadoEnUtc", out var fecha));
+        Assert.Equal(DateTimeKind.Utc, fecha.GetDateTime().Kind);
+        Assert.InRange(fecha.GetDateTime(), DateTime.UtcNow.AddHours(-1), DateTime.UtcNow);
+    }
     private readonly PerfilesFactory factory;
     private static readonly Guid DisponibleId = Guid.NewGuid();
     private static readonly Guid AgotadoId = Guid.NewGuid();
