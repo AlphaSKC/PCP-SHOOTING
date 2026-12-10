@@ -9,6 +9,7 @@ public sealed record FichaProducto(Guid Id, string Sku, string Nombre, string? D
     string? ImagenUrl = null, string? NotasMarkdown = null, bool UsaTallas = false, IReadOnlyList<ExistenciaTalla>? Tallas = null,
     CategoriaTiendaReferencia? CategoriaTienda = null, MarcaTiendaReferencia? Marca = null)
 {
+    public DateTime? CreadoEnUtc { get; init; }
     public string? NombreOpcion { get; init; }
     public decimal? Precio { get; init; }
     public Guid VersionOpciones { get; init; }

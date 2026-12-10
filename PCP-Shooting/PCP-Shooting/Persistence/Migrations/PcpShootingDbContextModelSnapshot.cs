@@ -2933,6 +2933,11 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<Guid?>("CategoriaTiendaId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("CreadoEnUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
                     b.Property<string>("Descripcion")
                         .HasColumnType("text");
 

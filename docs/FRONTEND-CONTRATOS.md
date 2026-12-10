@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## F33 · Fecha de alta de productos · 10 dic 2026
+
+`creadoEnUtc` agregado al catálogo público, ficha por SKU y gestión administrativa. Fecha UTC de creación, inmutable al editar/importar; `null` en históricos sin evidencia de alta. [Contrato para «Novedades»](PRODUCTOS-FECHA-ALTA.md). Sin variables nuevas ni cambios de orden/paginación. Thiago integra el campo; frontend sin cambios en este bloque.
+
 ## F32.3.5 · Premios y canje con reserva gratuita · 10 dic 2026
 
 Backend implementado en `dev`. [Contrato completo para integrar](PREMIOS-PAQUETES.md): diez sellos vigentes generan premio personal, consumiendo los más antiguos y conservando sobrantes. Listas de premios propias/de menores/administrativas y POST de canje propio/tutor o asistido por Recepción/Administrador. El canje crea una reserva gratuita individual con línea/horario; devuelve `{ premioId, reserva }`, `total=0`, `estado="Pagada"`, `esCanjePremio=true`, sin cargo de proveedor ni sello nuevo. Reintentar conserva `idOperacion` y body. No crear apartado de pago previamente; disponibilidad y canje se validan de forma atómica.
