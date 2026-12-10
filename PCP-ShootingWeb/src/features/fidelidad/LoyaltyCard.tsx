@@ -1,8 +1,9 @@
 import logoWhite from '@/assets/logo-pcp-blanco.png';
 import { IconTarget } from '@/components/icons/icons';
 import { cx } from '@/lib/format';
-import { rewardText } from './api';
 import styles from './LoyaltyCard.module.css';
+
+const rewardText = (reward: string) => reward.trim() || 'Recompensa por definir';
 
 type Props = {
   required: number;
@@ -17,6 +18,10 @@ type Props = {
   inactive?: boolean;
   /** Etiqueta sobre la tarjeta («Vista previa»). */
   badge?: string;
+  /** F32.3.4: «paquetes» = tarjeta por paquetes pagados (al juntar los sellos se gana el premio). Por defecto, visitas con QR. */
+  unit?: 'visitas' | 'paquetes';
+  /** Texto de estado propio (sustituye al calculado). */
+  statusText?: string;
 };
 
 function IconGift({ size = 22 }: { size?: number }) {
@@ -33,7 +38,8 @@ function IconGift({ size = 22 }: { size?: number }) {
  * F32 · Tarjeta de sellos tipo peluquería: una casilla por visita requerida y al final la del regalo.
  * Sello = visita autorizada con QR. Responsiva: casillas en 2 filas (hasta 6 por fila) que se encogen en celular.
  */
-export function LoyaltyCard({ required, stamps, reward, pendingRewards = 0, redeemable = 0, holder, inactive, badge }: Props) {
+export function LoyaltyCard({ required, stamps, reward, pendingRewards = 0, redeemable = 0, holder, inactive, badge, unit = 'visitas', statusText }: Props) {
+  const byPackages = unit === 'paquetes';
   const slots = required + 1;
   const cols = Math.min(6, Math.ceil(slots / 2));
   const left = Math.max(0, required - stamps);
@@ -44,9 +50,13 @@ export function LoyaltyCard({ required, stamps, reward, pendingRewards = 0, rede
         ? pendingRewards === 1
           ? 'Ganaste una recompensa: se entrega en tu próxima visita, al validar tu QR.'
           : `Ganaste ${pendingRewards} recompensas: se entregan a partir de tu próxima visita, al validar tu QR.`
-        : left === 0
-        ? 'Tu próxima visita lleva recompensa.'
-        : `Te ${left === 1 ? 'falta 1 visita' : `faltan ${left} visitas`} para tu recompensa.`;
+        : byPackages
+          ? left === 0
+            ? 'Completaste la tarjeta.'
+            : `Te ${left === 1 ? 'falta 1 paquete' : `faltan ${left} paquetes`} para tu premio.`
+          : left === 0
+            ? 'Tu próxima visita lleva recompensa.'
+            : `Te ${left === 1 ? 'falta 1 visita' : `faltan ${left} visitas`} para tu recompensa.`;
 
   return (
     <div className={cx(styles.card, inactive && styles.inactive)} role="group" aria-label={`Tarjeta de fidelidad: ${stamps} de ${required} sellos`}>
@@ -65,21 +75,21 @@ export function LoyaltyCard({ required, stamps, reward, pendingRewards = 0, rede
         {Array.from({ length: required }, (_, i) => {
           const done = i < stamps;
           return (
-            <li key={i} className={cx(styles.slot, done && styles.stamped)} aria-label={`Visita ${i + 1}${done ? ', sellada' : ''}`}>
+            <li key={i} className={cx(styles.slot, done && styles.stamped)} aria-label={`${byPackages ? 'Paquete' : 'Visita'} ${i + 1}${done ? ', sellado' : ''}`}>
               {done ? <IconTarget size={20} /> : <span className={styles.num}>{i + 1}</span>}
             </li>
           );
         })}
-        <li className={cx(styles.slot, styles.gift, (pendingRewards > 0 || left === 0) && styles.giftReady)} aria-label={`Visita ${slots}: recompensa`}>
+        <li className={cx(styles.slot, styles.gift, (pendingRewards > 0 || left === 0) && styles.giftReady)} aria-label={byPackages ? 'Premio' : `Visita ${slots}: recompensa`}>
           <IconGift />
         </li>
       </ol>
 
       <div className={styles.foot}>
         <p className={styles.reward}>
-          <span>Recompensa en la visita {slots}:</span> <strong>{rewardText(reward)}</strong>
+          <span>{byPackages ? `Premio al juntar ${required}:` : `Recompensa en la visita ${slots}:`}</span> <strong>{rewardText(reward)}</strong>
         </p>
-        {inactive ? <p className={styles.status}>El club pausó la tarjeta: tus sellos se conservan.</p> : <p className={styles.status}>{status}</p>}
+        {inactive ? <p className={styles.status}>{statusText ?? 'El club pausó la tarjeta: tus sellos se conservan.'}</p> : <p className={styles.status}>{statusText ?? status}</p>}
         {holder && <p className={styles.holder}>{holder}</p>}
       </div>
     </div>

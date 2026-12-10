@@ -1,0 +1,56 @@
+.wrap {
+  display: grid;
+  gap: 32px;
+}
+
+/* Entrada suave de cada tanda nueva. */
+.enter {
+  animation: tileIn 0.45s var(--ease-out, ease) both;
+}
+
+@keyframes tileIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.loading {
+  min-height: 120px;
+}
+
+.skeletonTile {
+  display: grid;
+  gap: 8px;
+}
+
+.skeletonMedia {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.end {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--color-border);
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+.end p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
+  }
+}

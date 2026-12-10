@@ -1,10 +1,10 @@
-# F32 · Tarjeta de fidelidad · actualizado 9 dic 2026
+# F32 · Tarjeta de fidelidad · actualizado 10 dic 2026
 
 ## Definiciones nuevas · 3 dic 2026 · pendientes de implementación
 
-**Avance F32.3.1–F32.3.4:** identidad, beneficiarios, unidades y [sellos individuales por pago](SELLOS-PAQUETES.md) implementados en backend. Nuevo programa apagado por defecto. ModoPaquetes impide sellos y canjes anteriores por QR; no hay premios ni canje nuevo todavía. Integración frontend por Thiago.
+**Avance F32.3.1–F32.3.5:** identidad, beneficiarios, unidades, sellos individuales y [premios/canje con reserva gratuita](PREMIOS-PAQUETES.md) implementados en backend. Diez sellos vigentes generan premio; titular/tutor o Recepción/Administrador crean su reserva gratis con línea/horario. Premios/canjes desactivados por defecto. Tarjeta de sellos conectada por Thiago; frontend de premios por integrar.
 
-**Estas definiciones sustituyen las reglas de visita/QR, máximo diario y ausencia de caducidad descritas para la implementación del 2 dic. El código todavía conserva ese comportamiento anterior: no considerar completada la adaptación por esta actualización documental.**
+**Estas definiciones sustituyen las reglas anteriores de visita/QR, máximo diario y ausencia de caducidad de sellos. El código anterior se conserva aislado y no se utiliza con ModoPaquetes=true. Las secciones fechadas 2 dic son referencia histórica, no el contrato del canje nuevo.**
 
 ### Identidad personal y menores · aprobado por Kevin
 
@@ -25,7 +25,7 @@ Para completar diez sellos, la propuesta operativa es consumir primero los vigen
 
 ### Trabajo pendiente · F32.3
 
-Identidad, asignación, unidades y libro de sellos implementados en F32.3.1–F32.3.4. Quedan recompensa básica 30 y canje inmediato, definición de paquete, lanzamiento/transición y vigencia de premios. El libro conserva cantidades y vencimientos por obtención; no migra tarjetas ni acredita pagos anteriores. [Contrato y configuración](SELLOS-PAQUETES.md).
+F32.3.1–F32.3.5 implementaron identidad, asignación, unidades, sellos y premio/canje inmediato como reserva gratuita. Faltan configurar paquete básico 30, vigencia de premios y lanzamiento/transición; publicar API e integrar frontend nuevo. [Contrato vigente](PREMIOS-PAQUETES.md).
 
 ## Estado implementado al 2 dic · referencia del código actual
 

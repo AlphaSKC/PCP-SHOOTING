@@ -22,6 +22,8 @@ import { IconPlus } from '@/components/icons/icons';
 import { QrScanner } from '@/features/admin/QrScanner';
 import { ATTENDANCE_BADGE, readArrivalQr } from '@/features/llegadas/api';
 import { ArrivalPanel } from '@/features/llegadas/ArrivalPanel';
+import { listTutorMinors, formatNumber, type Person } from '@/features/clientes/api';
+import { BeneficiaryPicker, lockedName } from '@/features/reservas/components/BeneficiaryPicker';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { money, when } from '@/features/admin/format';
 import { DAY_NAMES, getConfig, todayInClub, type OperatingConfig } from '@/features/admin/operacionApi';
@@ -45,9 +47,13 @@ import { AdminBody, Panel, SegmentedTabs, Split } from '@/features/admin/ui';
 import {
   ADULT_AGE,
   ageOn,
+  allAssigned,
+  assignBeneficiaries,
   clubTime,
   getApiPackages,
   participantProblem,
+  qtyOf,
+  totalPackages,
   type ApiDay,
   type ApiPackage,
   type Participant,
@@ -103,6 +109,10 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
   const [lanes, setLanes] = useState<{ id: string; numero: number }[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [op, setOp] = useState<string | null>(null);
+  // F32.3.2/F32.3.3: menores del cliente (null = ruta no publicada) y asignación después de crear.
+  const [clientMinors, setClientMinors] = useState<Person[] | null>(null);
+  const [assignOp, setAssignOp] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
 
@@ -210,6 +220,49 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     return () => clearTimeout(t);
   }, [q, client, runSearch]);
 
+  useEffect(() => {
+    setClientMinors(null);
+    if (!client) return;
+    let alive = true;
+    void listTutorMinors(client.id).then(
+      (list) => alive && setClientMinors(list ? list.filter((m) => m.active) : null),
+      () => alive && setClientMinors([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [client]);
+
+  const pkgPrice = packages.find((x) => x.id === pkgId)?.precioPorPersona ?? null;
+
+  /** Asigna los números (rutas de mostrador) a la reserva ya creada. */
+  async function assign(id: string) {
+    const opId = assignOp ?? crypto.randomUUID();
+    setAssignOp(opId);
+    const detail = await getReservationDetail(id);
+    if (!detail.beneficiariesVersion) throw new Error('La reserva no trae versión de beneficiarios.');
+    await assignBeneficiaries(
+      id,
+      { operationId: opId, version: detail.beneficiariesVersion, assignments: participants.map((p) => ({ laneId: p.laneId, number: p.beneficiary!.number!, quantity: qtyOf(p) })) },
+      true,
+    );
+  }
+
+  async function retryAssign() {
+    if (!created) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await assign(created);
+      onDone(created);
+    } catch (e) {
+      if (e instanceof ApiError && e.status !== 0) setAssignOp(null);
+      setMsg({ tone: 'error', text: errorText(e, 'No pudimos asignar los números de cliente.') });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onSubmit() {
     if (!client) return setMsg({ tone: 'error', text: 'Elige al cliente registrado.' });
     if (!pkgId || !time) return setMsg({ tone: 'error', text: 'Elige paquete, fecha y horario.' });
@@ -217,15 +270,26 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     for (const [i, p] of participants.entries()) {
       const problem = participantProblem(p, date, i);
       if (problem) return setMsg({ tone: 'error', text: problem });
+      if (p.beneficiary?.mode === 'other' && !p.beneficiary.number) return setMsg({ tone: 'error', text: `Línea ${lanes[i]?.numero}: busca el número de cliente o elige «Sin número de cliente».` });
     }
     setBusy(true);
     setMsg(null);
     const operationId = op ?? crypto.randomUUID();
     setOp(operationId);
+    let id: string | null = null;
     try {
       const r = await createCounterReservation({ operationId, clientId: client.id, packageId: pkgId, date, time, participants });
+      id = r.id;
+      if (clientMinors !== null && allAssigned(participants)) await assign(r.id);
       onDone(r.id);
     } catch (e) {
+      if (id) {
+        // La reserva quedó creada: no se crea otra. Reintentar la asignación o terminar sin números.
+        if (e instanceof ApiError && e.status !== 0) setAssignOp(null);
+        setCreated(id);
+        setMsg({ tone: 'error', text: errorText(e, 'La reserva quedó creada, pero no pudimos asignar los números de cliente.') });
+        return;
+      }
       if (e instanceof ApiError && e.status === 409) {
         setOp(null);
         setLanes([]);
@@ -346,14 +410,27 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
       {lanes.length > 0 && (
         <div className={shared.subsection}>
           <h3 className={shared.subTitle}>4. Participantes</h3>
-          <p className={shared.muted}>Edad mínima 9 años; menores de {ADULT_AGE} con tutor adulto.</p>
+          <p className={shared.muted}>
+            Edad mínima 9 años; menores de {ADULT_AGE} con tutor adulto.
+            {clientMinors !== null && ' Para que los paquetes sumen a la tarjeta, todos deben tener número de cliente (el titular lo ve en su perfil).'}
+          </p>
           {participants.map((p, i) => {
             const minor = p.birth ? ageOn(p.birth, date) < ADULT_AGE : false;
             return (
               <div key={p.laneId} className={shared.stack}>
                 <strong>Línea {lanes[i]?.numero}</strong>
+                {clientMinors !== null && client && (
+                  <BeneficiaryPicker
+                    p={p}
+                    onChange={(patch) => setP(i, patch)}
+                    self={null}
+                    minors={clientMinors}
+                    tutor={{ name: client.nombre, birth: null }}
+                    otherLabel="Cliente con número (incluido el titular)"
+                  />
+                )}
                 <div className={shared.grid2}>
-                  <TextField label="Nombre completo" maxLength={150} value={p.name} onChange={(e) => setP(i, { name: e.target.value })} />
+                  <TextField label="Nombre completo" maxLength={150} value={p.name} readOnly={lockedName(p)} onChange={(e) => setP(i, { name: e.target.value })} />
                   <TextField label="Nacimiento" type="date" max={date} value={p.birth} onChange={(e) => setP(i, { birth: e.target.value })} />
                   {minor && (
                     <>
@@ -368,9 +445,28 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
         </div>
       )}
 
-      <Button size="lg" fullWidth loading={busy} disabled={!client || lanes.length !== people} onClick={() => void onSubmit()}>
-        Crear reserva de mostrador
-      </Button>
+      {pkgPrice != null && participants.length > 0 && (
+        <div className={shared.box}>
+          <span>
+            {totalPackages(participants)} {totalPackages(participants) === 1 ? 'paquete' : 'paquetes'} · {money(pkgPrice)} c/u
+          </span>
+          <strong>{money(pkgPrice * totalPackages(participants))}</strong>
+        </div>
+      )}
+      {created ? (
+        <div className={shared.stack}>
+          <Button size="lg" fullWidth loading={busy} onClick={() => void retryAssign()}>
+            Reintentar asignación
+          </Button>
+          <Button variant="secondary" size="lg" fullWidth disabled={busy} onClick={() => onDone(created)}>
+            Terminar sin números (sin sellos)
+          </Button>
+        </div>
+      ) : (
+        <Button size="lg" fullWidth loading={busy} disabled={!client || lanes.length !== people} onClick={() => void onSubmit()}>
+          Crear reserva de mostrador
+        </Button>
+      )}
     </Panel>
   );
 }
@@ -628,7 +724,8 @@ export default function AdminReservasApi() {
                   </div>
                   <div className={shared.box}>
                     <span>
-                      {selected.people} {selected.people === 1 ? 'persona' : 'personas'} · {money(selected.pricePerPerson)} c/u
+                      {selected.people} {selected.people === 1 ? 'persona' : 'personas'}
+                      {selected.participants.some((p) => p.quantity > 1) ? ` · ${selected.participants.reduce((s, p) => s + p.quantity, 0)} paquetes` : ''} · {money(selected.pricePerPerson)} c/u
                     </span>
                     <strong>{money(selected.total)}</strong>
                   </div>
@@ -639,18 +736,19 @@ export default function AdminReservasApi() {
                           <strong>Línea {p.lane} · {p.name}</strong>
                           <span>
                             {ageOn(p.birth, selected.date)} años{p.tutorName ? ` · tutor: ${p.tutorName}` : ''}
+                            {p.quantity > 1 ? ` · ${p.quantity} paquetes` : ''}
+                            {p.number ? ` · N.º ${formatNumber(p.number)}` : ''}
                           </span>
                         </span>
                       </li>
                     ))}
                   </ul>
                   {selected.state === 'PendientePago' && (
-                    <FormAlert inline>Pendiente de pago: vence a las {clubTime(selected.payDeadlineUtc)}. El cobro con Mercado Pago se conecta en el paso de pagos.</FormAlert>
+                    <FormAlert inline>Pendiente de pago: vence a las {clubTime(selected.payDeadlineUtc)}. El cliente la paga con tarjeta (Clip) desde «Mis reservas» en su cuenta; el personal no captura tarjetas.</FormAlert>
                   )}
                   <p className={shared.muted}>Creada {when(selected.createdUtc)}.</p>
                   <ArrivalPanel
                     reservationId={selected.id}
-                    clientId={selected.clientId}
                     qr={scannedQr?.id === selected.id ? scannedQr.qr : null}
                     onChanged={() => void load()}
                   />

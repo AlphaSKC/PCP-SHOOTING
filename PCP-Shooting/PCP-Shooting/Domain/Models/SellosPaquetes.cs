@@ -6,6 +6,9 @@ public sealed class SellosPaquetesOptions
     public bool Habilitado { get; set; }
     public DateTimeOffset? InicioUtc { get; set; }
     public bool PermitirSandbox { get; set; }
+    public bool PremiosHabilitados { get; set; }
+    public bool CanjesHabilitados { get; set; }
+    public Guid? PaquetePremioId { get; set; }
 }
 public sealed record LoteSellosConsulta(Guid Id, Guid ReservaId, Guid PagoReservaId, Guid PaqueteId, string CodigoPaquete,
     string NombrePaquete, int Cantidad, int Consumidos, int Disponibles, DateTime ObtenidoEnUtc, DateTime VenceEnUtc, string Estado);

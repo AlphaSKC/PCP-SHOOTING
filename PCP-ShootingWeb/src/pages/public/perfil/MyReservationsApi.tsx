@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { StatusBadge } from '@/components/ui';
+import { Pagination, StatusBadge } from '@/components/ui';
+import { usePaged } from '@/lib/usePaged';
 import { clubLongDay, clubTime, listMyReservations } from '@/features/reservas/reservasApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { formatMXN } from '@/lib/format';
@@ -8,6 +9,8 @@ import styles from './PerfilPage.module.css';
 /** "Mis reservas" con la API (GET /api/reservas): pendiente de pago, vencida o pagada (Confirmada). */
 export function MyReservationsApi() {
   const { data, loading, error } = useAsync(listMyReservations, []);
+  // Se muestran 3 a la vez para no saturar la tarjeta; el resto, por páginas.
+  const paged = usePaged(data ?? [], 3);
 
   if (loading) return <p className={styles.muted}>Cargando tus reservas…</p>;
   if (error) return <p className={styles.muted}>No pudimos cargar tus reservas. Recarga la página para intentar de nuevo.</p>;
@@ -19,8 +22,9 @@ export function MyReservationsApi() {
     );
 
   return (
+    <>
     <ul className={styles.items}>
-      {data.map((r) => (
+      {paged.rows.map((r) => (
         <li key={r.id} className={styles.item}>
           <span className={styles.itemText}>
             <Link to={`/reservar/confirmacion/${r.id}`}>
@@ -47,5 +51,12 @@ export function MyReservationsApi() {
         </li>
       ))}
     </ul>
+      {paged.totalPages > 1 && (
+        <div className={styles.pager}>
+          <span className={styles.muted}>{paged.range}</span>
+          <Pagination page={paged.page} totalPages={paged.totalPages} onChange={paged.setPage} label="Páginas de reservas" />
+        </div>
+      )}
+    </>
   );
 }

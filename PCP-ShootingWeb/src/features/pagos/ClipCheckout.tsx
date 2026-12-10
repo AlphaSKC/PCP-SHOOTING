@@ -165,7 +165,7 @@ export default function ClipCheckout({ tipo, id, importe, versionReserva, onPaid
 
   return <section className={styles.panel} aria-labelledby={`clip-title-${id}`}>
     <h2 id={`clip-title-${id}`}>Pago seguro</h2>
-    {ENVIRONMENT === 'sandbox' && <p className={styles.environment}>Entorno de pruebas · Usa únicamente tarjetas Sandbox.</p>}
+    {ENVIRONMENT === 'sandbox' && <p className={styles.environment} role="note"><strong>Pago de prueba (Sandbox).</strong> No se realiza un cobro real. Usa únicamente tarjetas de prueba.</p>}
     <p>Total a pagar: <strong>{formatMXN(attempt?.importe ?? importe)}</strong></p>
     {!checked && !queryError && <p role="status">Preparando tu pago…</p>}
     {queryError && <p className={styles.error} role="status">{queryError}</p>}

@@ -10,7 +10,7 @@ using PCP_Shooting.Persistence.Models;
 namespace PCP_Shooting.Domain.Services;
 
 public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccionesPersistence tx,
-    IOptions<SellosPaquetesOptions> options, TimeProvider reloj) : ISellosPaquetesService
+    IOptions<SellosPaquetesOptions> options, TimeProvider reloj, IPremiosPaquetesService? premios = null) : ISellosPaquetesService
 {
     private bool Elegible(bool prueba, DateTime fecha) => options.Value.ModoPaquetes && options.Value.Habilitado && options.Value.InicioUtc.HasValue
         && fecha >= options.Value.InicioUtc.Value.UtcDateTime && (!prueba || options.Value.PermitirSandbox);
@@ -61,6 +61,10 @@ public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccione
             PaqueteId = reserva.PaqueteId, CodigoPaquete = reserva.CodigoPaquete, NombrePaquete = reserva.NombrePaquete,
             Cantidad = participante.CantidadPaquetes, ObtenidoEnUtc = obtenido, VenceEnUtc = vence
         });
+        if (premios is not null && options.Value.PremiosHabilitados) {
+            await db.SaveChangesAsync(ct);
+            foreach (var persona in ids) await premios.GenerarAsync(persona, ct);
+        }
     }
 
     public async Task<AcreditacionSellosConsulta> ConciliarAsync(Guid actor, Guid pagoId, CancellationToken ct)

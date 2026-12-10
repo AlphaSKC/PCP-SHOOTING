@@ -1,0 +1,114 @@
+.view {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.counts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 520px;
+}
+
+.counts > div {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.counts dt {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.counts dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.lot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.lot:last-child {
+  border-bottom: 0;
+}
+
+.lotText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.lotText span {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+/* Ficha del panel: tarjeta de cada menor, desplegable. */
+.minorDetails {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 0 12px;
+}
+
+.minorDetails[open] {
+  padding-bottom: 12px;
+}
+
+.minorDetails > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* Paginación de listas del perfil: rango a la izquierda, páginas a la derecha. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 8px;
+}
+
+.pager nav {
+  margin: 0;
+}

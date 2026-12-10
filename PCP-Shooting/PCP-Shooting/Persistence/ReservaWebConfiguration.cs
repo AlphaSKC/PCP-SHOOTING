@@ -33,7 +33,7 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
         e.Property(r => r.Total).HasPrecision(12, 2);
         e.ToTable("ReservasWeb", t =>
         {
-            t.HasCheckConstraint("CK_ReservaWeb_Precios", "\"PrecioPorPersona\" > 0 AND \"Total\" > 0 AND (\"PrecioSocioInformativo\" IS NULL OR \"PrecioSocioInformativo\" > 0)");
+            t.HasCheckConstraint("CK_ReservaWeb_Precios", "\"PrecioPorPersona\" > 0 AND ((NOT \"EsCanjePremio\" AND \"Total\" > 0) OR (\"EsCanjePremio\" AND \"Total\" = 0 AND \"PagoConfirmadoEnUtc\" IS NOT NULL)) AND (\"PrecioSocioInformativo\" IS NULL OR \"PrecioSocioInformativo\" > 0)");
             t.HasCheckConstraint("CK_ReservaWeb_Tiempos", "\"FinActividadUtc\" > \"InicioUtc\" AND \"FinOcupacionUtc\" >= \"FinActividadUtc\" AND \"VencePagoEnUtc\" > \"CreadoEnUtc\"");
         });
     }

@@ -193,6 +193,7 @@ export default function AdminPortadasPage() {
   if (mode === 'error') {
     return (
       <>
+        <title>Portadas · Panel PCP</title>
         <AdminPageHeader title="Portadas" subtitle="Foto de fondo del encabezado de cada página" />
         <AdminBody>
           <EmptyState title="No pudimos cargar las portadas" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />

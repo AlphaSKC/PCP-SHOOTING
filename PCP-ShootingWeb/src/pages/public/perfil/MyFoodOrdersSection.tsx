@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { StatusBadge } from '@/components/ui';
+import { Pagination, StatusBadge } from '@/components/ui';
+import { usePaged } from '@/lib/usePaged';
 import { listMyFoodOrders } from '@/features/alimentos/ordenesApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { DATA_SOURCE } from '@/lib/api';
@@ -18,9 +19,10 @@ const when = (iso: string) => clubDateTime.format(new Date(iso)).replace('.', ''
 export function MyFoodOrdersSection() {
   const api = DATA_SOURCE === 'api';
   const { data, loading, error } = useAsync(api ? listMyFoodOrders : null, [api]);
+  const orders = data ?? [];
+  const paged = usePaged(orders, 4);
   if (!api) return null;
 
-  const orders = data ?? [];
   return (
     <ProfileSection id="alimentos" title="Pedidos de alimentos" summary={orders[0] && <StatusBadge status={orders[0].status} />} className={styles.food}>
       {loading ? (
@@ -31,7 +33,7 @@ export function MyFoodOrdersSection() {
         <p className={styles.muted}>Aún no tienes pedidos de alimentos.</p>
       ) : (
         <ul className={styles.items}>
-          {orders.slice(0, 10).map((o) => (
+          {paged.rows.map((o) => (
             <li key={o.id} className={styles.item}>
               <span className={styles.itemText}>
                 <strong>Pedido {o.folio}</strong>
@@ -44,6 +46,12 @@ export function MyFoodOrdersSection() {
             </li>
           ))}
         </ul>
+      )}
+      {paged.totalPages > 1 && (
+        <div className={styles.pager}>
+          <span className={styles.muted}>{paged.range}</span>
+          <Pagination page={paged.page} totalPages={paged.totalPages} onChange={paged.setPage} label="Páginas de pedidos de alimentos" />
+        </div>
       )}
       <Link to="/alimentos" className={styles.cardLink}>
         Ir a la carta

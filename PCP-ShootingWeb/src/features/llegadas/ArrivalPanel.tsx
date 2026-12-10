@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, FormAlert, StatusBadge } from '@/components/ui';
-import { redeemReward, rewardText } from '@/features/fidelidad/api';
 import { clubTime } from '@/features/reservas/reservasApi';
 import { ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
 import shared from '@/pages/admin/AdminShared.module.css';
 import { ATTENDANCE_BADGE, afterWindow, getArrival, inWindow, markNoShow, registerArrival, type ArrivalCheck } from './api';
 
@@ -12,18 +10,16 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 
 /**
  * R06 · Llegada de una reserva en el panel (Administrador y Recepción).
- * Con `qr` (escaneado) la llegada cuenta «con QR» y suma sello F32; sin él es manual (visita sin sello).
+ * Con `qr` (escaneado) la llegada cuenta «con QR»; sin él es manual. (Los sellos ahora se dan por paquete pagado, F32.3.4.)
  * Cada acción conserva su idOperacion para reintentos; 409 = recargar la consulta (versión vieja o requisito pendiente).
  */
-export function ArrivalPanel({ reservationId, clientId, qr, onChanged }: { reservationId: string; clientId: string; qr: string | null; onChanged: () => void }) {
+export function ArrivalPanel({ reservationId, qr, onChanged }: { reservationId: string; qr: string | null; onChanged: () => void }) {
   const [check, setCheck] = useState<ArrivalCheck | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'pending' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
   const [msg, setMsg] = useState<Msg>(null);
-  const [busy, setBusy] = useState<'arrive' | 'noshow' | 'redeem' | null>(null);
-  const [ops, setOps] = useState(() => ({ arrive: crypto.randomUUID(), noshow: crypto.randomUUID(), redeem: crypto.randomUUID() }));
-  // Resultado de fidelidad de la llegada recién registrada (la consulta normal no lo trae).
-  const [loyalty, setLoyalty] = useState<ArrivalCheck['loyalty']>(null);
+  const [busy, setBusy] = useState<'arrive' | 'noshow' | null>(null);
+  const [ops, setOps] = useState(() => ({ arrive: crypto.randomUUID(), noshow: crypto.randomUUID() }));
 
   const load = useCallback(async () => {
     setState('loading');
@@ -40,8 +36,7 @@ export function ArrivalPanel({ reservationId, clientId, qr, onChanged }: { reser
 
   useEffect(() => {
     setMsg(null);
-    setLoyalty(null);
-    setOps({ arrive: crypto.randomUUID(), noshow: crypto.randomUUID(), redeem: crypto.randomUUID() });
+    setOps({ arrive: crypto.randomUUID(), noshow: crypto.randomUUID() });
     void load();
   }, [load]);
 
@@ -55,7 +50,6 @@ export function ArrivalPanel({ reservationId, clientId, qr, onChanged }: { reser
           ? await registerArrival(reservationId, { operationId: ops.arrive, version: check.version, qr })
           : await markNoShow(reservationId, { operationId: ops.noshow, version: check.version });
       setCheck(fresh);
-      if (kind === 'arrive') setLoyalty(fresh.loyalty);
       setOps((o) => ({ ...o, [kind]: crypto.randomUUID() }));
       onChanged();
     } catch (e) {
@@ -65,21 +59,6 @@ export function ArrivalPanel({ reservationId, clientId, qr, onChanged }: { reser
         if (e.status === 409) await load();
       }
       setMsg({ tone: 'error', text: errorText(e, kind === 'arrive' ? 'No pudimos registrar la llegada.' : 'No pudimos registrar la ausencia.') });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function onRedeem() {
-    setBusy('redeem');
-    try {
-      const { card, delivered } = await redeemReward(clientId, ops.redeem);
-      setLoyalty((l) => (l ? { ...l, pendingRewards: card.pendingRewards, redeemable: card.redeemable } : l));
-      setOps((o) => ({ ...o, redeem: crypto.randomUUID() }));
-      toast.success(`Recompensa entregada: ${rewardText(delivered?.description ?? card.reward)}.`);
-    } catch (e) {
-      if (e instanceof ApiError && e.status !== 0) setOps((o) => ({ ...o, redeem: crypto.randomUUID() }));
-      setMsg({ tone: 'error', text: errorText(e, 'No pudimos registrar la entrega de la recompensa.') });
     } finally {
       setBusy(null);
     }
@@ -116,22 +95,6 @@ export function ArrivalPanel({ reservationId, clientId, qr, onChanged }: { reser
             )}
           </p>
 
-          {loyalty && (
-            <div className={shared.box}>
-              <span>
-                {loyalty.stampAdded
-                  ? `Sello agregado: ${loyalty.stamps} de ${loyalty.required}`
-                  : `Tarjeta: ${loyalty.stamps} de ${loyalty.required} · sin sello ${check.withQr ? '(ya tuvo uno hoy)' : '(registro manual)'}`}
-                {loyalty.pendingRewards > 0 ? ` · ${loyalty.pendingRewards} ${loyalty.pendingRewards === 1 ? 'recompensa ganada' : 'recompensas ganadas'}` : ''}
-              </span>
-            </div>
-          )}
-          {loyalty && loyalty.redeemable > 0 && (
-            <Button fullWidth loading={busy === 'redeem'} disabled={busy !== null} onClick={() => void onRedeem()}>
-              Recompensa entregada · {rewardText(loyalty.reward)}
-            </Button>
-          )}
-
           {check.attendance === 'Pendiente' && (
             <>
               <ul className={shared.list}>
@@ -145,8 +108,8 @@ export function ArrivalPanel({ reservationId, clientId, qr, onChanged }: { reser
               {check.block && <FormAlert inline>{check.block}</FormAlert>}
               <p className={shared.muted}>
                 {qr
-                  ? 'Reserva leída con QR: la llegada suma un sello a la tarjeta de fidelidad del cliente.'
-                  : 'Registro manual: cuenta como visita, pero no suma sello. Para el sello, escanea el QR del cliente.'}
+                  ? 'Reserva leída con QR.'
+                  : 'Registro manual (sin escanear el QR). Cuenta como visita.'}
               </p>
               <Button fullWidth size="lg" loading={busy === 'arrive'} disabled={busy !== null || !check.paid || !!check.block} onClick={() => void act('arrive')}>
                 Registrar llegada{qr ? ' (QR)' : ''}

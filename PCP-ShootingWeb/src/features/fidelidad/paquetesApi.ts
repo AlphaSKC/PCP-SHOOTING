@@ -1,0 +1,118 @@
+/*
+ * F32.3.4 · Tarjeta por paquetes pagados (docs/SELLOS-PAQUETES.md, 9 dic).
+ *   GET /api/fidelidad/paquetes/yo                                   (titular)
+ *   GET /api/fidelidad/paquetes/menores/{clientePersonaId}           (tutor del menor; ajeno → 404)
+ *   GET /api/administracion/fidelidad/paquetes/clientes/{clientePersonaId}  (Administrador / Recepción)
+ * 1 sello por paquete pagado, para su beneficiario; cada lote vence 6 meses después de obtenerse.
+ * Solo «Vigente» cuenta al saldo. La API todavía NO tiene premios ni canje: no se infieren premios del saldo.
+ * Ruta no publicada → `null` = «pendiente».
+ */
+import { ApiError, apiGet, type Page } from '@/lib/api';
+
+/** Sellos para el premio (regla del cliente: 10 paquetes → paquete básico 30 gratis; el canje aún no existe en la API). */
+export const STAMPS_FOR_REWARD = 10;
+export const REWARD_NAME = 'Paquete básico 30 gratis';
+/** Aviso «por vencer» cuando faltan estos días o menos. */
+export const EXPIRING_DAYS = 30;
+
+export type LotState = 'Vigente' | 'Vencido' | 'Consumido';
+
+export type StampLot = {
+  id: string;
+  reservationId: string;
+  packageName: string;
+  quantity: number;
+  consumed: number;
+  available: number;
+  obtainedUtc: string;
+  expiresUtc: string;
+  state: LotState;
+};
+
+export type PackageStamps = {
+  personId: string;
+  number: string;
+  enabled: boolean;
+  total: number;
+  valid: number;
+  expired: number;
+  consumed: number;
+  lots: StampLot[];
+  lotsTotal: number;
+};
+
+type LotDto = {
+  id: string;
+  reservaId: string;
+  pagoReservaId: string;
+  paqueteId: string;
+  codigoPaquete: string;
+  nombrePaquete: string;
+  cantidad: number;
+  consumidos: number;
+  disponibles: number;
+  obtenidoEnUtc: string;
+  venceEnUtc: string;
+  estado: string;
+};
+
+type BalanceDto = {
+  clientePersonaId: string;
+  numeroCliente: string;
+  programaHabilitado: boolean;
+  totalObtenidos: number;
+  vigentes: number;
+  vencidos: number;
+  consumidos: number;
+  historial: Page<LotDto>;
+};
+
+const STATES: LotState[] = ['Vigente', 'Vencido', 'Consumido'];
+
+const toBalance = (d: BalanceDto): PackageStamps => ({
+  personId: d.clientePersonaId,
+  number: d.numeroCliente,
+  enabled: d.programaHabilitado,
+  total: Number(d.totalObtenidos) || 0,
+  valid: Number(d.vigentes) || 0,
+  expired: Number(d.vencidos) || 0,
+  consumed: Number(d.consumidos) || 0,
+  lots: (d.historial?.elementos ?? []).map((l) => ({
+    id: l.id,
+    reservationId: l.reservaId,
+    packageName: l.nombrePaquete,
+    quantity: l.cantidad,
+    consumed: l.consumidos,
+    available: l.disponibles,
+    obtainedUtc: l.obtenidoEnUtc,
+    expiresUtc: l.venceEnUtc,
+    state: (STATES.includes(l.estado as LotState) ? l.estado : 'Vigente') as LotState,
+  })),
+  lotsTotal: d.historial?.total ?? 0,
+});
+
+async function orPending(path: string, pageSize: number): Promise<PackageStamps | null> {
+  try {
+    return toBalance(await apiGet<BalanceDto>(path, { pagina: 1, tamanoPagina: pageSize }));
+  } catch (e) {
+    if (e instanceof ApiError && e.missingRoute) return null;
+    throw e;
+  }
+}
+
+export const getMyPackageStamps = (pageSize = 20) => orPending('/api/fidelidad/paquetes/yo', pageSize);
+export const getMinorPackageStamps = (personId: string, pageSize = 20) =>
+  orPending(`/api/fidelidad/paquetes/menores/${encodeURIComponent(personId)}`, pageSize);
+export const getClientPackageStamps = (personId: string, pageSize = 20) =>
+  orPending(`/api/administracion/fidelidad/paquetes/clientes/${encodeURIComponent(personId)}`, pageSize);
+
+/** Sellos vigentes que vencen en los próximos `EXPIRING_DAYS` días (lotes vigentes con saldo). */
+export function expiringSoon(b: PackageStamps): { count: number; firstUtc: string | null } {
+  const limit = Date.now() + EXPIRING_DAYS * 86_400_000;
+  const soon = b.lots.filter((l) => l.state === 'Vigente' && l.available > 0 && new Date(l.expiresUtc).getTime() <= limit);
+  const first = soon.map((l) => l.expiresUtc).sort()[0] ?? null;
+  return { count: soon.reduce((s, l) => s + l.available, 0), firstUtc: first };
+}
+
+const clubDay = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Cancun' });
+export const stampDay = (iso: string) => clubDay.format(new Date(iso)).replace('.', '');

@@ -5,8 +5,8 @@
  *   getOrder     → GET  /api/pedidos/{id}                        (solo pedidos propios)
  *   listMyOrders → GET  /api/pedidos
  *   cancelOrder  → POST /api/pedidos/{id}/cancelacion            (solo pendientes de pago)
- * El pago en línea (Mercado Pago, R05) AÚN NO existe en la API: el pedido queda pendiente y el club
- * registra el pago desde el panel. En modo demo, `simulatePayment` imita el webhook.
+ * Pago en línea: Clip (`features/pagos/ClipCheckout.tsx`, `__CLIP_CHECKOUT_ENABLED__`); Mercado Pago ya no se usa (Kevin, 9 dic).
+ * Sin Clip en el sitio, el pedido queda pendiente y el club registra el pago desde el panel. En modo demo, `simulatePayment` imita el webhook.
  * Regla: SOLO recolección en el club, sin envíos ni costo de envío (CLAUDE.md §6).
  */
 
@@ -14,7 +14,7 @@ import { ApiError, DATA_SOURCE, apiGet, apiGetAll, apiPost, type WriteResult } f
 import type { CartItem, Order, OrderContact, OrderStatus, OrderSummary, Product } from './types';
 import { toast } from '@/lib/toast';
 
-/** false mientras la API no tenga Mercado Pago: el checkout crea el pedido sin cobrar en línea. */
+/** Pago en línea simulado (solo demo). En modo API el cobro es con Clip (`__CLIP_CHECKOUT_ENABLED__`). */
 export const ONLINE_PAYMENT = DATA_SOURCE !== 'api';
 
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));

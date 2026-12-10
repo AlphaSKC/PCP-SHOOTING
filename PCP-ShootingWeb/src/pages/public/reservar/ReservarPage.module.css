@@ -325,3 +325,16 @@
   }
 
 }
+
+/* F32.3.2: reintentar la asignación de números o continuar sin ellos. */
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .inlineActions > * {
+    flex: 1 1 100%;
+  }
+}

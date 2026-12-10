@@ -9,6 +9,7 @@ import { MembershipCard } from './MembershipCard';
 import { MyOrdersSection } from './MyOrdersSection';
 import { MyFoodOrdersSection } from './MyFoodOrdersSection';
 import { MyLoyaltySection } from './MyLoyaltySection';
+import { MyFamilySection } from './MyFamilySection';
 import { MyReservationsApi } from './MyReservationsApi';
 import { DATA_SOURCE } from '@/lib/api';
 import { PasswordForm, PersonalDataForm } from './ProfileForms';
@@ -19,7 +20,7 @@ const NAV = [
   { hash: '', label: 'Resumen' },
   { hash: '#reservas', label: 'Mis reservas' },
   // F32: tarjeta de fidelidad (solo con la API).
-  ...(DATA_SOURCE === 'api' ? [{ hash: '#fidelidad', label: 'Mi tarjeta PCP' }] : []),
+  ...(DATA_SOURCE === 'api' ? [{ hash: '#fidelidad', label: 'Mi tarjeta PCP' }, { hash: '#familia', label: 'Mi número y familia' }] : []),
   { hash: '#membresia', label: 'Membresía' },
   { hash: '#eventos', label: 'Mis eventos' },
   { hash: '#pedidos', label: 'Pedidos de la tienda' },
@@ -182,6 +183,8 @@ export default function PerfilPage() {
           </section>
 
           <MyLoyaltySection holder={user.name} />
+
+          <MyFamilySection />
 
           <div className={styles.list}>
             {DATA_SOURCE === 'api' ? (

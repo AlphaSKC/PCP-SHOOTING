@@ -7,10 +7,10 @@
  *   POST /api/reservas   { idOperacion, apartadoId, participantes[] }        (sesión; reserva PendientePago)
  *   GET  /api/reservas/{id} · GET /api/reservas                (solo propias)
  * Reglas: una persona por línea; un participante por línea (≥ 9 años; menores de 18 con tutor adulto).
- * La reserva conserva el vencimiento del apartado. SIN Mercado Pago (R05) la reserva no se confirma:
+ * La reserva conserva el vencimiento del apartado. Se paga con Clip (`ClipCheckout`); si no se paga a tiempo,
  * vence y libera las líneas. Horas locales del club (America/Cancun).
  */
-import { apiGet, apiGetAll, apiPost, type Page } from '@/lib/api';
+import { apiGet, apiGetAll, apiPost, apiPut, type Page } from '@/lib/api';
 
 export const CLUB_TZ = 'America/Cancun';
 export const MAX_PEOPLE_API = 15;
@@ -98,10 +98,25 @@ export function createHold(input: { operationId: string; packageId: string; date
 
 /* ---------- Reservas ---------- */
 
-export type Participant = { laneId: string; name: string; birth: string; tutorName: string; tutorBirth: string };
+/** F32.3.2: para quién es el paquete (matrícula del beneficiario). `none` = sin número (no acumula sellos). */
+export type Beneficiary = { mode: 'none' | 'self' | 'minor' | 'other'; number: string | null; personId?: string; label?: string };
+export type Participant = {
+  laneId: string;
+  name: string;
+  birth: string;
+  tutorName: string;
+  tutorBirth: string;
+  /** F32.3.3: paquetes de esta persona (una sola línea). undefined = 1 (borradores anteriores). */
+  quantity?: number;
+  beneficiary?: Beneficiary;
+};
+export const MAX_PACKAGES_PER_PERSON = 20;
+export const qtyOf = (p: Pick<Participant, 'quantity'>) => Math.max(1, p.quantity ?? 1);
+export const totalPackages = (ps: Pick<Participant, 'quantity'>[]) => ps.reduce((s, p) => s + qtyOf(p), 0);
+/** Todos los participantes tienen matrícula → se puede enviar la asignación (la API exige el lote completo). */
+export const allAssigned = (ps: Participant[]) => ps.length > 0 && ps.every((p) => p.beneficiary && p.beneficiary.mode !== 'none' && /^\d{9}$/.test(p.beneficiary.number ?? ''));
 
 export type ApiReservation = {
-  versionBeneficiarios?: string;
   id: string;
   apartadoId: string;
   paqueteId: string;
@@ -119,6 +134,8 @@ export type ApiReservation = {
   precioSocioInformativo: number | null;
   total: number;
   estado: ReservationState;
+  /** F32.3.2: versión para asignar beneficiarios (PUT) y confirmar el importe al pagar. */
+  versionBeneficiarios?: string;
   /** R06.1: asistencia, separada del pago (undefined = API anterior). */
   estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
   participantes: {
@@ -130,10 +147,14 @@ export type ApiReservation = {
     /** F04: número y nombre actuales de la línea. */
     numeroLinea?: number;
     nombreLinea?: string;
+    /** F32.3.2/F32.3.3: beneficiario y paquetes de este participante. */
+    clientePersonaId?: string | null;
+    numeroCliente?: string | null;
+    cantidadPaquetes?: number;
   }[];
 };
 
-/** Estados de la reserva web. `Pagada` llega cuando el pago se confirma (Mercado Pago o registro manual). */
+/** Estados de la reserva web. `Pagada` llega cuando el pago se confirma (Clip o registro manual). */
 export type ReservationState = 'PendientePago' | 'Vencida' | 'Pagada';
 
 export type ApiReservationSummary = {
@@ -159,7 +180,26 @@ export function createReservation(input: { operationId: string; holdId: string; 
       nacimiento: p.birth,
       tutorNombre: p.tutorName.trim() || null,
       tutorNacimiento: p.tutorBirth || null,
+      cantidadPaquetes: qtyOf(p),
     })),
+  });
+}
+
+/**
+ * F32.3.2/F32.3.3: asigna el lote COMPLETO de beneficiarios (una matrícula por línea) y sus paquetes, antes de pagar.
+ * `admin` = rutas de mostrador (Administrador/Recepción). Reintentar con el mismo `operationId` devuelve el recibo original;
+ * 409 = versión vieja o identidad que no coincide. Tras guardar, recargar la reserva para mostrar el total vigente.
+ */
+export function assignBeneficiaries(
+  reservationId: string,
+  input: { operationId: string; version: string; assignments: { laneId: string; number: string; quantity: number }[] },
+  admin = false,
+) {
+  const base = admin ? '/api/reservas/administracion' : '/api/reservas';
+  return apiPut<{ reservaId: string; version: string; completos: boolean }>(`${base}/${encodeURIComponent(reservationId)}/beneficiarios`, {
+    idOperacion: input.operationId,
+    version: input.version,
+    asignaciones: input.assignments.map((a) => ({ lineaId: a.laneId, numeroCliente: a.number, cantidadPaquetes: a.quantity })),
   });
 }
 

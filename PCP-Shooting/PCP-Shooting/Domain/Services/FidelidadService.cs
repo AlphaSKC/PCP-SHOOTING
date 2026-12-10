@@ -70,7 +70,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
 
     public async Task RegistrarVisitaAsync(Guid actor,ReservaWeb reserva,CancellationToken ct)
     {
-        if (ModoPaquetes) return;
+        if (ModoPaquetes || reserva.EsCanjePremio) return;
         await Autorizar(actor,true,ct);
         Exigir(reserva.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada,409,"La reserva todavía no está utilizada.");
         if(!await db.PerfilesUsuario.AnyAsync(p=>p.Id==reserva.UsuarioId && p.Rol==RolUsuario.Cliente,ct))return;

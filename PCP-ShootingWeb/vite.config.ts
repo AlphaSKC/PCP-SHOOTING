@@ -6,9 +6,12 @@ export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const clipSandbox = sandboxEnabled(env.VITE_CLIP_SANDBOX_ENABLED, command, process.env.VERCEL_ENV);
   const environment = env.VITE_CLIP_ENVIRONMENT ?? 'sandbox';
-  const clipCheckout = checkoutEnabled(env.VITE_CLIP_CHECKOUT_ENABLED, command, process.env.VERCEL_ENV, environment);
-  if (clipCheckout && environment === 'production' && publicKeyError(env.VITE_CLIP_PUBLIC_KEY ?? '', 'production'))
-    throw new Error('Configura VITE_CLIP_PUBLIC_KEY de producción para habilitar el checkout de producción.');
+  const clipCheckout = checkoutEnabled(env.VITE_CLIP_CHECKOUT_ENABLED, command, process.env.VERCEL_ENV, environment, env.VITE_CLIP_SANDBOX_ON_PRODUCTION);
+  const publicKey = env.VITE_CLIP_PUBLIC_KEY || (environment === 'sandbox' ? env.VITE_CLIP_SANDBOX_PUBLIC_KEY : '') || '';
+  if (clipCheckout) {
+    const error = publicKeyError(publicKey, environment === 'production' ? 'production' : 'sandbox');
+    if (error) throw new Error(error);
+  }
   return {
     define: { __CLIP_SANDBOX_ENABLED__: JSON.stringify(clipSandbox), __CLIP_CHECKOUT_ENABLED__: JSON.stringify(clipCheckout), __CLIP_ENVIRONMENT__: JSON.stringify(environment) },
     plugins: [react()],

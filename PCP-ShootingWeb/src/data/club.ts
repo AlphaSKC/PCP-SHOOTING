@@ -24,6 +24,7 @@ export type Activity = {
 export const activities: Activity[] = [
   {
     id: 'recreativo',
+    imageUrl: '/img/actividad-recreativo.webp',
     name: 'Recreativo',
     level: 'Para principiantes',
     description: 'Renta de rifle PCP con diábolos y área de tiro. Ideal para tu primera vez.',
@@ -31,6 +32,7 @@ export const activities: Activity[] = [
   },
   {
     id: 'bench-rest',
+    imageUrl: '/img/actividad-bench-rest.webp',
     name: 'Bench Rest',
     level: 'Precisión',
     description: 'Tiro de precisión con el rifle apoyado en mesa.',
@@ -38,6 +40,7 @@ export const activities: Activity[] = [
   },
   {
     id: 'plinking',
+    imageUrl: '/img/actividad-plinking.webp',
     name: 'Plinking',
     level: 'Diversión',
     description: 'Blancos reactivos y retos para disfrutar en grupo.',
@@ -45,6 +48,7 @@ export const activities: Activity[] = [
   },
   {
     id: 'ipsc',
+    imageUrl: '/img/actividad-ipsc.webp',
     name: 'IPSC',
     level: 'Dinámico',
     description: 'Tiro dinámico con desplazamientos y varios blancos.',

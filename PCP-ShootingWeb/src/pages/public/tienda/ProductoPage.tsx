@@ -101,6 +101,10 @@ function ProductView({ product }: { product: Product }) {
 
   const description = product.description.trim();
   const shareImage = images[0];
+  // Línea gris bajo el nombre (solo celular): «Rifles · Bullpup».
+  const subtitle = product.storeCategory
+    ? [product.storeCategory.parent?.name, product.storeCategory.name].filter(Boolean).join(' · ')
+    : product.categoryLabel;
 
   return (
     <div className={`container ${styles.page}`}>
@@ -140,17 +144,21 @@ function ProductView({ product }: { product: Product }) {
         <Gallery images={images} name={product.name} soldOut={soldOut} />
 
         <section className={styles.info} aria-labelledby="producto-nombre">
-          <span className={styles.category}>{product.brand?.name ?? product.storeCategory?.name ?? product.categoryLabel}</span>
-          <h1 id="producto-nombre" className={styles.name}>{product.name}</h1>
-          <p className={styles.price}>
-            {priceVaries(product) && !size && <span className={styles.priceFrom}>Desde </span>}
-            {formatMXN(priceFor(product, size))}
-          </p>
-          {soldOut ? (
-            <p className={cx(styles.stock, styles.stockOut)}>Agotado</p>
-          ) : left !== undefined && Number.isFinite(left) && left > 0 && left <= 3 ? (
-            <p className={styles.stock}>¡Quedan {left}!</p>
-          ) : null}
+          {/* En celular este bloque va ARRIBA de la galería (estilo tienda deportiva); en escritorio, como siempre. */}
+          <div className={styles.head}>
+            <span className={styles.category}>{product.brand?.name ?? product.storeCategory?.name ?? product.categoryLabel}</span>
+            <h1 id="producto-nombre" className={styles.name}>{product.name}</h1>
+            {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+            <p className={styles.price}>
+              {priceVaries(product) && !size && <span className={styles.priceFrom}>Desde </span>}
+              {formatMXN(priceFor(product, size))}
+            </p>
+            {soldOut ? (
+              <p className={cx(styles.stock, styles.stockOut)}>Agotado</p>
+            ) : left !== undefined && Number.isFinite(left) && left > 0 && left <= 3 ? (
+              <p className={styles.stock}>¡Quedan {left}!</p>
+            ) : null}
+          </div>
 
           {choices.length > 0 && (
             <fieldset id="tallas" className={styles.sizes} aria-describedby={sizeError ? 'talla-error' : undefined}>
@@ -346,9 +354,17 @@ function Gallery({ images, name, soldOut }: { images: string[]; name: string; so
         </div>
         {soldOut && <span className={styles.badge}>Agotado</span>}
         {images.length > 1 && (
-          <span className={styles.counter} aria-hidden="true">
-            {active + 1} / {images.length}
-          </span>
+          <>
+            <span className={styles.counter} aria-hidden="true">
+              {active + 1} / {images.length}
+            </span>
+            {/* Celular: puntos que indican la foto visible. */}
+            <span className={styles.dots} aria-hidden="true">
+              {images.map((src, i) => (
+                <span key={src} className={cx(styles.dot, i === active && styles.dotOn)} />
+              ))}
+            </span>
+          </>
         )}
       </div>
     </div>

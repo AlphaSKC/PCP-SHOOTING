@@ -14,7 +14,7 @@
 import { ApiError, DATA_SOURCE, apiDelete, apiGet, apiPost, apiPut, apiUpload } from '@/lib/api';
 
 /** Rutas del sitio que no pueden usarse como categoría (/tienda/carrito, /tienda/producto/…). */
-export const RESERVED_SLUGS = ['carrito', 'checkout', 'pedido', 'producto'];
+export const RESERVED_SLUGS = ['carrito', 'checkout', 'pedido', 'producto', 'todo'];
 
 export type StoreCategory = {
   id: string;

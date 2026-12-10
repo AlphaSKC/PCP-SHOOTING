@@ -1,0 +1,277 @@
+.page {
+  padding-block: 24px 80px;
+  display: grid;
+  gap: 16px;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.crumbs a {
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.crumbs [aria-current] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.title {
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.count {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.headTools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sort {
+  width: 230px;
+}
+
+.hideButton {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hideButton:hover {
+  text-decoration: underline;
+}
+
+.hideButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Filtros ocultos: la rejilla ocupa todo el ancho (más específico que .layout). */
+.layout.layoutWide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.filterButton {
+  display: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  margin-top: 8px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 96px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding-right: 8px;
+  display: grid;
+  gap: 16px;
+}
+
+.results {
+  min-width: 0;
+}
+
+/* Grupos de filtros */
+.filters {
+  display: grid;
+  gap: 4px;
+}
+
+.group {
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.groupTitle {
+  /* La línea del grupo queda arriba del título (no a su lado). */
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.groupBody {
+  clear: both;
+  display: grid;
+  gap: 4px;
+}
+
+.catList,
+.typeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.typeList {
+  padding-left: 14px;
+}
+
+.catLink {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: 15px;
+}
+
+.catLink:hover {
+  text-decoration: underline;
+}
+
+.catOn {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+/* Panel de filtros en celular / tableta */
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  flex-direction: column;
+}
+
+.sheet[open] {
+  display: flex;
+}
+
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 17px;
+}
+
+.sheetClose {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.sheetBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 16px 16px;
+}
+
+.sheetFoot {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.skeletonTile {
+  display: grid;
+  gap: 8px;
+}
+
+.skeletonMedia {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar,
+  .hideButton {
+    display: none;
+  }
+
+  .filterButton {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding-block: 16px 56px;
+  }
+
+  .headTools {
+    width: 100%;
+  }
+
+  .filterButton {
+    flex: 0 0 auto;
+  }
+
+  .sort {
+    flex: 1;
+    width: auto;
+  }
+}

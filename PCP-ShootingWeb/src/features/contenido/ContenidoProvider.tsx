@@ -17,14 +17,26 @@ export function ContenidoProvider({ children }: { children: ReactNode }) {
     if (DATA_SOURCE === 'api') void leerContenido().then(d => { if (id === revision.current) setContenido(d); }).catch(() => { /* Conservar contenido previo o datos públicos conocidos del sitio. */ });
   }, []);
   useEffect(() => { actualizar(); return () => { revision.current++; }; }, [actualizar]);
-  const club = useMemo<Club>(() => contenido ? {
-    ...inicial, address: contenido.direccion, hours: contenido.horarioPublico, phone: contenido.telefono,
-    phoneHref: `tel:${contenido.telefonoMarcacion}`, whatsappHref: `https://wa.me/${contenido.whatsAppNumero}`,
-    email: contenido.correo, mapsHref: `https://maps.google.com/?q=${encodeURIComponent(contenido.ubicacionMapa)}`,
-    mapsEmbed: `https://www.google.com/maps?q=${encodeURIComponent(contenido.ubicacionMapa)}&output=embed`,
-    social: [{ label: 'Instagram', href: contenido.instagramUrl }, { label: 'Facebook', href: contenido.facebookUrl },
-      { label: 'TikTok', href: contenido.tikTokUrl }, { label: 'YouTube', href: contenido.youTubeUrl }].filter((s): s is { label: string; href: string } => Boolean(s.href)),
-  } : inicial, [contenido]);
+  // Cada dato cae al valor conocido del club si la API no lo trae (nunca enlaces «tel:undefined» ni vacíos).
+  const club = useMemo<Club>(() => {
+    if (!contenido) return inicial;
+    const c = contenido;
+    const mapa = c.ubicacionMapa?.trim();
+    const social = [{ label: 'Instagram', href: c.instagramUrl }, { label: 'Facebook', href: c.facebookUrl },
+      { label: 'TikTok', href: c.tikTokUrl }, { label: 'YouTube', href: c.youTubeUrl }].filter((s): s is { label: string; href: string } => Boolean(s.href));
+    return {
+      ...inicial,
+      address: c.direccion?.trim() || inicial.address,
+      hours: c.horarioPublico?.trim() || inicial.hours,
+      phone: c.telefono?.trim() || inicial.phone,
+      phoneHref: c.telefonoMarcacion?.trim() ? `tel:${c.telefonoMarcacion.trim()}` : inicial.phoneHref,
+      whatsappHref: c.whatsAppNumero?.trim() ? `https://wa.me/${c.whatsAppNumero.trim()}` : inicial.whatsappHref,
+      email: c.correo?.trim() || inicial.email,
+      mapsHref: mapa ? `https://maps.google.com/?q=${encodeURIComponent(mapa)}` : inicial.mapsHref,
+      mapsEmbed: mapa ? `https://www.google.com/maps?q=${encodeURIComponent(mapa)}&output=embed` : inicial.mapsEmbed,
+      social: social.length ? social : inicial.social,
+    };
+  }, [contenido]);
   return <Contexto.Provider value={{ contenido, club, actualizar }}>{children}</Contexto.Provider>;
 }
 export const useContenidoSitio = () => useContext(Contexto);

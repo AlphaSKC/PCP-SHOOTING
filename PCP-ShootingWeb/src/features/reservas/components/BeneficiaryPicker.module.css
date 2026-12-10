@@ -1,0 +1,49 @@
+.picker {
+  display: grid;
+  gap: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.qty {
+  display: grid;
+  gap: 6px;
+}
+
+.qtyLabel {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lookup > :first-child {
+  flex: 1 1 220px;
+}
+
+/* Alinea el botón con el campo (debajo de la etiqueta). */
+.lookup > button {
+  margin-top: 26px;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

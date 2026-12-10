@@ -234,7 +234,7 @@ export default function CheckoutPage() {
                     <span>{formatMXN(subtotal)}</span>
                   </div>
                   <p>
-                    El pago en línea con Mercado Pago estará disponible pronto. Al confirmar, tu pedido queda apartado como
+                    El pago en línea estará disponible pronto. Al confirmar, tu pedido queda apartado como
                     «Pendiente de pago» y el club te contacta por WhatsApp para completar el pago antes de recogerlo.
                   </p>
                 </div>

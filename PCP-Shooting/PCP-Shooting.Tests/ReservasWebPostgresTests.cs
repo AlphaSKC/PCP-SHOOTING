@@ -28,6 +28,7 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosInventario\" DROP CONSTRAINT \"FK_MovimientosInventario_ConsumosReserva_ConsumoReservaId\"");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"AcreditacionesSellosPaquetes\" DROP CONSTRAINT \"FK_AcreditacionesSellosPaquetes_ReservasWeb_ReservaId\"");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"LotesSellosPaquetes\" DROP CONSTRAINT \"FK_LotesSellosPaquetes_ParticipantesReserva_ParticipanteReserv~\"");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CanjesPremiosPaquetes\" DROP CONSTRAINT \"FK_CanjesPremiosPaquetes_ReservasWeb_ReservaId\"");
         await db.Database.ExecuteSqlRawAsync("DROP TABLE \"ConsumosReserva\", \"ParticipantesReserva\", \"ReservasWeb\"");
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new ReservasWebIniciales().UpOperations, db.Model))
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
@@ -48,7 +49,11 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new UnidadesPaquetesReserva().UpOperations, db.Model)) {
             await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
         }
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new PremiosYCanjesPaquetes().UpOperations.Where(o => o.GetType().GetProperty("Table")?.GetValue(o) as string == "ReservasWeb").ToArray(), db.Model)) {
+            await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
+        }
         await db.Database.CloseConnectionAsync();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CanjesPremiosPaquetes\" ADD CONSTRAINT \"FK_CanjesPremiosPaquetes_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"IntentosPagoClip\" ADD CONSTRAINT \"FK_IntentosPagoClip_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"OperacionesBeneficiariosReserva\" ADD CONSTRAINT \"FK_OperacionesBeneficiariosReserva_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"OperacionesAsistencia\" ADD CONSTRAINT \"FK_OperacionesAsistencia_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
