@@ -15,12 +15,12 @@ public sealed class CrearReservaMostrador
 
 public sealed record ReservaAdministrativaResumen(Guid Id, Guid ClienteId, string NombreCliente, string? TelefonoCliente,
     string NombrePaquete, DateOnly Fecha, TimeOnly Hora, DateTime InicioUtc, decimal Total, EstadoReservaWeb Estado,
-    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente);
+    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, bool EsCanjePremio=false);
 
 public sealed record ReservaAdministrativaConsulta(Guid Id, Guid ClienteId, string NombreCliente, string? TelefonoCliente,
     Guid PaqueteId, string CodigoPaquete, string NombrePaquete, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria,
     DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc, DateTime VencePagoEnUtc, DateTime CreadoEnUtc,
-    decimal PrecioPorPersona, decimal Total, EstadoReservaWeb Estado, IReadOnlyList<ParticipanteAdministrativaConsulta> Participantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default);
+    decimal PrecioPorPersona, decimal Total, EstadoReservaWeb Estado, IReadOnlyList<ParticipanteAdministrativaConsulta> Participantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default, bool EsCanjePremio=false);
 
 public sealed record ParticipanteAdministrativaConsulta(Guid LineaId, int NumeroLinea, string Nombre, DateOnly Nacimiento,
     string? TutorNombre, DateOnly? TutorNacimiento, Guid? ClientePersonaId=null, string? NumeroCliente=null, int CantidadPaquetes=1);

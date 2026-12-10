@@ -1,6 +1,6 @@
 # Sellos por paquetes pagados · F32.3.4
 
-Implementado en backend el 9 dic 2026, en `dev`; migración aplicada en Supabase. Desactivado por defecto y por publicar API. No incluye generación de premios ni canje; tampoco cambia el frontend.
+Implementado en backend el 9 dic 2026, en `dev`; migración aplicada en Supabase y publicación/integración de la tarjeta confirmadas por Thiago en el roadmap. Desactivado por defecto en el repositorio. El 10 dic F32.3.5 añadió [premios y reserva gratuita](PREMIOS-PAQUETES.md), con banderas independientes todavía apagadas; consultar ese contrato para el canje.
 
 Cada unidad de paquete pagada acredita un sello a su beneficiario, no necesariamente a quien paga. Una reserva con tres unidades para la misma persona acredita tres; personas distintas conservan saldos distintos. Los menores tienen saldo propio consultable por su tutor.
 
@@ -8,7 +8,7 @@ Cada unidad de paquete pagada acredita un sello a su beneficiario, no necesariam
 
 Clip y Mercado Pago invocan la acreditación después de verificar un pago completo de reserva. La confirmación local, reserva y sellos comparten una transacción. Un fallo revierte el conjunto local; se reconcilia consultando el pago existente, sin crear otro cargo. La clave de acreditación es el pago; reserva y participante tienen restricciones únicas para impedir créditos repetidos.
 
-Las unidades obtenidas juntas por un participante se almacenan en un lote con cantidad, beneficiario, número de cliente y paquete históricos. Cada lote vence seis meses calendario después de su obtención, a la misma hora de America/Cancun. Los meses cortos ajustan al último día disponible. Las adquisiciones posteriores tienen su propio vencimiento. La consulta calcula vencidos sin eliminar historial. `consumidos` queda preparado para el trabajo de premios; hoy no existe endpoint de consumo.
+Las unidades obtenidas juntas por un participante se almacenan en un lote con cantidad, beneficiario, número de cliente y paquete históricos. Cada lote vence seis meses calendario después de su obtención, a la misma hora de America/Cancun. Los meses cortos ajustan al último día disponible. Las adquisiciones posteriores tienen su propio vencimiento. La consulta calcula vencidos sin eliminar historial. Desde F32.3.5, `consumidos` refleja sellos convertidos en premios con trazabilidad; no se acepta un consumo arbitrario indicado por frontend.
 
 Al abrir el pago se guarda `AcreditaSellosPaquetes`, calculado exclusivamente por backend tras validar beneficiarios. Pagos abiertos con el programa apagado o antes del lanzamiento conservan `false`: pueden confirmarse después sin exigir nuevas asignaciones ni generar sellos retroactivos. Pagos históricos quedan excluidos. `EsPrueba` se guarda desde la configuración del proveedor; pruebas excluidas por defecto. No se acreditan pedidos de tienda, alimentos, eventos o membresías.
 
@@ -45,4 +45,4 @@ Conciliación devuelve `pagoReservaId`, `acreditado`, `unidades`; repetir no agr
 
 Migración `20261209183320_LibroSellosPaquetes`: tablas privadas con RLS y permisos revocados a `anon`/`authenticated`, claves foráneas Restrict, índices únicos, límites de cantidad/consumo y protección del origen y vencimiento contra cambios. La reversión se bloquea si hay acreditaciones, evitando borrar historial.
 
-Pendientes: identificar el paquete básico 30, generación de recompensa al completar diez, consumo de sellos vigentes y canje inmediato, vigencia de premios, lanzamiento/transición y selector frontend. Responsiva oficial de R06.3 continúa pendiente y no se evita su bloqueo de admisión.
+F32.3.5 implementó generación al completar diez, consumo de sellos vigentes y canje inmediato como reserva gratuita. Pendientes: configurar el UUID del paquete básico 30, vigencia de premios, lanzamiento/transición y frontend del canje. Responsiva oficial de R06.3 continúa pendiente y no se evita su bloqueo de admisión. Consultar [PREMIOS-PAQUETES.md](PREMIOS-PAQUETES.md) antes de habilitar las nuevas banderas.

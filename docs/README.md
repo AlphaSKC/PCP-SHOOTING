@@ -8,6 +8,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 
 | Documento | Contenido |
 | --- | --- |
+| [Premios y reserva gratuita · F32.3.5](PREMIOS-PAQUETES.md) | Diez sellos vigentes por premio, consumo trazable y reserva gratuita por cliente/tutor o Recepción; contrato y banderas de activación. |
 | [Sellos por paquetes · F32.3.4](SELLOS-PAQUETES.md) | Crédito por pago y beneficiario, vencimiento individual, consultas privadas y configuración apagada; premios y canje pendientes. |
 | [Roadmap compartido](ROADMAP.md) | Estado de backend/frontend, siguiente bloque, dependencias y pendientes del cliente. |
 | [Clip Sandbox · tokenización temporal](CLIP-SANDBOX.md) | Página Preview de tokenización, consulta administrativa de pagos Sandbox y validación 3DS; variables públicas/privadas y límites de alcance. No crea cargos ni sustituye Mercado Pago. |

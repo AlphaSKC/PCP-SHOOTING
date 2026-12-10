@@ -21,6 +21,7 @@ public sealed class SellosPaquetesConfiguration : IEntityTypeConfiguration<Acred
             t.HasCheckConstraint("CK_LoteSellos_Numero", "\"NumeroCliente\" ~ '^[1-9][0-9]{8}$'");
         });
         b.HasKey(l => l.Id); b.Property(l => l.Id).ValueGeneratedNever();
+        b.Property(l => l.Consumidos).IsConcurrencyToken();
         b.Property(l => l.NumeroCliente).HasMaxLength(9); b.Property(l => l.CodigoPaquete).HasMaxLength(80);
         b.Property(l => l.NombrePaquete).HasMaxLength(200); b.Property(l => l.ZonaHoraria).HasMaxLength(80);
         b.HasOne(l => l.Acreditacion).WithMany().HasForeignKey(l => l.AcreditacionId).OnDelete(DeleteBehavior.Restrict);

@@ -136,6 +136,10 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         var reservas = new ReservaWebConfiguration();
         modelBuilder.ApplyConfiguration(new PCP_Shooting.Persistence.Configurations.BeneficiariosReservaConfiguration());
         var sellosPaquetes = new PCP_Shooting.Persistence.Configurations.SellosPaquetesConfiguration();
+        var premiosPaquetes = new PremiosPaquetesConfiguration();
+        modelBuilder.ApplyConfiguration<PremioPaquete>(premiosPaquetes);
+        modelBuilder.ApplyConfiguration<ConsumoSellosPremio>(premiosPaquetes);
+        modelBuilder.ApplyConfiguration<CanjePremioPaquete>(premiosPaquetes);
         modelBuilder.ApplyConfiguration<AcreditacionSellosPaquete>(sellosPaquetes);
         modelBuilder.ApplyConfiguration<LoteSellosPaquete>(sellosPaquetes);
         modelBuilder.Entity<PagoReserva>().Property(p => p.EsPrueba).HasDefaultValue(true);

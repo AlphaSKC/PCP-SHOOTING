@@ -35,8 +35,12 @@ builder.Services.AddScoped<IMembresiasService, MembresiasService>();
 builder.Services.AddScoped<IUsuariosService, UsuariosService>();
 builder.Services.AddScoped<IFidelidadService,FidelidadService>();
 builder.Services.AddScoped<ISellosPaquetesService, SellosPaquetesService>();
+builder.Services.AddScoped<IPremiosPaquetesService, PremiosPaquetesService>();
+builder.Services.AddScoped<ReservasWebService>();
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.SellosPaquetesOptions>().BindConfiguration("FidelidadPaquetes")
     .Validate(o => !o.Habilitado || o.ModoPaquetes, "Selecciona ModoPaquetes antes de habilitar acreditaciones.")
+    .Validate(o => !(o.PremiosHabilitados || o.CanjesHabilitados) || o.ModoPaquetes, "Premios y canjes requieren ModoPaquetes.")
+    .Validate(o => !o.PremiosHabilitados || o.PaquetePremioId.HasValue && o.PaquetePremioId != Guid.Empty, "Selecciona el paquete básico 30 para generar premios.")
     .Validate(o => !o.Habilitado || o.InicioUtc.HasValue, "Configura InicioUtc antes de habilitar sellos por paquetes.").ValidateOnStart();
 builder.Services.AddScoped<ILlegadasService,LlegadasService>();
 builder.Services.AddScoped<IResponsivasReserva,ResponsivasReservaPendientes>();

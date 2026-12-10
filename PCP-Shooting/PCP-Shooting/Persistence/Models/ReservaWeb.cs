@@ -13,6 +13,7 @@ public sealed class ReservaWeb
     public Guid UsuarioId { get; set; }
     public Guid CreadoPorId { get; set; }
     public bool EsMostrador { get; set; }
+    public bool EsCanjePremio { get; set; }
     public PerfilUsuario Usuario { get; set; } = null!;
     public PerfilUsuario CreadoPor { get; set; } = null!;
     public Guid PaqueteId { get; set; }

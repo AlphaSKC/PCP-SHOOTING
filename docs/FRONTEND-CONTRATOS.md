@@ -1,5 +1,11 @@
 # Ampliaciones para frontend
 
+## F32.3.5 · Premios y canje con reserva gratuita · 10 dic 2026
+
+Backend implementado en `dev`. [Contrato completo para integrar](PREMIOS-PAQUETES.md): diez sellos vigentes generan premio personal, consumiendo los más antiguos y conservando sobrantes. Listas de premios propias/de menores/administrativas y POST de canje propio/tutor o asistido por Recepción/Administrador. El canje crea una reserva gratuita individual con línea/horario; devuelve `{ premioId, reserva }`, `total=0`, `estado="Pagada"`, `esCanjePremio=true`, sin cargo de proveedor ni sello nuevo. Reintentar conserva `idOperacion` y body. No crear apartado de pago previamente; disponibilidad y canje se validan de forma atómica.
+
+Sin frontend nuevo en este bloque; programa de sellos existente conectado por Thiago. Premios/canjes nuevos apagados por defecto. Falta confirmar el UUID del básico 30 y la vigencia de premios antes de activar comercialmente. No existe vencimiento automático inventado; R06.3 sigue bloqueando la admisión real por responsivas.
+
 ## F32.3.4 · Sellos por paquetes pagados · 9 dic 2026
 
 Backend implementado en `dev`, programa apagado por defecto. Consultas propias, de menores del tutor y administrativas, saldo/historial de lotes con vencimiento individual de seis meses. Clip/Mercado Pago acreditan al beneficiario por unidad de reserva, sin repeticiones. [Endpoints, configuración y alcance](SELLOS-PAQUETES.md).

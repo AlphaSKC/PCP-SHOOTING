@@ -20,9 +20,11 @@ public sealed class SellosPaquetesPostgresTests(PostgresEscriturasFixture fixtur
         Assert.Matches("^pcp_test_[a-f0-9]{32}$", await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync());
         await db.Database.OpenConnectionAsync();
         async Task Sql(string sql) { await using var c = db.Database.GetDbConnection().CreateCommand(); c.CommandText = sql; await c.ExecuteNonQueryAsync(); }
+        await Sql("ALTER TABLE \"ConsumosSellosPremios\" DROP CONSTRAINT \"FK_ConsumosSellosPremios_LotesSellosPaquetes_LoteId\";");
         await Sql("DROP TABLE \"LotesSellosPaquetes\", \"AcreditacionesSellosPaquetes\"; ALTER TABLE \"PagosReserva\" DROP COLUMN \"EsPrueba\", DROP COLUMN \"AcreditaSellosPaquetes\";");
         var migration = new LibroSellosPaquetes();
         foreach (var c in db.GetService<IMigrationsSqlGenerator>().Generate(migration.UpOperations, db.Model)) await Sql(c.CommandText);
+        await Sql("ALTER TABLE \"ConsumosSellosPremios\" ADD CONSTRAINT \"FK_ConsumosSellosPremios_LotesSellosPaquetes_LoteId\" FOREIGN KEY (\"LoteId\") REFERENCES \"LotesSellosPaquetes\" (\"Id\") ON DELETE RESTRICT;");
         var ahora = DateTime.UtcNow;
         var usuario = new PerfilUsuario { Id = Guid.NewGuid(), Nombre = "Titular" };
         var persona = new ClientePersona { Id = Guid.NewGuid(), Usuario = usuario, NumeroCliente = "824716953", Nacimiento = new(2000,1,1), CreadoEnUtc = ahora };
