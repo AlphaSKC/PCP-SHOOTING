@@ -1,0 +1,235 @@
+/* Filas de la portada de la tienda: carruseles de productos y círculos de categorías. */
+.shelf {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.more {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.arrow {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-placeholder-a);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.arrow:hover:not(:disabled) {
+  background: var(--color-border);
+}
+
+.arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.arrow:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Carril deslizable de productos: 3 visibles en escritorio. */
+.track {
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  flex: 0 0 calc((100% - 32px) / 3);
+  scroll-snap-align: start;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.skeletonMedia {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+/* Círculos de categorías. */
+.circles {
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.circles::-webkit-scrollbar {
+  display: none;
+}
+
+.circles > li,
+.circles > div {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+.circle {
+  width: 168px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.circleMedia {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--color-black);
+  transition: transform var(--duration, 0.2s) var(--ease-out, ease);
+}
+
+.circle:hover .circleMedia {
+  transform: scale(1.04);
+}
+
+.circle:focus-visible {
+  outline: none;
+}
+
+.circle:focus-visible .circleMedia {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.circleMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.circleInitial {
+  color: var(--color-white);
+  font-size: 48px;
+  font-weight: 800;
+}
+
+
+.circleName {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .item {
+    flex-basis: calc((100% - 16px) / 2.3);
+  }
+}
+
+@media (max-width: 767px) {
+  .arrows {
+    display: none;
+  }
+
+  .item {
+    flex-basis: 64%;
+  }
+
+  /* Las filas llegan al borde de la pantalla y asoma el siguiente elemento (invita a deslizar). */
+  .track,
+  .circles {
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+  }
+
+  .track {
+    gap: 10px;
+  }
+
+  .circles {
+    gap: 12px;
+  }
+
+  .circle {
+    width: 88px;
+    gap: 8px;
+  }
+
+  .circleMedia {
+    width: 84px;
+    height: 84px;
+  }
+
+  .circleInitial {
+    font-size: 32px;
+  }
+
+
+  .circleName {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circleMedia {
+    transition: none;
+  }
+}

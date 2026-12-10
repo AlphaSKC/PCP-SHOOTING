@@ -20,7 +20,7 @@ import {
   validateCategory,
   type AdminStoreCategory,
 } from '@/features/tienda/categoriasApi';
-import { CategoryTiles } from '@/features/tienda/components/StoreNav';
+import { CategoryCirclePreview } from '@/features/tienda/components/CategoryCircles';
 import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
 import styles from './AdminShared.module.css';
@@ -240,9 +240,9 @@ export function AdminCategoriasTienda() {
       aside={
         edit && (
           <Panel title={edit.id ? (edit.parentId ? 'Editar tipo' : 'Editar categoría') : edit.parentId ? `Nuevo tipo en ${editParent?.name ?? ''}` : 'Nueva categoría'} id="editor">
-            <span className={styles.muted}>Así se verá el botón en la tienda</span>
+            <span className={styles.muted}>Así se verá el círculo en la tienda («¿Qué estás comprando?»). Usa una foto cuadrada; se recorta en círculo.</span>
             <div className={local.tilePreview} aria-hidden="true">
-              <CategoryTiles categories={[{ ...edit, name: edit.name || 'Nombre', imageUrl: image }]} />
+              <CategoryCirclePreview name={edit.name || 'Nombre'} imageUrl={image} />
             </div>
             {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
             <TextField

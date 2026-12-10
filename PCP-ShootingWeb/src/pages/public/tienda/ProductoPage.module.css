@@ -472,3 +472,158 @@
   font-weight: 600;
   opacity: 0.8;
 }
+
+/* ---------- Ficha en celular (estilo tienda deportiva) ---------- */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.subtitle {
+  display: none;
+}
+
+.dots {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .crumbs {
+    display: none;
+  }
+
+  /* Nombre y precio arriba, galería a todo lo ancho, y la compra debajo. */
+  .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+
+  .info {
+    display: contents;
+  }
+
+  .head {
+    order: -1;
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .gallery {
+    order: 0;
+  }
+
+  .info > :not(.head) {
+    order: 1;
+  }
+
+  .category {
+    letter-spacing: 0.04em;
+    color: var(--color-primary);
+  }
+
+  .name {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    display: block;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.45;
+    color: var(--color-muted);
+  }
+
+  .price {
+    margin-top: 6px;
+    font-size: 18px;
+  }
+
+  .stock {
+    margin: 0;
+  }
+
+  /* Galería: foto grande sin bordes, puntos abajo y miniaturas deslizables debajo. */
+  .galleryMulti {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Cuadrada: los rifles son fotos horizontales; un marco vertical dejaría mucho blanco. */
+  .main {
+    aspect-ratio: 1 / 1;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .counter {
+    display: none;
+  }
+
+  .dots {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.85);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--color-muted-dark);
+    transition: width var(--duration, 0.2s) var(--ease-out, ease);
+  }
+
+  .dotOn {
+    width: 18px;
+    background: var(--color-black);
+  }
+
+  .thumbs {
+    order: 2;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    overflow-x: auto;
+    padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .thumbs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .thumbs li {
+    flex: 0 0 auto;
+  }
+
+  .thumb {
+    width: 64px;
+    height: 64px;
+  }
+
+  /* Botones de compra redondos y grandes. */
+  .actions :is(button, a) {
+    min-height: 56px;
+    border-radius: var(--radius-pill);
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .dot {
+    transition: none;
+  }
+}

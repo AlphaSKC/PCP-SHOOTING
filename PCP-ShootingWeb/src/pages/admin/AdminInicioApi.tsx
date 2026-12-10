@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { ButtonLink, KpiCard, KpiGrid } from '@/components/ui';
+import { ButtonLink, KpiCard, KpiGrid, StatusBadge } from '@/components/ui';
 import { longDay, money, when } from '@/features/admin/format';
 import { listStock, type StockItem } from '@/features/admin/inventarioApi';
 import { listOrders, type AdminOrderApi } from '@/features/admin/pedidosApi';
 import { clubDay, paymentsReport } from '@/features/admin/reportesApi';
+import { STATE_VIEW, listReservationsByDate, type AdminReservation } from '@/features/admin/reservasAdminApi';
+import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
 import { AdminBody, Section } from '@/features/admin/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import shared from './AdminShared.module.css';
@@ -13,7 +15,7 @@ import shared from './AdminShared.module.css';
 type Data<T> = { value: T | null; error: boolean };
 const empty = <T,>(): Data<T> => ({ value: null, error: false });
 
-/** Inicio del panel con datos reales (pedidos, ingresos del día e inventario). Reservas: pendiente de API (F02). */
+/** Inicio del panel con datos reales: reservas del día, pedidos, ingresos del día e inventario. */
 export default function AdminInicioApi() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -21,10 +23,13 @@ export default function AdminInicioApi() {
   const [orders, setOrders] = useState<Data<AdminOrderApi[]>>(empty);
   const [income, setIncome] = useState<Data<{ amount: number; count: number }>>(empty);
   const [stock, setStock] = useState<Data<StockItem[]>>(empty);
+  const [reservations, setReservations] = useState<Data<AdminReservation[]>>(empty);
 
   useEffect(() => {
     // Cada bloque carga por separado: si uno falla (o no hay permiso), los demás se muestran.
     listOrders().then((v) => setOrders({ value: v, error: false }), () => setOrders({ value: null, error: true }));
+    // F02: reservas del día del club (Administrador y Recepción).
+    listReservationsByDate(today).then((v) => setReservations({ value: v, error: false }), () => setReservations({ value: null, error: true }));
     if (isAdmin) {
       paymentsReport(today, today).then(
         (r) => setIncome({ value: { amount: r.confirmed ?? r.rows.reduce((s, p) => s + p.importe, 0), count: r.total }, error: false }),
@@ -37,6 +42,8 @@ export default function AdminInicioApi() {
   const toCollect = orders.value?.filter((o) => o.status === 'pendiente_pago') ?? [];
   const toDeliver = orders.value?.filter((o) => o.status === 'pagado') ?? [];
   const alerts = stock.value?.filter((i) => i.active && (i.low || i.stock === 0)) ?? [];
+  const todays = (reservations.value ?? []).filter((r) => r.state !== 'Vencida');
+  const people = todays.reduce((n, r) => n + r.people, 0);
   const nameOf = (o: AdminOrderApi) => o.customerName || `Cliente ${o.customerId.slice(0, 8)}`;
   const show = <T,>(d: Data<T>, render: (v: T) => string) => (d.error ? 'Sin datos' : d.value == null ? '…' : render(d.value));
 
@@ -55,8 +62,10 @@ export default function AdminInicioApi() {
       <AdminBody>
         <KpiGrid>
           {isAdmin && <KpiCard label="Ingresos de hoy" value={show(income, (v) => money(v.amount))} hint={show(income, (v) => `${v.count} pagos confirmados`)} highlight />}
-          <KpiCard label="Pedidos por cobrar" value={show(orders, () => String(toCollect.length))} hint="Pendientes de pago" highlight={!isAdmin} />
-          <KpiCard label="Pedidos por entregar" value={show(orders, () => String(toDeliver.length))} hint="Pagados, por recoger" />
+          <KpiCard label="Reservas de hoy" value={show(reservations, () => String(todays.length))} hint={show(reservations, () => `${people} ${people === 1 ? 'persona' : 'personas'} · sin vencidas`)} highlight={!isAdmin} />
+          <KpiCard label="Pedidos por cobrar" value={show(orders, () => String(toCollect.length))} hint="Pendientes de pago" />
+          {/* Administrador: 4 indicadores (los pedidos por entregar tienen su sección abajo). */}
+          {!isAdmin && <KpiCard label="Pedidos por entregar" value={show(orders, () => String(toDeliver.length))} hint="Pagados, por recoger" />}
           {isAdmin && <KpiCard label="Alertas de inventario" value={show(stock, () => String(alerts.length))} hint={alerts.slice(0, 2).map((i) => i.name).join(', ') || 'Todo en orden'} />}
         </KpiGrid>
 
@@ -110,11 +119,42 @@ export default function AdminInicioApi() {
           )}
         </div>
 
-        <Section title="Reservas de hoy">
-          <p className={shared.muted}>
-            Pendiente: el backend aún no permite al staff consultar las reservas de los clientes ni registrar llegadas (F02/F03 en el roadmap). Los
-            clientes sí pueden reservar en línea.
-          </p>
+        <Section title="Reservas de hoy" actions={<Link to={`/admin/reservas?fecha=${today}`}>Ver reservas</Link>}>
+          {reservations.error ? (
+            <p className={shared.muted}>No pudimos cargar las reservas de hoy.</p>
+          ) : !reservations.value ? (
+            <p className={shared.muted}>Cargando…</p>
+          ) : todays.length === 0 ? (
+            <p className={shared.muted}>No hay reservas para hoy.</p>
+          ) : (
+            <>
+              <ul className={shared.list}>
+                {todays.slice(0, 8).map((r) => (
+                  <li key={r.id} className={shared.row}>
+                    <span className={shared.stack}>
+                      <Link to={`/admin/reservas?fecha=${today}&reserva=${r.id}`}>
+                        <strong>
+                          {r.time} · {r.clientName}
+                        </strong>
+                      </Link>
+                      <span>
+                        {r.packageName} · {r.people} {r.people === 1 ? 'persona' : 'personas'}
+                      </span>
+                    </span>
+                    <span className={shared.badges}>
+                      <StatusBadge status={STATE_VIEW[r.state].status} />
+                      {r.attendance && r.attendance !== 'Pendiente' && <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} />}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {todays.length > 8 && (
+                <p className={shared.muted}>
+                  Y {todays.length - 8} más. <Link to={`/admin/reservas?fecha=${today}`}>Ver todas</Link>
+                </p>
+              )}
+            </>
+          )}
         </Section>
       </AdminBody>
     </>

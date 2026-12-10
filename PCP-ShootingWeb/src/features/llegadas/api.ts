@@ -3,7 +3,7 @@
  *   GET  /api/reservas/{id}/qr                                   (titular; pago confirmado; impaga → 409)
  *   POST /api/reservas/administracion/leer-qr { qr }             (localiza la reserva; leer NO registra)
  *   GET  /api/reservas/administracion/{id}/llegada               (consulta manual por UUID)
- *   POST /api/reservas/administracion/{id}/llegada { idOperacion, version, qr? }        (utilizada; consume inventario; sello F32 solo con QR)
+ *   POST /api/reservas/administracion/{id}/llegada { idOperacion, version, qr? }        (utilizada; consume inventario)
  *   POST /api/reservas/administracion/{id}/llegada/no-asistio { idOperacion, version }  (tras la tolerancia; conserva el cobro)
  * Admisión real bloqueada por R06.3 (responsivas): registrar llegada responde 409 mientras tanto.
  * Asistencia (Pendiente | Utilizada | NoAsistio) es independiente del estado de pago.
@@ -12,16 +12,6 @@
 import { ApiError, apiGet, apiPost } from '@/lib/api';
 
 export type AttendanceState = 'Pendiente' | 'Utilizada' | 'NoAsistio';
-
-/** Tarjeta de fidelidad devuelta al registrar la llegada (null en lectura, ausencia o sin cuenta). */
-export type ArrivalLoyalty = {
-  stampAdded: boolean;
-  stamps: number;
-  required: number;
-  pendingRewards: number;
-  redeemable: number;
-  reward: string;
-};
 
 export type ArrivalCheck = {
   reservationId: string;
@@ -36,16 +26,6 @@ export type ArrivalCheck = {
   block: string | null;
   registeredUtc: string | null;
   withQr: boolean;
-  loyalty: ArrivalLoyalty | null;
-};
-
-type LoyaltyDto = {
-  selloAgregado?: boolean;
-  sellos: number;
-  visitasRequeridas: number;
-  recompensasPendientes: number;
-  recompensasCanjeables?: number;
-  recompensa?: string | null;
 };
 
 type CheckDto = {
@@ -60,7 +40,6 @@ type CheckDto = {
   bloqueo: unknown;
   registradaEnUtc: string | null;
   llegadaConQr: boolean;
-  fidelidad: LoyaltyDto | null;
 };
 
 /** `bloqueo` puede llegar como texto o como objeto con mensaje/código: se muestra el texto que dé el servidor. */
@@ -87,16 +66,6 @@ const toCheck = (d: CheckDto): ArrivalCheck => ({
   block: blockText(d.bloqueo),
   registeredUtc: d.registradaEnUtc,
   withQr: d.llegadaConQr,
-  loyalty: d.fidelidad
-    ? {
-        stampAdded: d.fidelidad.selloAgregado ?? false,
-        stamps: d.fidelidad.sellos,
-        required: d.fidelidad.visitasRequeridas,
-        pendingRewards: d.fidelidad.recompensasPendientes,
-        redeemable: d.fidelidad.recompensasCanjeables ?? 0,
-        reward: d.fidelidad.recompensa?.trim() ?? '',
-      }
-    : null,
 });
 
 async function orPending<T>(run: () => Promise<T>): Promise<T | null> {
@@ -124,7 +93,7 @@ export const readArrivalQr = (qr: string) => orPending(async () => toCheck(await
 /** Consulta manual de llegada por UUID de la reserva. null = ruta no publicada. */
 export const getArrival = (id: string) => orPending(async () => toCheck(await apiGet<CheckDto>(adminPath(id))));
 
-/** Registra la llegada. Con `qr` cuenta como llegada con QR (suma sello F32); sin él es manual (visita sin sello). */
+/** Registra la llegada. Con `qr` cuenta como llegada con QR; sin él es manual. */
 export async function registerArrival(id: string, input: { operationId: string; version: string; qr?: string | null }): Promise<ArrivalCheck> {
   return toCheck(await apiPost<CheckDto>(adminPath(id), { idOperacion: input.operationId, version: input.version, ...(input.qr ? { qr: input.qr } : {}) }));
 }

@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router';
 import { Button, ButtonLink, Checkbox, ChoiceCard, EmptyState, FormAlert, LineMap, PageHero, QuantityStepper, StepBar, TextField, type ShootingLine } from '@/components/ui';
 import { IconFile } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { BeneficiaryPicker, lockedName, type SelfPerson } from '@/features/reservas/components/BeneficiaryPicker';
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
+import { getMyPerson, listMyMinors, type Person } from '@/features/clientes/api';
 import { DayPicker, TimePicker } from '@/features/reservas/components/SlotPickers';
 import { WizardActions } from '@/features/reservas/components/WizardActions';
 import { peopleLabel, shortDay } from '@/features/reservas/format';
@@ -11,15 +13,20 @@ import {
   ADULT_AGE,
   MAX_PEOPLE_API,
   ageOn,
+  allAssigned,
+  assignBeneficiaries,
   clubTime,
   createHold,
   createReservation,
   getApiPackages,
+  getApiReservation,
   getBookableDays,
   laneNumbersOf,
   markdownItems,
   msUntil,
   participantProblem,
+  qtyOf,
+  totalPackages,
   type ApiDay,
   type ApiHold,
   type ApiPackage,
@@ -50,6 +57,8 @@ type Draft = {
   participants: Participant[];
   reservationOp: string | null;
   reservation: ApiReservation | null;
+  /** F32.3.2: idOperacion de la asignación de beneficiarios (se conserva en reintentos). */
+  assignOp?: string | null;
 };
 
 const EMPTY: Draft = { step: 0, packageId: null, people: 1, date: null, time: null, lanes: [], holdOp: null, hold: null, participants: [], reservationOp: null, reservation: null };
@@ -130,10 +139,12 @@ export default function ReservarApiPage() {
 
   const pkg = packages.data?.find((p) => p.id === d.packageId);
   const price = priceOf(pkg);
-  const total = (price ?? 0) * d.people;
+  // F32.3.3: desde el paso de participantes el total cuenta paquetes (una persona puede llevar varios).
+  const units = d.step >= 2 && d.participants.length ? totalPackages(d.participants) : d.people;
+  const total = (price ?? 0) * units;
   const laneNumbers = d.lanes.map((l) => l.numero);
 
-  const summary = [pkg?.nombre, peopleLabel(d.people, true), d.date && shortDay(d.date), d.time].filter(Boolean).join(' · ');
+  const summary = [pkg?.nombre, peopleLabel(d.people, true), units !== d.people && `${units} paquetes`, d.date && shortDay(d.date), d.time].filter(Boolean).join(' · ');
   const summaryData = { packageName: pkg?.nombre, people: d.people, date: d.date, time: d.time, lines: laneNumbers, total, totalText: price == null && pkg ? 'Pendiente' : undefined };
 
   let body;
@@ -441,32 +452,102 @@ function StepParticipants(props: {
   onReserved: (r: ApiReservation) => void;
 }) {
   const { d, update, summary, total, onExpired, onBack, onReserved } = props;
+  const { user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [sending, setSending] = useState(false);
+  // F32.3.2: la reserva ya existe pero la asignación de números falló → reintentar o continuar sin asignar.
+  const [assignFailed, setAssignFailed] = useState<ApiReservation | null>(null);
   const hold = d.hold!;
   const expired = useCountdown(hold.venceEnUtc) === 0;
 
+  // Matrícula propia y menores (F32.3.1). Si la API no los tiene, no se ofrece elegir beneficiario.
+  const [me, setMe] = useState<Person | null | undefined>(undefined);
+  const [minors, setMinors] = useState<Person[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([getMyPerson().catch(() => undefined), listMyMinors().catch(() => null)]).then(([person, list]) => {
+      if (!alive) return;
+      setMe(person ?? null);
+      setMinors((list ?? []).filter((m) => m.active));
+      // El primer participante suele ser el titular: se preselecciona «Yo» si aún no eligió.
+      const first = d.participants[0];
+      if (person && first && !first.beneficiary) {
+        update({
+          participants: d.participants.map((p, j) =>
+            j === 0 ? { ...p, beneficiary: { mode: 'self', number: person.number }, name: user?.name ?? person.name, birth: person.birth ?? p.birth } : p,
+          ),
+        });
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // Solo al entrar al paso.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const pickerOn = me !== undefined && me !== null;
+  const self: SelfPerson | null = me ? { number: me.number, name: user?.name ?? me.name, birth: me.birth } : null;
+
   const setP = (i: number, patch: Partial<Participant>) => update({ participants: d.participants.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const laneOf = (laneId: string) => d.lanes.find((l) => l.id === laneId)?.numero;
+
+  /** Asigna los números (lote completo) y devuelve la reserva recargada con el total vigente. */
+  async function assign(r: ApiReservation): Promise<ApiReservation> {
+    const op = d.assignOp ?? crypto.randomUUID();
+    update({ assignOp: op });
+    const version = r.versionBeneficiarios ?? (await getApiReservation(r.id)).versionBeneficiarios;
+    if (!version) throw new Error('La reserva no trae versión de beneficiarios.');
+    await assignBeneficiaries(r.id, {
+      operationId: op,
+      version,
+      assignments: d.participants.map((p) => ({ laneId: p.laneId, number: p.beneficiary!.number!, quantity: qtyOf(p) })),
+    });
+    return getApiReservation(r.id);
+  }
+
+  async function retryAssign(r: ApiReservation) {
+    setSending(true);
+    setError(null);
+    try {
+      const fresh = await assign(r);
+      setAssignFailed(null);
+      onReserved(fresh);
+    } catch (e) {
+      if (e instanceof ApiError && e.status !== 0) update({ assignOp: null });
+      setError(errorText(e, 'No pudimos asignar los números de cliente.'));
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function submit() {
     for (const [i, p] of d.participants.entries()) {
       const problem = participantProblem(p, hold.fecha, i);
       if (problem) return setError(problem);
+      if (p.beneficiary?.mode === 'other' && !p.beneficiary.number) return setError(`Participante ${i + 1}: busca su número de cliente o elige «Sin número de cliente».`);
     }
     if (!accepted) return setError('Debes aceptar el reglamento y la carta responsiva.');
     setError(null);
     setSending(true);
     const op = d.reservationOp ?? crypto.randomUUID();
     update({ reservationOp: op });
+    let created: ApiReservation | null = null;
     try {
-      const r = await createReservation({ operationId: op, holdId: hold.id, participants: d.participants });
-      if (r.estado !== 'PendientePago') return setError('El apartado ya venció. Vuelve a elegir tus líneas.');
-      onReserved(r);
+      created = await createReservation({ operationId: op, holdId: hold.id, participants: d.participants });
+      if (created.estado !== 'PendientePago') return setError('El apartado ya venció. Vuelve a elegir tus líneas.');
+      // F32.3.2: con todos los números, se asignan ANTES de ir al pago (después ya no se puede).
+      onReserved(pickerOn && allAssigned(d.participants) ? await assign(created) : created);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) update({ reservationOp: null });
-      setError(errorText(e, 'No pudimos registrar tu reserva. Intenta de nuevo.'));
+      if (created) {
+        // La reserva quedó creada: no se crea otra. Reintentar la asignación o continuar sin números.
+        if (e instanceof ApiError && e.status !== 0) update({ assignOp: null });
+        setAssignFailed(created);
+        setError(errorText(e, 'Tu reserva quedó registrada, pero no pudimos asignar los números de cliente.'));
+      } else {
+        if (e instanceof ApiError && e.status === 409) update({ reservationOp: null });
+        setError(errorText(e, 'No pudimos registrar tu reserva. Intenta de nuevo.'));
+      }
     } finally {
       setSending(false);
     }
@@ -488,8 +569,24 @@ function StepParticipants(props: {
         <>
           <p className={styles.stepLead}>
             Una persona por línea. Edad mínima 9 años; los menores de {ADULT_AGE} necesitan los datos de su tutor (adulto).
+            {pickerOn && ' Elige para quién es cada paquete: cada uno suma a la tarjeta de esa persona. Una persona puede llevar varios paquetes en su línea.'}
           </p>
+          {pickerOn && !allAssigned(d.participants) && d.participants.some((p) => p.beneficiary && p.beneficiary.mode !== 'none') && (
+            <p className={styles.stepLead}>
+              Para registrar los paquetes en las tarjetas, <strong>todos</strong> los participantes deben tener número de cliente. Si alguno queda «Sin número», la reserva se hace sin asignar.
+            </p>
+          )}
           {error && <FormAlert>{error}</FormAlert>}
+          {assignFailed && (
+            <div className={styles.inlineActions}>
+              <Button loading={sending} onClick={() => void retryAssign(assignFailed)}>
+                Reintentar asignación
+              </Button>
+              <Button variant="secondary" disabled={sending} onClick={() => onReserved(assignFailed)}>
+                Continuar sin números (sin sellos)
+              </Button>
+            </div>
+          )}
           {d.participants.map((p, i) => {
             const minor = p.birth ? ageOn(p.birth, hold.fecha) < ADULT_AGE : false;
             return (
@@ -497,8 +594,18 @@ function StepParticipants(props: {
                 <legend className={styles.legend}>
                   Participante {i + 1} · Línea {laneOf(p.laneId) ?? '—'}
                 </legend>
+                {pickerOn && (
+                  <BeneficiaryPicker p={p} onChange={(patch) => setP(i, patch)} self={self} minors={minors} tutor={{ name: user?.name ?? '', birth: me?.birth ?? null }} />
+                )}
                 <div className={styles.contactGrid}>
-                  <TextField label="Nombre completo" maxLength={150} value={p.name} onChange={(e) => setP(i, { name: e.target.value })} />
+                  <TextField
+                    label="Nombre completo"
+                    maxLength={150}
+                    value={p.name}
+                    readOnly={lockedName(p)}
+                    hint={lockedName(p) ? 'Tomado de su número de cliente.' : undefined}
+                    onChange={(e) => setP(i, { name: e.target.value })}
+                  />
                   <TextField label="Fecha de nacimiento" type="date" max={hold.fecha} value={p.birth} onChange={(e) => setP(i, { birth: e.target.value })} />
                   {minor && (
                     <>
@@ -532,7 +639,7 @@ function StepParticipants(props: {
         total={total}
         onBack={onBack}
         primary={
-          <Button size="lg" loading={sending} disabled={expired} onClick={() => void submit()}>
+          <Button size="lg" loading={sending} disabled={expired || !!assignFailed} onClick={() => void submit()}>
             Continuar: pago
           </Button>
         }
@@ -554,7 +661,7 @@ function StepPayment({ reservation, laneNumbers, onDone }: { reservation: ApiRes
         Tu reserva de {formatMXN(reservation.total)} está pendiente de pago. Continúa para pagar con tarjeta.
         El plazo inicial termina a las {clubTime(reservation.vencePagoEnUtc)}; la reserva se confirma cuando la API verifica el cobro.
       </p> : <FormAlert tone="error">
-        El pago en línea con Mercado Pago todavía no está activo. Tu reserva de {formatMXN(reservation.total)} quedó registrada como
+        El pago en línea todavía no está activo en este sitio. Tu reserva de {formatMXN(reservation.total)} quedó registrada como
         «Pendiente de pago»; si no se paga, las líneas {laneNumbers.join(', ')} se liberan a las {clubTime(reservation.vencePagoEnUtc)}.
       </FormAlert>}
       <div>

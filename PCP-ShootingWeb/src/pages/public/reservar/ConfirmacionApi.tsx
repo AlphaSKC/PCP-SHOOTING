@@ -15,8 +15,8 @@ import styles from './ConfirmacionPage.module.css';
 import ClipCheckout from '@/features/pagos/ClipCheckout';
 
 /**
- * Detalle de una reserva real (GET /api/reservas/{id}). Mientras no exista Mercado Pago (R05)
- * la reserva queda "Pendiente de pago" y vence. Pagada → QR de llegada (R06.1, GET /api/reservas/{id}/qr).
+ * Detalle de una reserva real (GET /api/reservas/{id}). Pendiente de pago → pago con Clip (si está activo en el sitio);
+ * si no se paga, vence. Pagada → QR de llegada (R06.1, GET /api/reservas/{id}/qr).
  */
 export default function ConfirmacionApi() {
   const { id = '' } = useParams();
@@ -99,7 +99,7 @@ export default function ConfirmacionApi() {
                 )}
                 <div>
                   <dt>Participantes</dt>
-                  <dd>{r.participantes.map((p) => p.nombre).join(', ')}</dd>
+                  <dd>{r.participantes.map((p) => ((p.cantidadPaquetes ?? 1) > 1 ? `${p.nombre} (${p.cantidadPaquetes} paquetes)` : p.nombre)).join(', ')}</dd>
                 </div>
                 <div>
                   <dt>{paid ? 'Pagado' : 'Por pagar'}</dt>

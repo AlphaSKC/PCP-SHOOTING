@@ -11,7 +11,12 @@ type Props = {
 /** Paginación numerada con "Anterior" / "Siguiente". No se muestra si hay una sola página. */
 export function Pagination({ page, totalPages, onChange, label = 'Paginación' }: Props) {
   if (totalPages <= 1) return null;
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+  // Con muchas páginas: primera, última, la actual ±1 y «…» entre medias.
+  const pages: (number | 'gap')[] = [];
+  for (let p = 1; p <= totalPages; p++) {
+    if (totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - page) <= 1) pages.push(p);
+    else if (pages[pages.length - 1] !== 'gap') pages.push('gap');
+  }
 
   return (
     <nav aria-label={label} className={styles.nav}>
@@ -20,7 +25,12 @@ export function Pagination({ page, totalPages, onChange, label = 'Paginación' }
           Anterior
         </button>
       )}
-      {pages.map((p) => (
+      {pages.map((p, i) =>
+        p === 'gap' ? (
+          <span key={`gap-${i}`} className={styles.gap} aria-hidden="true">
+            …
+          </span>
+        ) : (
         <button
           key={p}
           type="button"
@@ -31,7 +41,8 @@ export function Pagination({ page, totalPages, onChange, label = 'Paginación' }
         >
           {p}
         </button>
-      ))}
+        ),
+      )}
       {page < totalPages && (
         <button type="button" className={cx(styles.item, styles.wide)} onClick={() => onChange(page + 1)}>
           Siguiente

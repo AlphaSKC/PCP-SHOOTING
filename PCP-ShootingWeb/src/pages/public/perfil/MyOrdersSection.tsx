@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { StatusBadge } from '@/components/ui';
+import { Pagination, StatusBadge } from '@/components/ui';
+import { usePaged } from '@/lib/usePaged';
 import { myOrders } from '@/data/profile';
 import { useAsync } from '@/features/reservas/useAsync';
 import { listMyOrders } from '@/features/tienda/api';
@@ -12,6 +13,8 @@ import styles from './PerfilPage.module.css';
 export function MyOrdersSection() {
   const api = DATA_SOURCE === 'api';
   const { data, loading, error } = useAsync(api ? listMyOrders : null, [api]);
+  const orders = data ?? [];
+  const paged = usePaged(orders, 4);
 
   if (!api) {
     return (
@@ -34,7 +37,6 @@ export function MyOrdersSection() {
     );
   }
 
-  const orders = data ?? [];
   return (
     <ProfileSection id="pedidos" title="Pedidos de la tienda" summary={orders[0] && <StatusBadge status={orders[0].status} />} className={styles.orders}>
       {loading ? (
@@ -45,7 +47,7 @@ export function MyOrdersSection() {
         <p className={styles.muted}>Aún no tienes pedidos.</p>
       ) : (
         <ul className={styles.items}>
-          {orders.slice(0, 10).map((o) => (
+          {paged.rows.map((o) => (
             <li key={o.id} className={styles.item}>
               <span className={styles.itemText}>
                 <Link to={`/tienda/pedido/${o.id}`}>
@@ -57,6 +59,12 @@ export function MyOrdersSection() {
             </li>
           ))}
         </ul>
+      )}
+      {paged.totalPages > 1 && (
+        <div className={styles.pager}>
+          <span className={styles.muted}>{paged.range}</span>
+          <Pagination page={paged.page} totalPages={paged.totalPages} onChange={paged.setPage} label="Páginas de pedidos" />
+        </div>
       )}
       <Link to="/tienda" className={styles.cardLink}>
         Ir a la tienda

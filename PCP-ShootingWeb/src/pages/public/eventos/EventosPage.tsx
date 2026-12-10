@@ -290,7 +290,7 @@ function PrivateEvents() {
       </div>
     </div>
     <div className={styles.privatePhoto}>
-      <Photo alt="Foto: grupo en el campo de tiro" className={styles.darkPlaceholder} />
+      <Photo src="/img/eventos-grupo.webp" alt="Grupo de tiradoras en las líneas de tiro" className={styles.darkPlaceholder} />
     </div>
   </section>
   );

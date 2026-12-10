@@ -24,8 +24,10 @@ import { STATE_VIEW } from '@/features/admin/reservasAdminApi';
 import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv, waLink } from '@/features/admin/store';
 import { AdminBody, DemoNote, Panel, Split } from '@/features/admin/ui';
-import { ClientLoyalty } from '@/features/fidelidad/ClientLoyalty';
+import { ClientPackageLoyalty } from '@/features/fidelidad/ClientPackageLoyalty';
 import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
+import { formatNumber } from '@/features/clientes/api';
+import { ClientMinors } from '@/features/clientes/ClientMinors';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 
@@ -73,8 +75,12 @@ export default function AdminClientesApi() {
 
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
+    const digits = t.replace(/\D/g, '');
     return clients.filter(
-      (c) => (filter === 'todos' || (filter === 'activos' ? c.active : !c.active)) && (!t || `${c.name} ${c.phone ?? ''}`.toLowerCase().includes(t)),
+      (c) =>
+        (filter === 'todos' || (filter === 'activos' ? c.active : !c.active)) &&
+        // Nombre/teléfono por texto; matrícula por dígitos (admite «583 194 726»).
+        (!t || `${c.name} ${c.phone ?? ''}`.toLowerCase().includes(t) || (digits.length >= 3 && (c.number ?? '').includes(digits))),
     );
   }, [clients, filter, q]);
 
@@ -149,7 +155,10 @@ export default function AdminClientesApi() {
       render: (c) => (
         <span className={styles.stack}>
           <strong>{c.name}</strong>
-          <span>{c.phone ?? 'Sin teléfono'}</span>
+          <span>
+            {c.phone ?? 'Sin teléfono'}
+            {c.number ? ` · N.º ${formatNumber(c.number)}` : ''}
+          </span>
         </span>
       ),
     },
@@ -204,7 +213,7 @@ export default function AdminClientesApi() {
                       <Chip selected={filter === 'activos'} onClick={() => setFilter('activos')}>Activos</Chip>
                       <Chip selected={filter === 'inactivos'} onClick={() => setFilter('inactivos')}>Desactivados</Chip>
                     </ChipGroup>
-                    <TextField label="Buscar cliente" placeholder="Nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} className={styles.search} />
+                    <TextField label="Buscar cliente" placeholder="Nombre, teléfono o n.º de cliente" value={q} onChange={(e) => setQ(e.target.value)} className={styles.search} />
                   </div>
                   <div className={styles.tableCard}>
                     <DataTable
@@ -223,6 +232,7 @@ export default function AdminClientesApi() {
                 selected ? (
                   <Panel title={selected.name} id="editor" actions={<StatusBadge status={selected.active ? 'activo' : 'pausado'} />}>
                     <p className={styles.stack}>
+                      {selected.number && <strong>N.º de cliente {formatNumber(selected.number)}</strong>}
                       <span>{selected.phone ?? 'Sin teléfono'}</span>
                       {history?.email ? (
                         <a href={`mailto:${history.email}`} className={styles.wrapAny}>{history.email}</a>
@@ -297,8 +307,14 @@ export default function AdminClientesApi() {
                           )}
                         </div>
 
+                        <ClientMinors userId={selected.id} />
+
                         {/* F32: Clientes es solo de Administrador, que puede ajustar y canjear. */}
-                        <ClientLoyalty userId={selected.id} name={selected.name} canAdjust />
+                        <ClientPackageLoyalty
+                          personId={selected.personId ?? history.profile.personId}
+                          userId={selected.id}
+                          name={selected.name}
+                        />
 
                         <div className={styles.subsection}>
                           <h3 className={styles.subTitle}>{`Reservas (${history.reservationsTotal})`}</h3>

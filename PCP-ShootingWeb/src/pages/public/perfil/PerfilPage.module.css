@@ -125,6 +125,7 @@
     'member waiver'
     'reservas reservas'
     'loyalty loyalty'
+    'family family'
     'events orders'
     'food food'
     'data data';
@@ -371,6 +372,36 @@
 
 .food {
   grid-area: food;
+}
+
+/* F32.3.1 · Mi número y familia: matrícula y nacimiento a la izquierda, menores a la derecha. */
+.family {
+  grid-area: family;
+}
+
+.familyBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+@media (max-width: 1023px) {
+  .familyBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* F32 · Mi tarjeta PCP: tarjeta a la izquierda, explicación e historial a la derecha. */
@@ -684,4 +715,62 @@
     grid-template-columns: 1fr;
     gap: 10px;
   }
+}
+
+/* F32.3.4 · Tarjeta por paquetes: la tuya y las de tus menores (desplegables). */
+.loyaltyStack {
+  display: grid;
+  gap: 20px;
+}
+
+.loyaltyMinors {
+  display: grid;
+  gap: 10px;
+}
+
+.minorCard {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 0 14px;
+}
+
+.minorCard[open] {
+  padding-bottom: 14px;
+}
+
+.minorCard > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.minorCard > summary::-webkit-details-marker {
+  display: none;
+}
+
+.minorCard > summary::after {
+  content: '▾';
+  color: var(--color-muted);
+}
+
+.minorCard[open] > summary::after {
+  content: '▴';
+}
+
+/* Paginación de listas del perfil: rango a la izquierda, páginas a la derecha. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 8px;
+}
+
+.pager nav {
+  margin: 0;
 }

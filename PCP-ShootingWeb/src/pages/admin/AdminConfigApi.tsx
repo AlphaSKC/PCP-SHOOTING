@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { Button, ButtonLink, DataTable, EmptyState, FormAlert, SelectField, Switch, TextareaField, TextField, type Column } from '@/components/ui';
+import { Button, ButtonLink, DataTable, EmptyState, FormAlert, SelectField, TextareaField, TextField, type Column } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   DAY_NAMES,
@@ -39,17 +39,8 @@ import {
   type NoticeTemplates,
 } from '@/features/admin/avisosConfigApi';
 import { when } from '@/features/admin/format';
-import {
-  DEFAULT_REQUIRED,
-  REQUIRED_MAX,
-  REQUIRED_MIN,
-  REWARD_MAX,
-  getLoyaltyConfig,
-  saveLoyaltyConfig,
-  validateLoyaltyConfig,
-  type LoyaltyConfig,
-} from '@/features/fidelidad/api';
 import { LoyaltyCard } from '@/features/fidelidad/LoyaltyCard';
+import { REWARD_NAME, STAMPS_FOR_REWARD, getMyPackageStamps } from '@/features/fidelidad/paquetesApi';
 import { AdminBody, Section } from '@/features/admin/ui';
 import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
@@ -634,110 +625,37 @@ function TemplatesSection() {
   );
 }
 
-/* ---------------- Tarjeta de fidelidad (F32) ---------------- */
+/* ---------------- Tarjeta por paquetes (F32.3.4) ---------------- */
 
-/** Visitas requeridas, recompensa y encendido. La vista previa usa sellos de muestra y lo indica. */
-function LoyaltySection() {
-  const [saved, setSaved] = useState<LoyaltyConfig | null>(null);
-  const [c, setC] = useState<(Omit<LoyaltyConfig, 'required'> & { required: string }) | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'pending' | 'error'>('loading');
-  const [loadError, setLoadError] = useState('');
-  const [msg, setMsg] = useState<Msg>(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const fresh = await getLoyaltyConfig();
-      if (!fresh) return setState('pending');
-      setSaved(fresh);
-      setC({ ...fresh, required: String(fresh.required) });
-      setState('ready');
-    } catch (e) {
-      setLoadError(errorText(e, 'No pudimos cargar la tarjeta de fidelidad.'));
-      setState('error');
-    }
+/**
+ * Programa vigente: 1 sello por paquete pagado. Se activa en el servidor (no hay configuración por API);
+ * el estado se lee de la tarjeta propia. Si la API aún no lo tiene, se muestra la configuración anterior por visitas.
+ */
+function LoyaltyProgramSection() {
+  const [enabled, setEnabled] = useState<boolean | null | undefined>(undefined);
+  useEffect(() => {
+    void getMyPackageStamps(1).then(
+      (b) => setEnabled(b ? b.enabled : null),
+      () => setEnabled(null),
+    );
   }, []);
-  useEffect(() => void load(), [load]);
-
-  const required = c ? Number(c.required) : DEFAULT_REQUIRED;
-  const dirty = !!c && !!saved && (c.active !== saved.active || c.required !== String(saved.required) || c.reward !== saved.reward);
-  const previewRequired = Number.isInteger(required) && required >= REQUIRED_MIN && required <= REQUIRED_MAX ? required : DEFAULT_REQUIRED;
-
-  async function onSave() {
-    if (!c) return;
-    const next = { ...c, required };
-    const problem = validateLoyaltyConfig(next);
-    if (problem) return setMsg({ tone: 'error', text: problem });
-    setBusy(true);
-    setMsg(null);
-    try {
-      const fresh = await saveLoyaltyConfig(next);
-      setSaved(fresh);
-      setC({ ...fresh, required: String(fresh.required) });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) await load();
-      setMsg({ tone: 'error', text: errorText(e, 'No pudimos guardar la tarjeta de fidelidad.') });
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  if (enabled === undefined) return null;
   return (
     <Section title="Tarjeta de fidelidad">
-      {state === 'pending' ? (
-        <>
-          <p className={shared.muted}>
-            <strong>Tarjeta de fidelidad: pendiente.</strong> La API todavía no publica esta configuración (F32); se activa cuando esté disponible.
-          </p>
-          <p className={shared.muted}>
-            Cada visita autorizada con el QR de la reserva suma un sello a la cuenta del cliente (máximo uno por día). Al juntar {DEFAULT_REQUIRED} sellos, la visita {DEFAULT_REQUIRED + 1} lleva la recompensa que definas aquí.
-          </p>
-          <LoyaltyCard required={DEFAULT_REQUIRED} stamps={4} reward="" badge="Vista previa · ejemplo" />
-        </>
-      ) : state === 'error' ? (
-        <EmptyState title="No pudimos cargar la tarjeta" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
-      ) : !c ? (
-        <p className={shared.muted}>Cargando tarjeta de fidelidad…</p>
+      {enabled === null ? (
+        <p className={shared.muted}>
+          <strong>Tarjeta de fidelidad: pendiente.</strong> La API publicada todavía no tiene la tarjeta por paquetes (F32.3.4).
+        </p>
       ) : (
         <>
           <p className={shared.muted}>
-            Cada visita autorizada con el QR de la reserva suma un sello a la cuenta del cliente (máximo uno por día; los sellos no vencen). Al completar la tarjeta, la recompensa queda pendiente hasta que el personal la entrega.
+            <strong>Estado: {enabled ? 'activa' : 'apagada (lanzamiento pendiente)'}.</strong> Cada paquete pagado suma un sello a quien lo usa (también a los menores),
+            y cada sello vence a los 6 meses. Al juntar {STAMPS_FOR_REWARD}: <strong>{REWARD_NAME}</strong> (el canje todavía no está en la API).
           </p>
-          {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
-          <Switch label="Tarjeta activa" showLabel checked={c.active} disabled={busy} onChange={(active) => setC({ ...c, active })} />
-          <TextField
-            label="Visitas para completar la tarjeta"
-            type="number"
-            inputMode="numeric"
-            min={REQUIRED_MIN}
-            max={REQUIRED_MAX}
-            hint={`Entre ${REQUIRED_MIN} y ${REQUIRED_MAX}. La recompensa se entrega en la visita siguiente (con ${previewRequired}, en la ${previewRequired + 1}).`}
-            value={c.required}
-            onChange={(e) => setC({ ...c, required: e.target.value })}
-          />
-          <TextareaField
-            label="Recompensa"
-            rows={2}
-            maxLength={REWARD_MAX}
-            placeholder="Por ejemplo: una tirada gratis"
-            hint={`Vacía = «Recompensa por definir». ${c.reward.length}/${REWARD_MAX}`}
-            value={c.reward}
-            onChange={(e) => setC({ ...c, reward: e.target.value })}
-          />
-          <LoyaltyCard required={previewRequired} stamps={Math.min(4, previewRequired)} reward={c.reward} inactive={!c.active} badge="Vista previa · sellos de muestra" />
-          <div className={shared.actions}>
-            <Button size="lg" loading={busy} disabled={!dirty} onClick={() => void onSave()}>
-              Guardar tarjeta
-            </Button>
-            {dirty && saved && (
-              <Button variant="secondary" size="lg" disabled={busy} onClick={() => { setC({ ...saved, required: String(saved.required) }); setMsg(null); }}>
-                Descartar cambios
-              </Button>
-            )}
-          </div>
-          {saved?.updatedUtc && <p className={shared.muted}>Última actualización: {when(saved.updatedUtc)}</p>}
+          <p className={shared.muted}>El programa y su fecha de lanzamiento se activan en el servidor. Las tarjetas de cada cliente se ven en Clientes → ficha.</p>
         </>
       )}
+      <LoyaltyCard unit="paquetes" required={STAMPS_FOR_REWARD} stamps={4} reward={REWARD_NAME} badge="Vista previa · ejemplo" />
     </Section>
   );
 }
@@ -791,14 +709,20 @@ export default function AdminConfigApi() {
 
             <Section title="Pagos">
               <div className={styles.mp}>
-                <strong>Mercado Pago · pendiente de conectar</strong>
-                <span>Lo integra el backend (R05): credenciales y notificaciones de pago.</span>
+                <strong>
+                  Pagos con tarjeta · Clip ·{' '}
+                  {__CLIP_CHECKOUT_ENABLED__ ? `activo en este sitio (${__CLIP_ENVIRONMENT__ === 'production' ? 'producción' : 'pruebas'})` : 'apagado en este sitio'}
+                </strong>
+                <span>
+                  El cliente paga reservas y pedidos de la tienda con tarjeta desde su cuenta (3DS si su banco lo pide); la confirmación es automática. El personal no captura
+                  tarjetas. Mercado Pago ya no se usa. Los alimentos se cobran en barra.
+                </span>
               </div>
             </Section>
 
             <TemplatesSection />
 
-            <LoyaltySection />
+            <LoyaltyProgramSection />
           </div>
         </div>
       </AdminBody>

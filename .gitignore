@@ -57,3 +57,9 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Material del cliente para cargas de productos (no se versiona)
+carga-productos/
+
+# Caché de Vite
+.vite/

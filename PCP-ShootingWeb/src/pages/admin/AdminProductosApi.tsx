@@ -8,6 +8,7 @@ import {
   DataTable,
   EmptyState,
   FormAlert,
+  Pagination,
   Photo,
   SelectField,
   StatusBadge,
@@ -155,10 +156,47 @@ export default function AdminProductosApi() {
   // Libera la vista previa local de la foto.
   useEffect(() => () => { if (pendingImage) URL.revokeObjectURL(pendingImage.preview); }, [pendingImage]);
 
+  // Filtros de la lista (tienda): categoría (principal incluye sus tipos), marca y estado; 10 por página.
+  const [catFilter, setCatFilter] = useState('');
+  const [brandFilter, setBrandFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState<'todos' | 'visibles' | 'ocultos' | 'agotados' | 'bajo-minimo'>('todos');
+  const [page, setPage] = useState(1);
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? products.filter((p) => `${p.name} ${p.sku} ${categoryLabel(p.category)}`.toLowerCase().includes(t)) : products;
-  }, [products, q]);
+    const inCat = (p: ApiAdminProduct) => {
+      if (!catFilter) return true;
+      if (catFilter === 'sin') return !p.storeCategoryId;
+      if (p.storeCategoryId === catFilter) return true;
+      return (storeCats ?? []).find((c) => c.id === p.storeCategoryId)?.parentId === catFilter;
+    };
+    return products.filter(
+      (p) =>
+        (!t ||
+          `${p.name} ${p.sku} ${categoryLabel(p.category)} ${catName(p.storeCategoryId) ?? ''} ${brandName(p.brandId) ?? ''} ${p.options.map((o) => o.sku).join(' ')}`
+            .toLowerCase()
+            .includes(t)) &&
+        inCat(p) &&
+        (!brandFilter || (brandFilter === 'sin' ? !p.brandId : p.brandId === brandFilter)) &&
+        (stateFilter === 'todos' ||
+          (stateFilter === 'visibles' && p.active) ||
+          (stateFilter === 'ocultos' && !p.active) ||
+          (stateFilter === 'agotados' && p.stock <= 0) ||
+          (stateFilter === 'bajo-minimo' && p.lowStock && p.stock > 0)),
+    );
+  }, [products, q, catFilter, brandFilter, stateFilter, storeCats, catName, brandName]);
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  // Cualquier cambio de búsqueda o filtro regresa a la primera página.
+  useEffect(() => setPage(1), [q, catFilter, brandFilter, stateFilter]);
+  const filtersOn = Boolean(q || catFilter || brandFilter || stateFilter !== 'todos');
+  const clearFilters = () => {
+    setQ('');
+    setCatFilter('');
+    setBrandFilter('');
+    setStateFilter('todos');
+  };
 
   function resetSide() {
     setMsg(null);
@@ -385,9 +423,65 @@ export default function AdminProductosApi() {
             ]}
           />
           {tab === 'tienda' && (
-            <TextField label="Buscar producto" placeholder="Nombre, SKU o categoría" value={q} onChange={(e) => setQ(e.target.value)} className={styles.search} />
+            <TextField label="Buscar producto" placeholder="Nombre, SKU, marca o categoría" value={q} onChange={(e) => setQ(e.target.value)} className={styles.search} />
           )}
         </div>
+
+        {tab === 'tienda' && status !== 'error' && (
+          <div className={styles.filterBar}>
+            {storeCats && storeCats.length > 0 && (
+              <SelectField
+                label="Categoría"
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                options={[
+                  { value: '', label: 'Todas' },
+                  ...storeCats
+                    .filter((c) => !c.parentId)
+                    .flatMap((r) => [r, ...storeCats.filter((c) => c.parentId === r.id)])
+                    .map((c) => ({ value: c.id, label: c.parentId ? `— ${c.name}` : c.name })),
+                  { value: 'sin', label: 'Sin categoría' },
+                ]}
+              />
+            )}
+            {brands.some((b) => b.id) && (
+              <SelectField
+                label="Marca"
+                value={brandFilter}
+                onChange={(e) => setBrandFilter(e.target.value)}
+                options={[
+                  { value: '', label: 'Todas' },
+                  ...brands.filter((b) => b.id).sort((a, b) => a.name.localeCompare(b.name, 'es')).map((b) => ({ value: b.id!, label: b.name })),
+                  { value: 'sin', label: 'Sin marca' },
+                ]}
+              />
+            )}
+            <SelectField
+              label="Estado"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value as typeof stateFilter)}
+              options={[
+                { value: 'todos', label: 'Todos' },
+                { value: 'visibles', label: 'Visibles en la tienda' },
+                { value: 'ocultos', label: 'Ocultos' },
+                { value: 'agotados', label: 'Agotados' },
+                { value: 'bajo-minimo', label: 'Bajo mínimo' },
+              ]}
+            />
+            <div className={styles.filterInfo}>
+              <span>
+                {visible.length === 0
+                  ? 'Sin productos'
+                  : `Mostrando ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, visible.length)} de ${visible.length}${filtersOn ? ` (de ${products.length})` : ''}`}
+              </span>
+              {filtersOn && (
+                <Button variant="text" onClick={clearFilters}>
+                  Limpiar filtros
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {tab === 'categorias' ? (
           <AdminCategoriasTienda />
@@ -408,17 +502,28 @@ export default function AdminProductosApi() {
                 <DataTable
                   caption="Productos de la tienda"
                   columns={cols}
-                  rows={visible}
+                  rows={pageRows}
                   rowKey={(p) => p.id}
                   onRowClick={edit}
                   selectedKey={draft?.id ?? undefined}
                   empty={
                     <EmptyState
-                      title={status === 'loading' ? 'Cargando productos…' : q ? 'Sin resultados' : 'Aún no hay productos'}
-                      description={status === 'loading' ? undefined : q ? 'Prueba con otro nombre o SKU.' : 'Crea el primero con «Nuevo producto».'}
+                      title={status === 'loading' ? 'Cargando productos…' : filtersOn ? 'Sin resultados' : 'Aún no hay productos'}
+                      description={status === 'loading' ? undefined : filtersOn ? 'Prueba con otra búsqueda o quita algún filtro.' : 'Crea el primero con «Nuevo producto».'}
                     />
                   }
                 />
+                <div className={styles.pager}>
+                  <Pagination
+                    page={currentPage}
+                    totalPages={totalPages}
+                    label="Páginas de productos"
+                    onChange={(n) => {
+                      setPage(n);
+                      window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                    }}
+                  />
+                </div>
               </div>
             }
             aside={

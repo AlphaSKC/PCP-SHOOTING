@@ -14,13 +14,13 @@ import { folioOf, mapOrderStatus } from '@/features/tienda/api';
 import type { ReservationState } from '@/features/reservas/reservasApi';
 import type { OrderStatus } from '@/features/tienda/types';
 
-export type Client = { id: string; name: string; phone: string | null; active: boolean };
+export type Client = { id: string; name: string; phone: string | null; active: boolean; /** F32.3.1: matrícula de 9 dígitos (undefined = API anterior). */ number?: string | null; /** F32.3.1: id de persona (tarjeta por paquetes). */ personId?: string | null };
 
-type ApiProfile = { id: string; nombre: string; telefono: string | null; rol: string; activo: boolean };
+type ApiProfile = { id: string; nombre: string; telefono: string | null; rol: string; activo: boolean; numeroCliente?: string | null; clienteId?: string | null };
 
 export async function listClients(): Promise<Client[]> {
   const list = await apiGetAll<ApiProfile>('/api/perfiles', { rol: 'Cliente' });
-  return list.map((p) => ({ id: p.id, name: p.nombre, phone: p.telefono, active: p.activo })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return list.map((p) => ({ id: p.id, name: p.nombre, phone: p.telefono, active: p.activo, number: p.numeroCliente, personId: p.clienteId })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
 export type Membership = { id: string; paymentId: string; from: string; untilExclusive: string };
@@ -95,7 +95,7 @@ export const RESERVATIONS_PAGE = 50;
 export async function getClientHistory(id: string, reservationsPage = 1): Promise<ClientHistory> {
   const h = await apiGet<ApiHistory>(`/api/administracion/usuarios/${id}/historial`, { tamanoPagina: RESERVATIONS_PAGE, paginaReservas: reservationsPage });
   return {
-    profile: { id: h.perfil.id, name: h.perfil.nombre, phone: h.perfil.telefono, active: h.perfil.activo },
+    profile: { id: h.perfil.id, name: h.perfil.nombre, phone: h.perfil.telefono, active: h.perfil.activo, number: h.perfil.numeroCliente, personId: h.perfil.clienteId },
     email: h.correo,
     lastVisitUtc: h.ultimaVisitaEnUtc,
     reservations: (h.reservas?.elementos ?? []).map(toReservation),

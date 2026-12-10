@@ -53,9 +53,11 @@ const publicRoutes: RouteObject[] = [
   { path: 'tienda', lazy: page(() => import('@/pages/public/tienda/TiendaPage')) },
   { path: 'tienda/producto/:sku', lazy: page(() => import('@/pages/public/tienda/ProductoPage')) },
   // F24: categorías y marcas (las rutas fijas carrito/checkout/pedido/producto tienen prioridad).
-  { path: 'tienda/:categoria', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
-  { path: 'tienda/:categoria/:sub', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
-  { path: 'tienda/:categoria/:sub/:marca', lazy: page(() => import('@/pages/public/tienda/TiendaCategoriaPage')) },
+  // Catálogo con filtros (rediseño 9 dic): «Ver todo» y cada categoría/tipo.
+  { path: 'tienda/todo', lazy: page(() => import('@/pages/public/tienda/TiendaCatalogoPage')) },
+  { path: 'tienda/:categoria', lazy: page(() => import('@/pages/public/tienda/TiendaCatalogoPage')) },
+  { path: 'tienda/:categoria/:sub', lazy: page(() => import('@/pages/public/tienda/TiendaCatalogoPage')) },
+  { path: 'tienda/:categoria/:sub/:marca', lazy: page(() => import('@/pages/public/tienda/TiendaCatalogoPage')) },
   {
     // En celular estas pantallas usan su barra fija de pago en lugar de las pestañas.
     handle: { hideTabBar: true },

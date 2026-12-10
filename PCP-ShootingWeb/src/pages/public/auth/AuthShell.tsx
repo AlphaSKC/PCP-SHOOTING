@@ -37,7 +37,7 @@ export function AuthShell({ tabs = false, search = '', children }: Props) {
         <div className={styles.card}>
           <aside className={styles.side}>
             <div className={styles.sidePhoto}>
-              <Photo alt="Foto: tirador en el campo" className={styles.darkPlaceholder} />
+              <Photo src="/img/login-tirador.webp" alt="Tirador apuntando con un rifle de aire en el campo de tiro" className={styles.darkPlaceholder} />
             </div>
             <div className={styles.sideText}>
               <p className={styles.sideTitle}>Tu cuenta PCP</p>

@@ -4,13 +4,13 @@
  *   GET  /api/reservas/administracion/{id}                               (detalle con participantes y número de línea)
  *   POST /api/reservas/mostrador  { idOperacion, clienteId, paqueteId, fecha, hora, participantes[] }
  *        Cliente registrado y activo; sin apartado; permite turnos dentro de la anticipación web
- *        mientras no hayan comenzado. Queda PendientePago (cobro con Mercado Pago, R05).
+ *        mientras no hayan comenzado. Queda PendientePago hasta que el titular paga con Clip desde su cuenta.
  *   GET  /api/reservas/mostrador/clientes?busqueda&pagina&tamanoPagina   (F18: clientes activos, Admin y Recepción)
  * Pendiente en la API (ver docs/ROADMAP.md §8):
  * R06.1 (2 dic): listados y detalle traen `estadoAsistencia`; las llegadas viven en features/llegadas/api.ts.
  */
 import { ApiError, apiGet, apiPost, type Page } from '@/lib/api';
-import { getAvailability, type ApiDay, type Participant, type ReservationState } from '@/features/reservas/reservasApi';
+import { getAvailability, qtyOf, type ApiDay, type Participant, type ReservationState } from '@/features/reservas/reservasApi';
 
 export type AdminReservation = {
   id: string;
@@ -33,7 +33,9 @@ export type AdminReservationDetail = AdminReservation & {
   pricePerPerson: number;
   payDeadlineUtc: string;
   createdUtc: string;
-  participants: { laneId: string; lane: number; name: string; birth: string; tutorName: string | null; tutorBirth: string | null }[];
+  participants: { laneId: string; lane: number; name: string; birth: string; tutorName: string | null; tutorBirth: string | null; number: string | null; quantity: number }[];
+  /** F32.3.2: versión para asignar beneficiarios. */
+  beneficiariesVersion: string | null;
 };
 
 type ApiSummary = {
@@ -56,7 +58,8 @@ type ApiDetail = Omit<ApiSummary, 'cantidadParticipantes'> & {
   precioPorPersona: number;
   vencePagoEnUtc: string;
   creadoEnUtc: string;
-  participantes: { lineaId: string; numeroLinea: number; nombre: string; nacimiento: string; tutorNombre: string | null; tutorNacimiento: string | null }[];
+  participantes: { lineaId: string; numeroLinea: number; nombre: string; nacimiento: string; tutorNombre: string | null; tutorNacimiento: string | null; numeroCliente?: string | null; cantidadPaquetes?: number }[];
+  versionBeneficiarios?: string;
 };
 
 const toSummary = (r: ApiSummary): AdminReservation => ({
@@ -93,8 +96,9 @@ export async function getReservationDetail(id: string): Promise<AdminReservation
     pricePerPerson: r.precioPorPersona,
     payDeadlineUtc: r.vencePagoEnUtc,
     createdUtc: r.creadoEnUtc,
+    beneficiariesVersion: r.versionBeneficiarios ?? null,
     participants: r.participantes
-      .map((p) => ({ laneId: p.lineaId, lane: p.numeroLinea, name: p.nombre, birth: p.nacimiento, tutorName: p.tutorNombre, tutorBirth: p.tutorNacimiento }))
+      .map((p) => ({ laneId: p.lineaId, lane: p.numeroLinea, name: p.nombre, birth: p.nacimiento, tutorName: p.tutorNombre, tutorBirth: p.tutorNacimiento, number: p.numeroCliente ?? null, quantity: p.cantidadPaquetes ?? 1 }))
       .sort((a, b) => a.lane - b.lane),
   };
 }
@@ -130,6 +134,7 @@ export function createCounterReservation(input: {
       nacimiento: p.birth,
       tutorNombre: p.tutorName.trim() || null,
       tutorNacimiento: p.tutorBirth || null,
+      cantidadPaquetes: qtyOf(p),
     })),
   });
 }

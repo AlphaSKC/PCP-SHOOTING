@@ -307,3 +307,52 @@
   word-break: break-word;
   min-width: 0;
 }
+
+/* Filtros de listas largas (Productos): selects en fila, conteo y paginación. */
+.filterBar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px)) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.filterInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  min-height: 44px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  padding: 16px 12px;
+}
+
+@media (max-width: 1023px) {
+  .filterBar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .filterInfo {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 767px) {
+  .filterBar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
