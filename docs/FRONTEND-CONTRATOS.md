@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## CARTAQ · contratación y pago · 11 dic 2026
+
+Backend preparado; [rutas, ejemplos, estados y configuración](CARTAQ-CONTRATACION.md). Plan anual $9,000 más inscripción única $3,000 en el alta. Cotizar beneficiario, crear contratación y reutilizar checkout Clip con `versionCartaq`; Recepción puede preparar, titular/tutor paga. Solo Sandbox. Cobro aplicado no equivale a socio activo: mostrar `PagadaPendienteActivacion` y periodo propuesto; mantener membresía vigente existente como fuente de beneficios. `Cartaq__Habilitada` solo en API, sin variables nuevas de Vercel. Integración de frontend pendiente de Thiago; documentación/activación y renovación vencida en OQ-02.
+
 ## Clip · Webhook de pagos · 10 dic 2026
 
 Backend implementado en `dev`: recepción persistente de notificaciones del checkout transparente y verificación asíncrona del pago desde servidor. [Contrato/configuración/prueba de entrega](CLIP-WEBHOOK.md). Sin cambios de frontend o variables de Vercel: conservar la consulta automática como respaldo. Nunca acreditar por el body de un webhook. Activación de WebhookEnabled/WebhookUrl en la sección efectiva de Clip, después de publicar API; intentos anteriores siguen con polling. No automatiza reembolsos o contracargos posteriores.

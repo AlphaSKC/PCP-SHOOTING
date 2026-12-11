@@ -18,6 +18,7 @@ public sealed class CrearPagoClip
 {
     public decimal? ImporteEsperado { get; set; }
     public Guid? VersionReserva { get; set; }
+    public Guid? VersionCartaq { get; set; }
     public EntornoClip Entorno { get; set; } = EntornoClip.Sandbox;
     public Guid IdOperacion { get; set; }
     [Required, RegularExpression(@"^[a-fA-F0-9-]{36}$")] public string CardToken { get; set; } = "";
@@ -30,7 +31,7 @@ public sealed record EstadoPagoClip(Guid Id, Guid? PaymentId, decimal Importe, s
 /// <summary>Conserva un intento durable y su entorno antes del único POST al proveedor.</summary>
 public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesPersistence tx,
     IHttpClientFactory clients, IOptions<ClipSandboxOptions> options, ClipSandboxService clip,
-    IEscriturasService escrituras, TimeProvider reloj, ISellosPaquetesService? sellos = null)
+    IEscriturasService escrituras, TimeProvider reloj, ISellosPaquetesService? sellos = null, IContratacionCartaqService? cartaq = null)
 {
     private void Habilitado()
     {
@@ -42,19 +43,21 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
     {
         Habilitado();
         if (datos.Entorno != options.Value.Environment) throw new OperacionException(409, "El entorno del checkout no coincide con el backend. Recarga la página antes de pagar.");
-        if (tipo is not ("pedidos" or "reservas") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
+        if (tipo is not ("pedidos" or "reservas" or "cartaq") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
             throw new OperacionException(400, "Destino, operación o token de Clip inválidos.");
         Validator.ValidateObject(datos, new ValidationContext(datos), true);
         var webhookToken = options.Value.WebhookEnabled ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant() : null;
         var contenidoHash = JsonSerializer.Serialize(new { datos.CardToken, datos.Email, datos.Telefono });
         if (datos.ImporteEsperado.HasValue || datos.VersionReserva.HasValue)
             contenidoHash += "|cotizacion:" + JsonSerializer.Serialize(new { datos.ImporteEsperado, datos.VersionReserva });
+        if(datos.VersionCartaq.HasValue)contenidoHash+="|cartaq:"+datos.VersionCartaq;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(contenidoHash)));
         var creado = await tx.EjecutarAsync(async () => {
             var anterior = await db.IntentosPagoClip.SingleOrDefaultAsync(i => i.Id == datos.IdOperacion, ct);
             if (anterior is not null) {
                 if (anterior.Entorno != options.Value.Environment || anterior.UsuarioId != usuario || anterior.PedidoId != (tipo == "pedidos" ? destino : (Guid?)null)
-                    || anterior.ReservaId != (tipo == "reservas" ? destino : (Guid?)null) || anterior.SolicitudHash != hash)
+                    || anterior.ReservaId != (tipo == "reservas" ? destino : (Guid?)null)
+                    || anterior.ContratacionCartaqId != (tipo == "cartaq" ? destino : (Guid?)null) || anterior.SolicitudHash != hash)
                     throw new OperacionException(409, "El IdOperacion ya pertenece a otro intento de pago.");
                 return false;
             }
@@ -77,7 +80,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 var pago = pedido.Pagos.SingleOrDefault(p => p.EsClip);
                 if (pago is null) db.Pagos.Add(new Pago { Id = Guid.NewGuid(), PedidoId = destino, Importe = total, EsClip = true });
                 else { if (pago.Estado != EstadoPago.Rechazado) throw new OperacionException(409, "Consulta el intento de Clip existente antes de volver a pagar."); pago.Estado = EstadoPago.Pendiente; pago.ReferenciaExterna = null; }
-            } else {
+            } else if(tipo=="reservas") {
                 var reserva = await db.ReservasWeb.Include(r => r.Pagos).Include(r => r.Participantes)
                     .SingleOrDefaultAsync(r => r.Id == destino && r.UsuarioId == usuario, ct) ?? throw new OperacionException(404, "Reserva inexistente.");
                 if (reserva.PagoConfirmadoEnUtc != null || reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime || reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente)
@@ -94,12 +97,14 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 else { pago.Estado = EstadoPago.Pendiente; pago.ReferenciaExterna = null; pago.CreadoEnUtc = reloj.GetUtcNow().UtcDateTime;
                     pago.EsPrueba = options.Value.Environment == EntornoClip.Sandbox; pago.AcreditaSellosPaquetes = acreditaSellos; }
             }
+            else total=await (cartaq??throw new OperacionException(503,"Contratación CARTAQ no disponible.")).PrepararPagoAsync(usuario,destino,options.Value.Environment,datos.ImporteEsperado,datos.VersionCartaq,ct);
             if (total <= 0) throw new OperacionException(409, "El importe no es válido.");
-            if (await db.IntentosPagoClip.AnyAsync(i => (tipo == "pedidos" ? i.PedidoId == destino : i.ReservaId == destino) && i.Estado != EstadoIntentoClip.Rechazado, ct))
+            if (await db.IntentosPagoClip.AnyAsync(i => (tipo == "pedidos" ? i.PedidoId == destino : tipo=="reservas" ? i.ReservaId == destino : i.ContratacionCartaqId==destino) && i.Estado != EstadoIntentoClip.Rechazado, ct))
                 throw new OperacionException(409, "Existe un intento de Clip; consulta su resultado antes de volver a pagar.");
             db.IntentosPagoClip.Add(new IntentoPagoClip { Id = datos.IdOperacion, UsuarioId = usuario,
                 Entorno = options.Value.Environment,
                 WebhookTokenHash = webhookToken == null ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(webhookToken))),
+                ContratacionCartaqId=tipo=="cartaq" ? destino : null,
                 PedidoId = tipo == "pedidos" ? destino : null, ReservaId = tipo == "reservas" ? destino : null,
                 Importe = total, SolicitudHash = hash, CreadoEnUtc = reloj.GetUtcNow().UtcDateTime });
             return true;
@@ -148,8 +153,8 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
     public async Task<EstadoPagoClip?> ActualAsync(Guid usuario, string tipo, Guid destino, CancellationToken ct)
     {
         Habilitado();
-        if (tipo is not ("pedidos" or "reservas")) throw new OperacionException(404, "Destino inexistente.");
-        var intento = await db.IntentosPagoClip.AsNoTracking().Where(i => i.UsuarioId == usuario && (tipo == "pedidos" ? i.PedidoId == destino : i.ReservaId == destino))
+        if (tipo is not ("pedidos" or "reservas" or "cartaq")) throw new OperacionException(404, "Destino inexistente.");
+        var intento = await db.IntentosPagoClip.AsNoTracking().Where(i => i.UsuarioId == usuario && (tipo == "pedidos" ? i.PedidoId == destino : tipo=="reservas" ? i.ReservaId == destino : i.ContratacionCartaqId==destino))
             .OrderByDescending(i => i.Estado != EstadoIntentoClip.Rechazado).ThenByDescending(i => i.CreadoEnUtc).ThenByDescending(i => i.Id).FirstOrDefaultAsync(ct);
         return intento is null ? null : await ConsultarAsync(usuario, intento.Id, false, ct);
     }
@@ -188,7 +193,10 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     : remoto.Estado is "refunded" or "approved" ? EstadoIntentoClip.Revision : EstadoIntentoClip.Pendiente;
                 actual.Codigo = remoto.Codigo; actual.AutenticacionUrl = remoto.AutenticacionUrl;
             }
-            if (actual.ReservaId.HasValue) {
+            if(actual.ContratacionCartaqId.HasValue) {
+                var confirmado=await (cartaq??throw new OperacionException(503,"Contratación CARTAQ no disponible.")).ActualizarPagoAsync(actual.ContratacionCartaqId.Value,remoto.Id,actual.Estado==EstadoIntentoClip.Aprobado,actual.Estado==EstadoIntentoClip.Rechazado,remoto.AprobadoEnUtc,ct);
+                if(confirmado.HasValue) { actual.AplicadoEnUtc=confirmado;actual.AutenticacionUrl=null; }
+            } else if (actual.ReservaId.HasValue) {
                 var pago = await db.PagosReserva.SingleAsync(p => p.ReservaId == actual.ReservaId && p.EsClip, ct);
                 pago.ReferenciaExterna = "clip:" + remoto.Id;
                 if (actual.Estado == EstadoIntentoClip.Aprobado) {

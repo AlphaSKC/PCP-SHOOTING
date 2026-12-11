@@ -4,6 +4,8 @@ Fuente: preguntas de `Cuestionario_Definiciones_PCP_Shooting_Parte2.pdf` (cinco 
 
 ## CARTAQ · OQ-02 / F12
 
+**Implementación del 11 dic:** [contratación/pago Sandbox](CARTAQ-CONTRATACION.md) con los importes definidos; no activa beneficios hasta resolver revisión documental. La frase histórica «sin implementación» de la actualización del 10 dic describe el momento de recepción del PDF, no el estado actual. OQ-02 del roadmap enumera exclusivamente las respuestas restantes.
+
 ### Actualización · CARTAQ INTRO.pdf recibido el 10 dic 2026
 
 Revisión visual de la guía de cuatro páginas compartida por Kevin. Página 2, «Cuotas de membresía»: **inscripción $3,000 MXN, pago único; anualidad $9,000 MXN, pago anual**. La suma de ambos conceptos para el alta inicial es $12,000 MXN; una renovación ordinaria solo contempla la anualidad de $9,000. No se implementaron plan, cobro ni activación por recibir el documento. Los importes y el documento intro dejan de ser información faltante.

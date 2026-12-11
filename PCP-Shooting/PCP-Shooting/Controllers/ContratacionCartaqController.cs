@@ -1,0 +1,26 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using PCP_Shooting.Domain.Interfaces;
+using PCP_Shooting.Domain.Models;
+namespace PCP_Shooting.Controllers;
+
+[ApiController, Route("api/cartaq"), Authorize(Policy = "PerfilActivo")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class ContratacionCartaqController(IContratacionCartaqService cartaq) : ControllerBase
+{
+    private Guid Actor => Guid.Parse(User.FindFirstValue("sub")!);
+    [HttpGet("plan"), AllowAnonymous] public PlanCartaqConsulta Plan() => cartaq.Plan();
+    [HttpGet("cotizacion/{persona:guid}")] public Task<CotizacionCartaqConsulta> Cotizar(Guid persona, CancellationToken ct) => cartaq.CotizarAsync(Actor, persona, false, ct);
+    [HttpPost("contrataciones")] public Task<ContratacionCartaqConsulta> Crear(CrearContratacionCartaq datos, CancellationToken ct) => cartaq.CrearAsync(Actor, datos, false, ct);
+    [HttpGet("contrataciones/{id:guid}")] public Task<ContratacionCartaqConsulta> Consultar(Guid id, CancellationToken ct) => cartaq.ConsultarAsync(Actor, id, false, ct);
+    [HttpGet("contrataciones")] public Task<PaginaConsulta<ContratacionCartaqConsulta>> Listar([FromQuery] FiltroPagina filtro, CancellationToken ct) => cartaq.ListarAsync(Actor, null, false, filtro, ct);
+    [HttpGet("/api/administracion/cartaq/cotizacion/{persona:guid}"), Authorize(Policy = "OperacionReservas")]
+    public Task<CotizacionCartaqConsulta> CotizarAsistida(Guid persona, CancellationToken ct) => cartaq.CotizarAsync(Actor, persona, true, ct);
+    [HttpPost("/api/administracion/cartaq/contrataciones"), Authorize(Policy = "OperacionReservas")]
+    public Task<ContratacionCartaqConsulta> CrearAsistida(CrearContratacionCartaq datos, CancellationToken ct) => cartaq.CrearAsync(Actor, datos, true, ct);
+    [HttpGet("/api/administracion/cartaq/contrataciones/{id:guid}"), Authorize(Policy = "OperacionReservas")]
+    public Task<ContratacionCartaqConsulta> ConsultarAsistida(Guid id, CancellationToken ct) => cartaq.ConsultarAsync(Actor, id, true, ct);
+    [HttpGet("/api/administracion/cartaq/clientes/{persona:guid}/contrataciones"), Authorize(Policy = "OperacionReservas")]
+    public Task<PaginaConsulta<ContratacionCartaqConsulta>> Historial(Guid persona, [FromQuery] FiltroPagina filtro, CancellationToken ct) => cartaq.ListarAsync(Actor, persona, true, filtro, ct);
+}
