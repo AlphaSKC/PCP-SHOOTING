@@ -51,3 +51,17 @@ export function Pagination({ page, totalPages, onChange, label = 'Paginación' }
     </nav>
   );
 }
+
+/**
+ * Pie de una lista paginada en el cliente: «1–3 de 12» a la izquierda y las páginas a la derecha.
+ * Se usa con `usePaged` (ficha del cliente, perfil, tarjetas). No se muestra si cabe en una página.
+ */
+export function ListPager({ page, totalPages, onChange, range, label }: Props & { range: string }) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className={styles.footer}>
+      <span className={styles.range}>{range}</span>
+      <Pagination page={page} totalPages={totalPages} onChange={onChange} label={label} />
+    </div>
+  );
+}

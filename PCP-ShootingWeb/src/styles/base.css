@@ -84,6 +84,18 @@ button {
   padding-inline: var(--gutter);
 }
 
+/* Contenedor a todo el ancho (tienda en computadora): sin el máximo de 1280 px. */
+.container-fluid {
+  width: 100%;
+  padding-inline: var(--gutter);
+}
+
+@media (min-width: 1024px) {
+  .container-fluid {
+    padding-inline: clamp(32px, 3vw, 56px);
+  }
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px;

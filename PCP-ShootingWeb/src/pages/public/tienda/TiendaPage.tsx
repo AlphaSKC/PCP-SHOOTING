@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, ButtonLink, CtaBanner, EmptyState, PageHero } from '@/components/ui';
 import { IconArrowRight, IconBadge, IconLock, IconPin } from '@/components/icons/icons';
-import { ONLINE_PAYMENT, getProducts } from '@/features/tienda/api';
+import { ONLINE_PAYMENT, getProducts, newestFirst } from '@/features/tienda/api';
 import { getStoreCategories, rootsOf } from '@/features/tienda/categoriasApi';
 import { usePortadaSide } from '@/features/portadas/api';
 import { CategoryCircles, CategoryCirclesSkeleton } from '@/features/tienda/components/CategoryCircles';
@@ -37,10 +37,10 @@ export default function TiendaPage() {
   // F28: en la portada solo las categorías principales.
   const roots = useMemo(() => (allCategories ? rootsOf(allCategories) : []), [allCategories]);
 
-  // «Novedades»: 10 productos mezclando categorías (uno de cada una por turno), en el orden de la API.
-  // La API aún no da fecha de alta (F33); cuando la dé, se ordenará por la más reciente.
+  // «Novedades»: 10 productos mezclando categorías (uno de cada una por turno), los más recientes primero (F33 `creadoEnUtc`).
+  // Cada categoría entra con su alta más reciente; la que tenga el producto más nuevo va primero. Sin fecha → al final.
   const latest = useMemo(() => {
-    const list = [...(products ?? [])].sort((a, b) => a.featured - b.featured);
+    const list = [...(products ?? [])].sort(newestFirst);
     const groups = new Map<string, typeof list>();
     for (const p of list) {
       const key = p.storeCategory?.parent?.id ?? p.storeCategory?.id ?? 'sin-categoria';
@@ -70,6 +70,7 @@ export default function TiendaPage() {
         lead="Rifles, municiones, accesorios y ropa oficial PCP. Compra en línea y recoge en el club."
         hideAsideOnMobile
         hideChildrenOnMobile
+        fluid
         aside={
           sideImage ? (
             <div className={styles.heroPhoto}>
@@ -102,7 +103,7 @@ export default function TiendaPage() {
         ))}
       </ul>
 
-      <div className={`container ${styles.main}`}>
+      <div className={`container-fluid ${styles.main}`}>
         {catsLoading && allCategories === undefined ? <CategoryCirclesSkeleton /> : roots.length > 0 && <CategoryCircles categories={roots} />}
 
         {loadingProducts ? (

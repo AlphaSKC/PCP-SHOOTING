@@ -15,6 +15,7 @@ import {
   type ProductImage,
 } from './productosApi';
 import styles from './ProductGalleryEditor.module.css';
+import { confirmDialog } from '@/lib/confirm';
 
 type Pending = { key: string; file: File; preview: string; op: string; failed: boolean };
 
@@ -130,8 +131,9 @@ export function ProductGalleryEditor({ productId, name, images, onChanged }: { p
     [next[i], next[j]] = [next[j]!, next[i]!];
     void reorder(next);
   };
-  const remove = (img: ProductImage) => {
-    if (!window.confirm('¿Quitar esta foto del producto?')) return;
+  const remove = async (img: ProductImage) => {
+    const ok = await confirmDialog({ title: '¿Quitar esta foto?', message: 'Deja de verse en la tienda. Puedes volver a subirla después.', confirmLabel: 'Quitar foto', tone: 'danger' });
+    if (!ok) return;
     void run(() => removeProductImage(productId, img.id), 'No pudimos quitar la foto.');
   };
 

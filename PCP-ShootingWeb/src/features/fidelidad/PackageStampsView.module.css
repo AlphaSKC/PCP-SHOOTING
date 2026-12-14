@@ -112,3 +112,16 @@
 .pager nav {
   margin: 0;
 }
+
+/* Ficha: generar premios con sellos ya acreditados. */
+.generate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.generate > p {
+  flex: 1 1 280px;
+}

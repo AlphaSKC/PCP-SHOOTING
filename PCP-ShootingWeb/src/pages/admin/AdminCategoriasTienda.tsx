@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, ButtonLink, EmptyState, FormAlert, Photo, SelectField, StatusBadge, Switch, TextareaField, TextField } from '@/components/ui';
-import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons/icons';
-import { revealEditor } from '@/features/admin/scroll';
-import { Panel, Section, Split, UploadDrop } from '@/features/admin/ui';
+import { Button, DataTable, EmptyState, FormAlert, Photo, SelectField, StatusBadge, Switch, TextareaField, TextField, type Column } from '@/components/ui';
+import { IconChevronLeft, IconChevronRight, IconEye, IconPencil, IconPlus, IconTrash } from '@/components/icons/icons';
+import { AdminDrawer, IconAction, RowActions, UploadDrop } from '@/features/admin/ui';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
 import {
   CATEGORY_IMAGE_ACCEPT,
   CATEGORY_IMAGE_MAX_BYTES,
@@ -22,7 +23,6 @@ import {
 } from '@/features/tienda/categoriasApi';
 import { CategoryCirclePreview } from '@/features/tienda/components/CategoryCircles';
 import { ApiError } from '@/lib/api';
-import { cx } from '@/lib/format';
 import styles from './AdminShared.module.css';
 import own from './AdminMarcasApi.module.css';
 import local from './AdminCategoriasTienda.module.css';
@@ -45,6 +45,10 @@ export function AdminCategoriasTienda() {
   const [imageFailed, setImageFailed] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
+  /** Panel lateral: «ver» o «editar». Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -64,21 +68,39 @@ export function AdminCategoriasTienda() {
   }, []);
 
   useEffect(() => {
-    void load().then((r) => {
-      if (r?.[0]) setEdit((d) => d ?? r[0]!);
-    });
+    void load();
   }, [load]);
 
   const preview = file?.preview;
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
+  function view(c: AdminStoreCategory) {
+    setViewId(c.id);
+    setMsg(null);
+    setMode('ver');
+  }
+
   function open(c: AdminStoreCategory, isNew = false) {
     setEdit(c);
+    setBaseline(JSON.stringify(c));
     setSlugTouched(!isNew);
     setFile(null);
     setImageFailed(false);
     setMsg(null);
-    revealEditor();
+    setViewId(null);
+    setMode('editar');
+  }
+
+  async function closeDrawer() {
+    if (mode === 'editar' && edit && (JSON.stringify(edit) !== baseline || file)) {
+      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: 'Hay cambios sin guardar en esta categoría.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
+      if (!ok) return;
+    }
+    setMode(null);
+    setViewId(null);
+    setEdit(null);
+    setFile(null);
+    setMsg(null);
   }
 
   function pick(files: File[]) {
@@ -112,7 +134,9 @@ export function AdminCategoriasTienda() {
         }
       }
       const fresh = await load();
-      setEdit(fresh?.find((c) => c.id === saved.id) ?? saved);
+      const cur = fresh?.find((c) => c.id === saved.id) ?? saved;
+      setEdit(cur);
+      setBaseline(JSON.stringify(cur));
       setSlugTouched(true);
       setMsg({ tone: 'success', text: saved.active ? `Categoría «${saved.name}» guardada. Ya aparece en la tienda.` : `Categoría «${saved.name}» guardada (oculta en la tienda).` });
     } catch (e) {
@@ -127,21 +151,27 @@ export function AdminCategoriasTienda() {
     }
   }
 
-  async function onDelete() {
-    if (!edit?.id) return;
-    if (!window.confirm(`¿Eliminar la categoría «${edit.name}»? No se puede deshacer.`)) return;
+  /** Solo sin productos ni tipos dentro (la API lo vuelve a validar). */
+  async function onDelete(c: AdminStoreCategory) {
+    const ok = await confirmDialog({
+      title: `¿Borrar la categoría «${c.name}»?`,
+      message: 'Desaparece de la tienda. Esta acción no se puede deshacer.',
+      confirmLabel: 'Sí, borrar',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setBusy(true);
-    setMsg(null);
     try {
-      await deleteCategory(edit.id);
-      const fresh = await load();
-      setEdit(fresh?.[0] ?? null);
-      setMsg({ tone: 'success', text: 'Categoría eliminada.' });
+      await deleteCategory(c.id);
+      toast.success(`Categoría «${c.name}» borrada.`);
+      if (edit?.id === c.id || viewId === c.id) {
+        setMode(null);
+        setViewId(null);
+        setEdit(null);
+      }
+      await load();
     } catch (e) {
-      setMsg({
-        tone: 'error',
-        text: e instanceof ApiError && e.status === 409 ? 'Tiene productos asignados: muévelos a otra categoría o desactívala con «Visible en la tienda».' : errorText(e, 'No pudimos eliminar la categoría.'),
-      });
+      toast.error(e instanceof ApiError && e.status === 409 ? 'Tiene productos asignados: muévelos a otra categoría o desactívala con «Visible en la tienda».' : errorText(e, 'No pudimos borrar la categoría.'));
     } finally {
       setBusy(false);
     }
@@ -187,60 +217,184 @@ export function AdminCategoriasTienda() {
   const editParent = parentOf(edit);
   const editHasChildren = Boolean(edit?.id && childrenOf(list, edit.id).length);
   const image = file?.preview ?? edit?.imageUrl ?? null;
+  const viewed = viewId ? (list.find((c) => c.id === viewId) ?? null) : null;
+  const deletable = (c: AdminStoreCategory) => c.count === 0 && childrenOf(list, c.id).length === 0;
+  const cols: Column<AdminStoreCategory>[] = [
+    {
+      key: 'name',
+      header: 'Categoría',
+      primary: true,
+      render: (c) => {
+        const parent = parentOf(c);
+        const kids = childrenOf(list, c.id).length;
+        return (
+          <span className={`${styles.prodCell} ${parent ? local.childCell : ''}`}>
+            <span className={styles.thumb}>
+              <Photo src={c.imageUrl} alt={c.name} />
+            </span>
+            <span className={styles.stack}>
+              <strong>{parent ? `↳ ${c.name}` : c.name}</strong>
+              <span>{parent ? `Tipo de ${parent.name}` : kids ? `${kids} tipo${kids === 1 ? '' : 's'}` : 'Categoría principal'}</span>
+            </span>
+          </span>
+        );
+      },
+    },
+    { key: 'url', header: 'Dirección', hideOnMobile: true, render: (c) => categoryUrl(list, c) },
+    { key: 'count', header: 'Productos', render: (c) => c.count },
+    { key: 'state', header: 'Estado', render: (c) => <StatusBadge status={c.visible ? 'publicado' : 'pausado'} /> },
+    {
+      key: 'order',
+      header: 'Orden',
+      render: (c) => {
+        const sib = siblingsOf(c);
+        const i = sib.findIndex((x) => x.id === c.id);
+        return (
+          <span className={own.order} onClick={(e) => e.stopPropagation()}>
+            <Button variant="secondary" aria-label={`Subir ${c.name}`} disabled={busy || i === 0} onClick={() => void move(sib, i, -1)}>
+              <IconChevronLeft size={16} className={own.up} />
+            </Button>
+            <Button variant="secondary" aria-label={`Bajar ${c.name}`} disabled={busy || i === sib.length - 1} onClick={() => void move(sib, i, 1)}>
+              <IconChevronRight size={16} className={own.up} />
+            </Button>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
+      render: (c) => (
+        <RowActions>
+          <IconAction label={`Ver ${c.name}`} icon={<IconEye size={18} />} onClick={() => view(c)} />
+          <IconAction label={`Editar ${c.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(c)} />
+          {!c.parentId && <IconAction label={`Agregar tipo dentro de ${c.name}`} icon={<IconPlus size={18} />} onClick={() => open(emptyCategory(nextOrder(c.id), c.id), true)} />}
+          {deletable(c) && <IconAction label={`Borrar ${c.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void onDelete(c)} />}
+        </RowActions>
+      ),
+    },
+  ];
 
   return (
-    <Split
-      asideWidth={420}
-      main={
-        <Section
-          title="Categorías de la tienda"
-          actions={<Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyCategory(nextOrder(null)), true)}>Nueva categoría</Button>}
-        >
+    <>
+      <div className={styles.toolbar}>
+        <div>
           <p className={styles.muted}>
             Las <strong>categorías principales</strong> son los botones de la tienda, en este orden. Dentro de cada una puedes crear <strong>tipos</strong> (ej. Munición › Pellets, Slugs). Al entrar se ven los tipos, luego las marcas de sus productos. Un producto va en una categoría sin tipos o en un tipo; asígnalo en la pestaña «Tienda».
           </p>
-          {status === 'loading' ? (
-            <p className={styles.muted}>Cargando categorías…</p>
-          ) : list.length === 0 ? (
-            <p className={styles.muted}>Aún no hay categorías. Crea la primera con «Nueva categoría» (por ejemplo Rifles o Municiones).</p>
-          ) : (
-            <ul className={styles.list}>
-              {tree.map((c) => {
-                const sib = siblingsOf(c);
-                const i = sib.findIndex((x) => x.id === c.id);
-                const parent = parentOf(c);
-                return (
-                <li key={c.id} className={cx(own.row, c.id === edit?.id && own.rowSelected, parent && local.childRow)}>
-                  <button type="button" className={own.rowMain} onClick={() => open(c)}>
-                    <span className={styles.thumb}><Photo src={c.imageUrl} alt={c.name} /></span>
-                    <span className={styles.stack}>
-                      <strong>{c.name}</strong>
-                      <span>
-                        {parent ? `Tipo de ${parent.name} · ` : childrenOf(list, c.id).length ? `${childrenOf(list, c.id).length} tipo${childrenOf(list, c.id).length === 1 ? '' : 's'} · ` : ''}
-                        {categoryUrl(list, c)} · {c.count} producto{c.count === 1 ? '' : 's'}
-                      </span>
-                    </span>
-                  </button>
-                  <StatusBadge status={c.visible ? 'publicado' : 'pausado'} />
-                  <span className={own.order}>
-                    <Button variant="secondary" aria-label={`Subir ${c.name}`} disabled={busy || i === 0} onClick={() => void move(sib, i, -1)}>
-                      <IconChevronLeft size={16} className={own.up} />
-                    </Button>
-                    <Button variant="secondary" aria-label={`Bajar ${c.name}`} disabled={busy || i === sib.length - 1} onClick={() => void move(sib, i, 1)}>
-                      <IconChevronRight size={16} className={own.up} />
-                    </Button>
-                  </span>
-                </li>
-                );
-              })}
-            </ul>
-          )}
-        </Section>
-      }
-      aside={
-        edit && (
-          <Panel title={edit.id ? (edit.parentId ? 'Editar tipo' : 'Editar categoría') : edit.parentId ? `Nuevo tipo en ${editParent?.name ?? ''}` : 'Nueva categoría'} id="editor">
-            <span className={styles.muted}>Así se verá el círculo en la tienda («¿Qué estás comprando?»). Usa una foto cuadrada; se recorta en círculo.</span>
+        </div>
+        <Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyCategory(nextOrder(null)), true)}>
+          Nueva categoría
+        </Button>
+      </div>
+      <div className={styles.tableCard}>
+        <DataTable
+          caption="Categorías de la tienda"
+          columns={cols}
+          rows={tree}
+          rowKey={(c) => c.id}
+          onRowClick={view}
+          selectedKey={mode ? (viewId ?? edit?.id ?? undefined) : undefined}
+          empty={<p className={styles.empty}>{status === 'loading' ? 'Cargando categorías…' : 'Aún no hay categorías. Crea la primera con «Nueva categoría» (por ejemplo Rifles o Municiones).'}</p>}
+        />
+      </div>
+
+      <AdminDrawer
+        open={mode === 'ver' && Boolean(viewed)}
+        eyebrow={viewed?.parentId ? 'Ver tipo' : 'Ver categoría'}
+        title={viewed?.name ?? ''}
+        resetKey={`ver-${viewId}`}
+        onClose={() => void closeDrawer()}
+        headerActions={
+          viewed && (
+            <RowActions>
+              <IconAction label="Ver en la tienda" icon={<IconEye size={18} />} href={categoryUrl(list, viewed)} external />
+              {deletable(viewed) && <IconAction label={`Borrar ${viewed.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void onDelete(viewed)} />}
+            </RowActions>
+          )
+        }
+        footer={
+          viewed && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button iconStart={<IconPencil size={16} />} onClick={() => open(viewed)}>
+                Editar
+              </Button>
+            </>
+          )
+        }
+      >
+        {viewed && (
+          <>
+            <div className={styles.drawerHeadRow}>
+              <StatusBadge status={viewed.visible ? 'publicado' : 'pausado'} />
+            </div>
+            <div className={local.tilePreview} aria-hidden="true">
+              <CategoryCirclePreview name={viewed.name} imageUrl={viewed.imageUrl} />
+            </div>
+            <dl className={styles.facts}>
+              <div>
+                <dt>Dirección</dt>
+                <dd>{categoryUrl(list, viewed)}</dd>
+              </div>
+              <div>
+                <dt>Productos</dt>
+                <dd>{viewed.count}</dd>
+              </div>
+              <div>
+                <dt>Pertenece a</dt>
+                <dd>{parentOf(viewed)?.name ?? 'Categoría principal'}</dd>
+              </div>
+              {!viewed.parentId && (
+                <div>
+                  <dt>Tipos dentro</dt>
+                  <dd>{childrenOf(list, viewed.id).map((x) => x.name).join(', ') || 'Ninguno'}</dd>
+                </div>
+              )}
+            </dl>
+            {viewed.description && <p className={styles.preLine}>{viewed.description}</p>}
+            {!deletable(viewed) && (
+              <p className={styles.muted}>
+                {childrenOf(list, viewed.id).length ? 'Tiene tipos dentro: para borrarla, primero borra o mueve sus tipos.' : `Tiene ${viewed.count} producto${viewed.count === 1 ? '' : 's'}: para quitarla de la tienda apaga «Visible en la tienda».`}
+              </p>
+            )}
+          </>
+        )}
+      </AdminDrawer>
+
+      <AdminDrawer
+        open={mode === 'editar' && Boolean(edit)}
+        eyebrow={edit?.id ? (edit.parentId ? 'Editar tipo' : 'Editar categoría') : edit?.parentId ? `Nuevo tipo en ${editParent?.name ?? ''}` : 'Nueva categoría'}
+        title={edit?.name.trim() || (edit?.id ? 'Categoría' : edit?.parentId ? 'Nuevo tipo' : 'Nueva categoría')}
+        resetKey={`editar-${edit?.id ?? 'nueva'}-${edit?.parentId ?? ''}`}
+        onClose={() => void closeDrawer()}
+        headerActions={
+          edit?.id && (
+            <RowActions>
+              <IconAction label="Ver en la tienda" icon={<IconEye size={18} />} href={categoryUrl(list, edit)} external />
+              {deletable(edit) && <IconAction label={`Borrar ${edit.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void onDelete(edit)} />}
+            </RowActions>
+          )
+        }
+        footer={
+          edit && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button loading={busy} onClick={() => void onSave()}>
+                {edit.id ? 'Guardar categoría' : 'Crear categoría'}
+              </Button>
+            </>
+          )
+        }
+      >
+        {edit && (
+          <>
+            <span className={styles.muted}>Así se verá el círculo en la tienda («¿Qué estás buscando?»). Usa una foto cuadrada; se recorta en círculo.</span>
             <div className={local.tilePreview} aria-hidden="true">
               <CategoryCirclePreview name={edit.name || 'Nombre'} imageUrl={image} />
             </div>
@@ -293,33 +447,14 @@ export function AdminCategoriasTienda() {
               <FormAlert inline>Esta foto todavía NO está guardada: es solo una vista previa. Pulsa «Guardar categoría» para reintentar.</FormAlert>
             )}
             <Switch label="Visible en la tienda" showLabel checked={edit.active} onChange={(active) => setEdit((d) => d && { ...d, active })} />
-            <Button size="lg" fullWidth loading={busy} onClick={() => void onSave()}>
-              {edit.id ? 'Guardar categoría' : 'Crear categoría'}
-            </Button>
-            {edit.id && (
-              <>
-                {!edit.parentId && (
-                  <Button variant="secondary" fullWidth iconStart={<IconPlus size={16} />} disabled={busy} onClick={() => open(emptyCategory(nextOrder(edit.id), edit.id), true)}>
-                    Agregar tipo dentro de «{edit.name}»
-                  </Button>
-                )}
-                <ButtonLink to={categoryUrl(list, edit)} variant="secondary" fullWidth>
-                  Ver en la tienda
-                </ButtonLink>
-                {editHasChildren ? (
-                  <p className={styles.muted}>Tiene tipos dentro: para eliminarla, primero elimina o mueve sus tipos.</p>
-                ) : edit.count === 0 ? (
-                  <Button variant="text" disabled={busy} onClick={() => void onDelete()}>
-                    Eliminar categoría
-                  </Button>
-                ) : (
-                  <p className={styles.muted}>Tiene {edit.count} producto{edit.count === 1 ? '' : 's'}: para quitarla de la tienda apaga «Visible en la tienda».</p>
-                )}
-              </>
+            {edit.id && !edit.parentId && (
+              <Button variant="secondary" fullWidth iconStart={<IconPlus size={16} />} disabled={busy} onClick={() => open(emptyCategory(nextOrder(edit.id), edit.id), true)}>
+                Agregar tipo dentro de «{edit.name}»
+              </Button>
             )}
-          </Panel>
-        )
-      }
-    />
+          </>
+        )}
+      </AdminDrawer>
+    </>
   );
 }

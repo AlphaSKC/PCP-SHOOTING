@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { RichTextEditor } from '@/features/admin/RichTextEditor';
 import { DeleteProductButton } from '@/features/admin/DeleteProductButton';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
@@ -256,13 +257,13 @@ export default function AdminAlimentosApi({ tabs }: { tabs?: ReactNode }) {
                     />
                     <TextareaField label="Descripción (opcional)" rows={2} maxLength={1000} value={draft.description} onChange={(e) => setDraft((d) => d && { ...d, description: e.target.value })} />
                     <TextField label="Precio (MXN)" inputMode="decimal" placeholder="45" value={draft.price} onChange={(e) => setDraft((d) => d && { ...d, price: e.target.value })} />
-                    <TextareaField
+                    <RichTextEditor
                       label="Notas (opcional)"
-                      hint="Tamaño, ingredientes, alérgenos… Usa - para listas y **negritas**."
-                      rows={3}
+                      hint="Tamaño, ingredientes, alérgenos…"
+                      minHeight={110}
                       maxLength={4000}
                       value={draft.notes}
-                      onChange={(e) => setDraft((d) => d && { ...d, notes: e.target.value })}
+                      onChange={(notes) => setDraft((d) => d && { ...d, notes })}
                     />
                     <Button size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null} onClick={() => void onSave()}>
                       {draft.id ? 'Guardar cambios' : 'Crear producto'}

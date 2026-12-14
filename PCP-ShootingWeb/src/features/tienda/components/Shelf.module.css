@@ -87,6 +87,7 @@
 }
 
 .item {
+  /* Carrusel: cuántas tarjetas se ven depende del ancho (3 → 4 → 5 → 6). */
   flex: 0 0 calc((100% - 32px) / 3);
   scroll-snap-align: start;
   min-width: 0;
@@ -175,6 +176,24 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-align: center;
+}
+
+@media (min-width: 1280px) {
+  .item {
+    flex-basis: calc((100% - 48px) / 4);
+  }
+}
+
+@media (min-width: 1600px) {
+  .item {
+    flex-basis: calc((100% - 64px) / 5);
+  }
+}
+
+@media (min-width: 2000px) {
+  .item {
+    flex-basis: calc((100% - 80px) / 6);
+  }
 }
 
 @media (max-width: 1023px) {

@@ -12,7 +12,7 @@ export { KpiCard, KpiGrid } from './KpiCard';
 export { LineMap, type ShootingLine } from './LineMap';
 export { MobileActionBar } from './MobileActionBar';
 export { PageHero } from './PageHero';
-export { Pagination } from './Pagination';
+export { ListPager, Pagination } from './Pagination';
 export { Photo } from './Photo';
 export { ProductCard, ProductGrid, type ProductCardData } from './ProductCard';
 export { Skeleton, ProductCardSkeleton, ProductGridSkeleton, CategoryTilesSkeleton, ProductDetailSkeleton, CategoryPageSkeleton, MenuSkeleton, RifleListSkeleton } from './Skeleton';

@@ -23,6 +23,9 @@ const opensDrawer = () => window.matchMedia('(min-width: 768px)').matches;
  */
 const ACCOUNT_PATHS = ['/login', '/registro', '/recuperar', '/perfil'];
 
+/** Páginas de la tienda a todo el ancho (portada, catálogo y categorías): el header se alinea con ellas. Ficha, carrito, pago y pedido no. */
+const isWideStore = (path: string) => /^\/tienda(\/|$)/.test(path) && !/^\/tienda\/(producto|carrito|checkout|pedido)(\/|$)/.test(path);
+
 export function SiteHeader({ cartCount, menuOpen, onOpenMenu, onOpenCart }: Props) {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -30,7 +33,7 @@ export function SiteHeader({ cartCount, menuOpen, onOpenMenu, onOpenCart }: Prop
 
   return (
     <header className={styles.header}>
-      <div className={`container ${styles.inner}`}>
+      <div className={`${isWideStore(pathname) ? 'container-fluid' : 'container'} ${styles.inner}`}>
         <div className={styles.start}>
           <button
             type="button"

@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { Button, ButtonLink, EmptyState, FormAlert, Photo, SelectField, StatusBadge, Switch, TextareaField, TextField, type BadgeTone } from '@/components/ui';
-import { IconPlus } from '@/components/icons/icons';
+import { Button, ButtonLink, DataTable, EmptyState, FormAlert, ListPager, Photo, SelectField, StatusBadge, Switch, TextareaField, TextField, type BadgeTone, type Column } from '@/components/ui';
+import { IconClose, IconEye, IconPencil, IconPlus } from '@/components/icons/icons';
+import { Markdown } from '@/features/blog/Markdown';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
+import { usePaged } from '@/lib/usePaged';
 import {
   CATEGORY_OPTIONS,
   clubDateTimeToIso,
@@ -18,11 +22,9 @@ import {
   uploadPostCover,
 } from '@/features/admin/blogApi';
 import { when } from '@/features/admin/format';
-import { revealEditor } from '@/features/admin/scroll';
-import { AdminBody, Panel, SegmentedTabs, Section, Split, UploadDrop } from '@/features/admin/ui';
-import { Markdown } from '@/features/blog/Markdown';
+import { AdminBody, AdminDrawer, IconAction, RowActions, SegmentedTabs, UploadDrop } from '@/features/admin/ui';
+import { RichTextEditor } from '@/features/admin/RichTextEditor';
 import { ApiError } from '@/lib/api';
-import { cx } from '@/lib/format';
 import { AdminAvisosApi } from '@/features/avisos/AdminAvisosApi';
 import { AdminMarcasApi } from './AdminMarcasApi';
 import { AdminGaleria } from '@/features/galeria/AdminGaleria';
@@ -42,17 +44,20 @@ function BlogEditor() {
   const [loadError, setLoadError] = useState('');
   const [post, setPost] = useState<PostDraft | null>(null);
   const [slugTouched, setSlugTouched] = useState(true);
-  const [preview, setPreview] = useState(false);
   const [scheduleAt, setScheduleAt] = useState('');
   const [msg, setMsg] = useState<Msg>(null);
   const [saving, setSaving] = useState<PostState | null>(null);
+  /** Panel lateral: «ver» (solo consulta) o «editar». Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState('');
+  const paged = usePaged(posts, 10);
   // Portada en curso: se conserva archivo + operación para reintentar el mismo envío (F16).
   const [cover, setCover] = useState<{ file: File; preview: string; op: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [coverMsg, setCoverMsg] = useState<Msg>(null);
   const coverPreview = cover?.preview;
   useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -68,29 +73,62 @@ function BlogEditor() {
   }, []);
 
   useEffect(() => {
-    void load().then((list) => {
-      if (list?.[0]) setPost((p) => p ?? list[0]!);
-    });
+    void load();
   }, [load]);
+
+  function view(p: PostDraft) {
+    setViewId(p.id);
+    setMsg(null);
+    setMode('ver');
+  }
+
+  async function closeDrawer() {
+    if (mode === 'editar' && post && (JSON.stringify(post) !== baseline || cover)) {
+      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: 'Hay cambios sin guardar en este artículo.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
+      if (!ok) return;
+    }
+    setMode(null);
+    setViewId(null);
+    setPost(null);
+    setMsg(null);
+    setCover(null);
+    setCoverMsg(null);
+  }
+
+  /** La API no borra artículos: archivar los quita del blog. */
+  async function archive(p: PostDraft) {
+    const ok = await confirmDialog({
+      title: `¿Archivar «${p.title}»?`,
+      message: 'Dejará de verse en el blog. No se borra: puedes volver a publicarlo después.',
+      confirmLabel: 'Archivar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      const saved = await savePost(p, 'Archivado', null);
+      toast.success(`«${p.title}» se archivó.`);
+      await load();
+      if (post?.id === p.id) {
+        setPost(saved);
+        setBaseline(JSON.stringify(saved));
+      }
+    } catch (e) {
+      toast.error(errorText(e, 'No pudimos archivar el artículo.'));
+      if (e instanceof ApiError && e.status === 409) void load();
+    }
+  }
 
   function open(p: PostDraft, isNew = false) {
     setPost(p);
+    setBaseline(JSON.stringify(p));
+    setViewId(null);
+    setMode('editar');
     setSlugTouched(!isNew);
-    setPreview(false);
     setScheduleAt(p.state === 'Programado' && p.publishAt ? isoToClubInput(p.publishAt) : '');
     setMsg(null);
     setCover(null);
     setCoverMsg(null);
-    revealEditor();
   }
-
-  // Barra de formato (Markdown): envuelve la selección.
-  const wrap = (before: string, after = before) => {
-    const el = bodyRef.current;
-    if (!el || !post) return;
-    const { selectionStart: s, selectionEnd: e, value } = el;
-    setPost((p) => p && { ...p, markdown: value.slice(0, s) + before + value.slice(s, e) + after + value.slice(e) });
-  };
 
   async function save(state: PostState) {
     if (!post) return;
@@ -103,13 +141,13 @@ function BlogEditor() {
       publishAt = clubDateTimeToIso(scheduleAt);
       if (new Date(publishAt).getTime() <= Date.now()) return setMsg({ tone: 'error', text: 'La fecha programada debe ser futura.' });
     }
-    if (state === 'Archivado' && !window.confirm('¿Archivar el artículo? Dejará de verse en el sitio (no se borra).')) return;
     setSaving(state);
     setMsg(null);
     try {
       const saved = await savePost(post, state, publishAt);
       await load();
       setPost(saved);
+      setBaseline(JSON.stringify(saved));
       setSlugTouched(true);
       setMsg({
         tone: 'success',
@@ -155,6 +193,7 @@ function BlogEditor() {
       const r = await uploadPostCover(id, c.file, c.op);
       // Solo cambian portada y versión: se conservan los cambios sin guardar del editor.
       setPost((p) => (p && p.id === id ? { ...p, imageUrl: r.imageUrl, version: r.version } : p));
+      setBaseline((b) => (b ? JSON.stringify({ ...JSON.parse(b), imageUrl: r.imageUrl, version: r.version }) : b));
       setPosts((list) => list.map((p) => (p.id === id ? { ...p, imageUrl: r.imageUrl, version: r.version } : p)));
       setCover(null);
       setCoverMsg({ tone: 'success', text: 'Portada subida. Ya está guardada en el artículo.' });
@@ -178,40 +217,165 @@ function BlogEditor() {
   if (status === 'error') return <EmptyState title="No pudimos cargar el blog" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />;
 
   const isPublic = post?.state === 'Publicado';
+  const viewed = viewId ? (posts.find((p) => p.id === viewId) ?? null) : null;
+  const categoryOf = (p: PostDraft) => CATEGORY_OPTIONS.find((c) => c.value === p.category)?.label;
+  const cols: Column<PostDraft>[] = [
+    {
+      key: 'title',
+      header: 'Artículo',
+      primary: true,
+      render: (p) => (
+        <span className={styles.prodCell}>
+          <span className={styles.thumb}>
+            <Photo src={p.imageUrl || undefined} alt={p.title} />
+          </span>
+          <span className={styles.stack}>
+            <strong className={styles.wrapAny}>{p.title}</strong>
+            <span>{categoryOf(p)}</span>
+          </span>
+        </span>
+      ),
+    },
+    { key: 'date', header: 'Publicación', render: (p) => (p.publishAt ? when(p.publishAt) : 'Sin publicar') },
+    { key: 'state', header: 'Estado', render: (p) => <StatusBadge tone={STATE_TONE[p.state]}>{p.state}{p.featured ? ' · Destacado' : ''}</StatusBadge> },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
+      render: (p) => (
+        <RowActions>
+          <IconAction label={`Ver ${p.title}`} icon={<IconEye size={18} />} onClick={() => view(p)} />
+          <IconAction label={`Editar ${p.title}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(p)} />
+          {p.state !== 'Archivado' && <IconAction label={`Archivar ${p.title}`} tone="danger" icon={<IconClose size={18} />} onClick={() => void archive(p)} />}
+        </RowActions>
+      ),
+    },
+  ];
   return (
-    <Split
-      asideWidth={480}
-      main={
-        <Section title="Artículos del blog" actions={<Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyPost(), true)}>Nuevo</Button>}>
-          {status === 'loading' ? (
-            <p className={styles.muted}>Cargando artículos…</p>
-          ) : posts.length === 0 ? (
-            <p className={styles.muted}>Aún no hay artículos. Crea el primero con «Nuevo».</p>
-          ) : (
-            <ul className={styles.list}>
-              {posts.map((p) => (
-                <li key={p.id}>
-                  <button type="button" className={cx(styles.itemCard, p.id === post?.id && styles.itemSelected)} onClick={() => open(p)}>
-                    <span className={styles.thumb}><Photo src={p.imageUrl || undefined} alt={p.title} /></span>
-                    <span className={styles.itemBody}>
-                      <span className={styles.itemHead}>
-                        <strong>{p.title}</strong>
-                        <StatusBadge tone={STATE_TONE[p.state]}>{p.state}{p.featured ? ' · Destacado' : ''}</StatusBadge>
-                      </span>
-                      <span className={styles.itemMeta}>
-                        {CATEGORY_OPTIONS.find((c) => c.value === p.category)?.label} · {p.publishAt ? when(p.publishAt) : 'Sin publicar'}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      }
-      aside={
-        post && (
-          <Panel title={post.id ? 'Editar artículo' : 'Nuevo artículo'} id="editor" actions={post.id ? <StatusBadge tone={STATE_TONE[post.state]}>{post.state}</StatusBadge> : undefined}>
+    <>
+      <div className={styles.toolbar}>
+        <span className={styles.muted}>{posts.length} {posts.length === 1 ? 'artículo' : 'artículos'}</span>
+        <Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyPost(), true)}>
+          Nuevo artículo
+        </Button>
+      </div>
+      <div className={styles.tableCard}>
+        <DataTable
+          caption="Artículos del blog"
+          columns={cols}
+          rows={paged.rows}
+          rowKey={(p) => p.id ?? 'nuevo'}
+          onRowClick={view}
+          selectedKey={mode ? (viewId ?? post?.id ?? undefined) : undefined}
+          empty={<p className={styles.empty}>{status === 'loading' ? 'Cargando artículos…' : 'Aún no hay artículos. Crea el primero con «Nuevo artículo».'}</p>}
+        />
+        <div className={styles.pager}>
+          <ListPager {...paged} onChange={paged.setPage} label="Páginas del blog" />
+        </div>
+      </div>
+
+      <AdminDrawer
+        open={mode === 'ver' && Boolean(viewed)}
+        eyebrow="Ver artículo"
+        title={viewed?.title ?? ''}
+        resetKey={`ver-${viewId}`}
+        onClose={() => void closeDrawer()}
+        headerActions={
+          viewed?.state === 'Publicado' && (
+            <RowActions>
+              <IconAction label="Ver en el sitio" icon={<IconEye size={18} />} href={`/blog/${viewed.slug}`} external />
+            </RowActions>
+          )
+        }
+        footer={
+          viewed && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button iconStart={<IconPencil size={16} />} onClick={() => open(viewed)}>
+                Editar
+              </Button>
+            </>
+          )
+        }
+      >
+        {viewed && (
+          <>
+            <div className={styles.drawerHeadRow}>
+              <StatusBadge tone={STATE_TONE[viewed.state]}>{viewed.state}</StatusBadge>
+              {viewed.featured && <StatusBadge tone="info">Destacado</StatusBadge>}
+            </div>
+            {viewed.imageUrl && (
+              <div className={styles.photos}>
+                <div className={styles.photo}>
+                  <Photo src={viewed.imageUrl} alt={viewed.title} />
+                </div>
+              </div>
+            )}
+            <dl className={styles.facts}>
+              <div>
+                <dt>Categoría</dt>
+                <dd>{categoryOf(viewed)}</dd>
+              </div>
+              <div>
+                <dt>Publicación</dt>
+                <dd>{viewed.publishAt ? when(viewed.publishAt) : 'Sin publicar'}</dd>
+              </div>
+              <div>
+                <dt>Dirección</dt>
+                <dd>/blog/{viewed.slug}</dd>
+              </div>
+            </dl>
+            {viewed.summary && <p className={styles.preLine}>{viewed.summary}</p>}
+            <div className={styles.subsection}>
+              <h3 className={styles.subTitle}>Contenido</h3>
+              {viewed.markdown ? <Markdown className={styles.md}>{viewed.markdown}</Markdown> : <p className={styles.muted}>Sin contenido.</p>}
+            </div>
+          </>
+        )}
+      </AdminDrawer>
+
+      <AdminDrawer
+        open={mode === 'editar' && Boolean(post)}
+        eyebrow={post?.id ? 'Editar artículo' : 'Nuevo artículo'}
+        title={post?.title.trim() || (post?.id ? 'Artículo' : 'Nuevo artículo')}
+        resetKey={`editar-${post?.id ?? 'nuevo'}`}
+        onClose={() => void closeDrawer()}
+        headerActions={
+          post?.id && (
+            <RowActions>
+              {isPublic && <IconAction label="Ver en el sitio" icon={<IconEye size={18} />} href={`/blog/${post.slug}`} external />}
+              {post.state !== 'Archivado' && <IconAction label="Archivar artículo" tone="danger" icon={<IconClose size={18} />} onClick={() => void archive(post)} />}
+            </RowActions>
+          )
+        }
+        footer={
+          post && (
+            <>
+              <Button variant="secondary" loading={saving === 'Borrador'} disabled={saving !== null || uploading} onClick={() => void save('Borrador')}>
+                {isPublic ? 'Despublicar' : 'Guardar borrador'}
+              </Button>
+              {scheduleAt ? (
+                <Button loading={saving === 'Programado'} disabled={saving !== null || uploading} onClick={() => void save('Programado')}>
+                  Programar
+                </Button>
+              ) : (
+                <Button loading={saving === 'Publicado'} disabled={saving !== null || uploading} onClick={() => void save('Publicado')}>
+                  {isPublic ? 'Guardar cambios' : 'Publicar ahora'}
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {post && (
+          <>
+            {post.id && (
+              <div className={styles.drawerHeadRow}>
+                <StatusBadge tone={STATE_TONE[post.state]}>{post.state}</StatusBadge>
+              </div>
+            )}
             {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
             <TextField
               label="Título"
@@ -267,21 +431,14 @@ function BlogEditor() {
             </div>
             <Switch label="Destacado (arriba del blog)" showLabel checked={post.featured} onChange={(featured) => setPost((p) => p && { ...p, featured })} />
 
-            <div className={styles.actions} role="toolbar" aria-label="Formato">
-              <Button variant="secondary" disabled={preview} onClick={() => wrap('**')} aria-label="Negritas">B</Button>
-              <Button variant="secondary" disabled={preview} onClick={() => wrap('_')} aria-label="Cursivas">I</Button>
-              <Button variant="secondary" disabled={preview} onClick={() => wrap('\n## ', '')} aria-label="Subtítulo">H2</Button>
-              <Button variant="secondary" disabled={preview} onClick={() => wrap('\n- ', '')} aria-label="Lista">Lista</Button>
-              <Button variant="secondary" disabled={preview} onClick={() => wrap('[', '](https://)')} aria-label="Enlace">Link</Button>
-              <Button variant="dark" onClick={() => setPreview((v) => !v)}>{preview ? 'Editar' : 'Vista previa'}</Button>
-            </div>
-            {preview ? (
-              <div className={styles.box}>
-                <Markdown>{post.markdown || '_Sin contenido._'}</Markdown>
-              </div>
-            ) : (
-              <TextareaField ref={bodyRef} label="Contenido (Markdown)" rows={12} maxLength={100000} value={post.markdown} onChange={(e) => setPost((p) => p && { ...p, markdown: e.target.value })} />
-            )}
+            <RichTextEditor
+              label="Contenido del artículo"
+              placeholder="Escribe el artículo. Usa la barra para títulos, negritas, listas y enlaces."
+              minHeight={320}
+              maxLength={100000}
+              value={post.markdown}
+              onChange={(markdown) => setPost((p) => p && { ...p, markdown })}
+            />
 
             <TextField
               label="Programar publicación (hora del club)"
@@ -290,34 +447,10 @@ function BlogEditor() {
               value={scheduleAt}
               onChange={(e) => setScheduleAt(e.target.value)}
             />
-            <div className={styles.actions}>
-              {scheduleAt ? (
-                <Button size="lg" loading={saving === 'Programado'} disabled={saving !== null || uploading} onClick={() => void save('Programado')}>
-                  Programar
-                </Button>
-              ) : (
-                <Button size="lg" loading={saving === 'Publicado'} disabled={saving !== null || uploading} onClick={() => void save('Publicado')}>
-                  {isPublic ? 'Guardar cambios' : 'Publicar ahora'}
-                </Button>
-              )}
-              <Button size="lg" variant="secondary" loading={saving === 'Borrador'} disabled={saving !== null || uploading} onClick={() => void save('Borrador')}>
-                {isPublic ? 'Despublicar (borrador)' : 'Guardar borrador'}
-              </Button>
-            </div>
-            {post.id && post.state !== 'Archivado' && (
-              <Button variant="text" loading={saving === 'Archivado'} disabled={saving !== null || uploading} onClick={() => void save('Archivado')}>
-                Archivar artículo
-              </Button>
-            )}
-            {isPublic && (
-              <ButtonLink to={`/blog/${post.slug}`} variant="secondary" target="_blank">
-                Ver en el sitio
-              </ButtonLink>
-            )}
-          </Panel>
-        )
-      }
-    />
+          </>
+        )}
+      </AdminDrawer>
+    </>
   );
 }
 

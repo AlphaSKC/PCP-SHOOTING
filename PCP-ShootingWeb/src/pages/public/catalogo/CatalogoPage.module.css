@@ -1,4 +1,105 @@
-.tags {
+/* Catálogo de armas · «Showroom» (15 dic). */
+
+/* Pasos en el encabezado */
+.steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  color: var(--color-white);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.steps span {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Destacada: banda negra a todo el ancho */
+.featured {
+  background: var(--color-black);
+  color: var(--color-white);
+  border-top: 1px solid var(--color-dark-border);
+}
+
+.featuredInner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+  padding-block: 56px;
+}
+
+.featuredPhoto {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  /* Las fotos de producto suelen venir con fondo blanco: el marco es blanco para que no quede un recuadro flotando. */
+  background: var(--color-surface);
+  border: 1px solid var(--color-dark-border);
+}
+
+.featuredPhoto img {
+  object-fit: contain;
+  padding: 24px;
+}
+
+.featuredBody {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.featuredKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-gold);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.featuredName {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.featuredMeta {
+  margin: 0;
+  color: var(--color-muted-dark);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.featuredText {
+  margin: 0;
+  color: var(--color-muted-dark);
+  line-height: 1.6;
+  max-width: 56ch;
+}
+
+.calibersDark {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -7,261 +108,418 @@
   gap: 8px;
 }
 
-.tags li {
-  padding: 8px 14px;
-  border-radius: var(--radius-pill);
+.calibersDark li {
+  padding: 6px 14px;
   border: 1px solid var(--color-dark-border-strong);
-  font-size: 13px;
-  color: var(--color-dark-text);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 700;
 }
 
+.featuredFacts {
+  margin: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+
+.featuredFacts dt {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted-dark);
+}
+
+.featuredFacts dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.featured .actions :global(a[class*='secondary']) {
+  background: transparent;
+  color: var(--color-white);
+  border-color: var(--color-dark-border-strong);
+}
+
+.featured .actions button {
+  color: var(--color-white);
+}
+
+.featuredDots {
+  display: flex;
+  gap: 8px;
+}
+
+.dot {
+  width: 28px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-dark-border-strong);
+  cursor: pointer;
+}
+
+.dotOn {
+  background: var(--color-primary);
+}
+
+/* Botones (destacada, tarjeta y ficha) */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Todos los modelos */
 .main {
-  padding-block: 64px 80px;
+  padding-block: 48px 80px;
   display: flex;
   flex-direction: column;
   gap: 56px;
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 40px;
-}
-
-/* Tarjeta de rifle: foto y texto lado a lado, alternando. */
-.rifle {
+.all {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 22px;
-  overflow: hidden;
+  gap: 24px;
 }
 
-.photo {
-  min-height: 360px;
+.allHead {
+  display: grid;
+  gap: 14px;
 }
 
-.reversed .photo {
-  order: 2;
-}
-
-.body {
-  padding: 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-}
-
-.kicker {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+.allTitle {
+  margin: 0;
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
   text-transform: uppercase;
-  color: var(--color-muted);
 }
 
-.name {
-  font-size: clamp(26px, 3vw, 40px);
+.filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
 }
 
-.description {
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--color-muted);
-}
-
-.specs {
-  margin: 4px 0;
-  padding-block: 18px;
-  border-block: 1px solid var(--color-border);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
-}
-
-.spec dt {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.spec dd {
-  margin: 2px 0 0;
-  font-size: 15px;
+.filter {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
   font-weight: 600;
+  cursor: pointer;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.filter:hover {
+  border-color: var(--color-text);
 }
 
-/* Comparativa */
-.compare {
-  display: flex;
-  flex-direction: column;
+.filterOn,
+.filterOn:hover {
+  background: var(--color-black);
+  border-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 20px;
 }
 
-.compareTitle {
-  font-size: clamp(22px, 2.6vw, 32px);
+.tile {
+  min-width: 0;
 }
 
-.tableWrap {
-  overflow-x: auto;
+.tileButton {
+  width: 100%;
+  height: 100%;
+  padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
 }
 
-.table {
-  width: 100%;
-  min-width: 640px;
-  border-collapse: collapse;
+.tileButton:hover {
+  border-color: var(--color-border-input);
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.08);
+  transform: translateY(-2px);
+}
+
+.tileButton:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.tileMedia {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--color-bg);
+}
+
+.tileMedia img {
+  object-fit: contain;
+  padding: 16px;
+  transition: transform 0.3s;
+}
+
+.tileButton:hover .tileMedia img {
+  transform: scale(1.04);
+}
+
+.tileBadges {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-black);
+  color: var(--color-white);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badgeGold {
+  background: var(--color-gold-soft);
+  color: var(--color-gold-text);
+}
+
+.tileBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+}
+
+.tileType {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-link);
+}
+
+.tileName {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.calibers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.calibers span {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tileHighlight {
+  color: var(--color-muted);
   font-size: 14px;
 }
 
-.table thead th {
-  padding: 16px 20px;
-  background: var(--color-black);
-  color: var(--color-white);
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
+.tileFoot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.table tbody th,
-.table td {
-  padding: 16px 20px;
-  border-top: 1px solid var(--color-divider);
-  text-align: left;
+.tileFoot strong {
+  font-size: 18px;
 }
 
-.table tbody th {
+.tileMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-primary);
+  font-size: 14px;
   font-weight: 700;
 }
 
 .muted {
+  margin: 0;
   color: var(--color-muted);
 }
 
-.price {
+/* Ficha lateral */
+.sheet {
+  display: grid;
+  gap: 16px;
+}
+
+.sheetPhoto {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.sheetPhoto img {
+  object-fit: contain;
+  padding: 16px;
+}
+
+.sheetBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sheetFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-border);
+}
+
+.sheetFacts > div {
+  padding: 10px 12px;
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.sheetFacts dt {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.sheetFacts dd {
+  margin: 2px 0 0;
   font-weight: 700;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.mobileOnly {
-  display: none;
+.sheetTitle {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
 }
 
-/* Tableta: foto arriba y texto abajo para que no se apriete. */
+.sheetText {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.sheetNote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-softer);
+  font-size: 14px;
+}
+
+.sheetNote a {
+  color: var(--color-link);
+  font-weight: 700;
+}
+
+.desktopOnlyFlex {
+  display: inline-flex;
+}
+
 @media (max-width: 1023px) {
-  .rifle {
-    grid-template-columns: 1fr;
-  }
-
-  .reversed .photo {
-    order: 0;
-  }
-
-  .photo {
-    min-height: 280px;
-  }
-
-  .body {
-    padding: 28px;
+  .featuredInner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-block: 40px;
   }
 }
 
-/* Celular (MCatalogo) */
 @media (max-width: 767px) {
-  .tags {
-    display: none;
+  .featuredInner {
+    padding-block: 28px 36px;
+  }
+
+  .featuredPhoto img {
+    padding: 12px;
+  }
+
+  .featuredFacts dd {
+    font-size: 16px;
+  }
+
+  .actions > * {
+    flex: 1 1 100%;
   }
 
   .main {
-    padding-block: 20px 32px;
-    gap: 20px;
+    padding-block: 32px 56px;
+    gap: 40px;
   }
 
-  .list {
-    gap: 16px;
+  /* Tarjetas más bajas en celular: caben más modelos por pantalla. */
+  .tileMedia {
+    aspect-ratio: 16 / 10;
   }
 
-  .rifle {
-    border-radius: var(--radius-card);
-    padding: 14px;
-  }
-
-  .photo {
-    min-height: 0;
-    height: 156px;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-  }
-
-  .body {
-    padding: 16px 0 0;
-    gap: 10px;
-  }
-
-  .name {
-    font-size: 24px;
-  }
-
-  .description {
-    font-size: 14px;
-  }
-
-  .desktopOnly,
   .desktopOnlyFlex {
     display: none;
   }
 
-  .mobileOnly {
-    display: inline;
-  }
-
-  .specs {
-    margin: 0;
-    padding: 0;
-    border: none;
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .spec {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .spec dt {
+  .steps {
     font-size: 13px;
   }
+}
 
-  .spec dd {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-    text-align: right;
+@media (prefers-reduced-motion: reduce) {
+  .tileButton,
+  .tileMedia img {
+    transition: none;
   }
 
-  .actions {
-    margin-top: 4px;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .actions > * {
-    width: 100%;
-    min-height: var(--control-lg);
-  }
-
-  /* El diseño de celular no incluye la comparativa. */
-  .compare {
-    display: none;
+  .tileButton:hover {
+    transform: none;
   }
 }

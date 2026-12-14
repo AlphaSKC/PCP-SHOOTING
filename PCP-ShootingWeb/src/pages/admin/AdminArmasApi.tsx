@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DeleteProductButton } from '@/features/admin/DeleteProductButton';
-import { Button, DataTable, EmptyState, FormAlert, Photo, StatusBadge, Switch, TextareaField, TextField, type Column } from '@/components/ui';
-import { IconPlus } from '@/components/icons/icons';
+import { deleteProductFlow } from '@/features/admin/DeleteProductButton';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
+import { usePaged } from '@/lib/usePaged';
+import { Button, DataTable, EmptyState, FormAlert, ListPager, Photo, SelectField, StatusBadge, Switch, TextareaField, TextField, type Column } from '@/components/ui';
+import { IconEye, IconPencil, IconPlus, IconTrash } from '@/components/icons/icons';
 import { money } from '@/features/admin/format';
-import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, setProductActive, suggestSku, uploadProductImage } from '@/features/admin/productosApi';
-import { revealEditor } from '@/features/admin/scroll';
-import { Panel, Split, UploadDrop } from '@/features/admin/ui';
+import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, listStoreProducts, setProductActive, suggestSku, uploadProductImage, type ApiAdminProduct } from '@/features/admin/productosApi';
+import { AdminDrawer, IconAction, RowActions, UploadDrop } from '@/features/admin/ui';
 import { listAdminRifles, parseOptionalPrice, saveRifle, type AdminRifleApi, type RifleDraft } from '@/features/catalogo/api';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
@@ -26,6 +28,9 @@ const emptyDraft = (): RifleDraft => ({
   price: '',
   imageUrl: null,
   notes: null,
+  featured: false,
+  tryable: true,
+  storeSku: '',
   rawSpecs: {},
 });
 
@@ -45,6 +50,17 @@ export function AdminArmasApi() {
   const [pendingImage, setPendingImage] = useState<{ file: File; preview: string; op: string } | null>(null);
   const [uploadFailed, setUploadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
+  /** Panel lateral: «ver» o «editar». Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState('');
+  const paged = usePaged(items, 10);
+  // Productos de la tienda para «Ver en la tienda» (solo los que se venden).
+  const [storeProducts, setStoreProducts] = useState<ApiAdminProduct[]>([]);
+  useEffect(() => {
+    void listStoreProducts().then((l) => setStoreProducts(l.filter((p) => p.sellable)), () => setStoreProducts([]));
+  }, []);
+  const storeName = (sku: string) => storeProducts.find((p) => p.sku === sku)?.name;
 
   const current = draft?.id ? items.find((r) => r.id === draft.id) ?? null : null;
 
@@ -62,19 +78,51 @@ export function AdminArmasApi() {
   }, []);
 
   useEffect(() => {
-    void load().then((list) => {
-      if (list && list[0]) setDraft((d) => d ?? toDraft(list[0]));
-    });
+    void load();
   }, [load]);
 
   useEffect(() => () => { if (pendingImage) URL.revokeObjectURL(pendingImage.preview); }, [pendingImage]);
 
+  function view(r: AdminRifleApi) {
+    setViewId(r.id);
+    setMsg(null);
+    setMode('ver');
+  }
+
   function open(next: RifleDraft, touched: boolean) {
     setDraft(next);
+    setBaseline(JSON.stringify(next));
     setSkuTouched(touched);
     setMsg(null);
     setPendingImage(null);
-    revealEditor();
+    setViewId(null);
+    setMode('editar');
+  }
+
+  async function closeDrawer() {
+    if (mode === 'editar' && draft && (JSON.stringify(draft) !== baseline || pendingImage)) {
+      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: 'Hay cambios sin guardar en este modelo.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
+      if (!ok) return;
+    }
+    setMode(null);
+    setViewId(null);
+    setDraft(null);
+    setMsg(null);
+    setPendingImage(null);
+  }
+
+  /** Borrar con confirmación: solo modelos sin historial (la API explica si no se puede). */
+  async function remove(r: AdminRifleApi) {
+    const res = await deleteProductFlow(r.id, r.name, 'ocúltalo con «Visible en el catálogo»');
+    if (res === true) {
+      toast.success(`«${r.name}» se borró.`);
+      if (draft?.id === r.id || viewId === r.id) {
+        setMode(null);
+        setViewId(null);
+        setDraft(null);
+      }
+      await load();
+    } else if (typeof res === 'string') toast.error(res);
   }
 
   function pickImage(files: File[]) {
@@ -117,7 +165,11 @@ export function AdminArmasApi() {
       const imageOk = await uploadPending(id);
       const list = await load();
       const saved = list?.find((r) => r.id === id);
-      if (saved) setDraft(toDraft(saved));
+      if (saved) {
+        const d = toDraft(saved);
+        setDraft(d);
+        setBaseline(JSON.stringify(d));
+      }
       setSkuTouched(true);
       if (imageOk) setMsg({ tone: 'success', text: draft.id ? 'Modelo guardado.' : 'Modelo creado. Ya aparece en el catálogo.' });
     } catch (e) {
@@ -173,15 +225,27 @@ export function AdminArmasApi() {
     },
     { key: 'type', header: 'Tipo', render: (r) => r.type || '—', hideOnMobile: true },
     { key: 'price', header: 'Precio', render: (r) => (r.price != null ? money(r.price) : 'Por cotizar') },
-    { key: 'vis', header: 'Estado', render: (r) => <StatusBadge status={r.active ? 'publicado' : 'borrador'} /> },
+    {
+      key: 'vis',
+      header: 'Estado',
+      render: (r) => (
+        <span className={styles.badgeRow}>
+          <StatusBadge status={r.active ? 'publicado' : 'borrador'} />
+          {r.featured && <StatusBadge tone="warning">Destacada</StatusBadge>}
+          {r.tryable && <StatusBadge tone="info">Para probar</StatusBadge>}
+        </span>
+      ),
+    },
     {
       key: 'edit',
-      header: 'Acción',
-      hideOnMobile: true,
+      header: 'Acciones',
+      align: 'end',
       render: (r) => (
-        <button type="button" className={styles.linkBtn} onClick={() => open(toDraft(r), true)}>
-          Editar
-        </button>
+        <RowActions>
+          <IconAction label={`Ver ${r.name}`} icon={<IconEye size={18} />} onClick={() => view(r)} />
+          <IconAction label={`Editar ${r.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(toDraft(r), true)} />
+          <IconAction label={`Borrar ${r.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void remove(r)} />
+        </RowActions>
       ),
     },
   ];
@@ -191,10 +255,10 @@ export function AdminArmasApi() {
   }
 
   const photo = pendingImage?.preview ?? draft?.imageUrl ?? undefined;
+  const viewed = viewId ? (items.find((r) => r.id === viewId) ?? null) : null;
 
   return (
-    <Split
-      main={
+    <>
         <div className={styles.tableCard}>
           <div className={`${styles.row} ${styles.tableHead}`}>
             <span className={styles.muted}>{items.length} modelos · informativo, los clientes solicitan cotización</span>
@@ -205,10 +269,10 @@ export function AdminArmasApi() {
           <DataTable
             caption="Catálogo de armas"
             columns={cols}
-            rows={items}
+            rows={paged.rows}
             rowKey={(r) => r.id}
-            onRowClick={(r) => open(toDraft(r), true)}
-            selectedKey={draft?.id ?? undefined}
+            onRowClick={view}
+            selectedKey={mode ? (viewId ?? draft?.id ?? undefined) : undefined}
             empty={
               <EmptyState
                 title={status === 'loading' ? 'Cargando catálogo…' : 'Aún no hay modelos'}
@@ -216,11 +280,135 @@ export function AdminArmasApi() {
               />
             }
           />
+          <div className={styles.pager}>
+            <ListPager {...paged} onChange={paged.setPage} label="Páginas del catálogo de armas" />
+          </div>
         </div>
-      }
-      aside={
-        draft && (
-          <Panel title={draft.id ? 'Editar modelo' : 'Nuevo modelo'} id="editor">
+
+      <AdminDrawer
+        open={mode === 'ver' && Boolean(viewed)}
+        eyebrow="Ver modelo"
+        title={viewed?.name ?? ''}
+        resetKey={`ver-${viewId}`}
+        onClose={() => void closeDrawer()}
+        headerActions={
+          viewed && (
+            <RowActions>
+              {viewed.active && <IconAction label="Ver en el catálogo" icon={<IconEye size={18} />} href="/catalogo" external />}
+              <IconAction label={`Borrar ${viewed.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void remove(viewed)} />
+            </RowActions>
+          )
+        }
+        footer={
+          viewed && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button iconStart={<IconPencil size={16} />} onClick={() => open(toDraft(viewed), true)}>
+                Editar
+              </Button>
+            </>
+          )
+        }
+      >
+        {viewed && (
+          <>
+            <div className={styles.drawerHeadRow}>
+              <StatusBadge status={viewed.active ? 'publicado' : 'borrador'} />
+            </div>
+            <div className={styles.photos}>
+              <div className={styles.photo}>
+                <Photo src={viewed.imageUrl ?? undefined} alt={viewed.name} />
+              </div>
+            </div>
+            <dl className={styles.facts}>
+              <div>
+                <dt>SKU</dt>
+                <dd>{viewed.sku}</dd>
+              </div>
+              <div>
+                <dt>Precio</dt>
+                <dd>{viewed.price != null ? money(viewed.price) : 'Por cotizar'}</dd>
+              </div>
+              <div>
+                <dt>Tipo</dt>
+                <dd>{viewed.type || '—'}</dd>
+              </div>
+              <div>
+                <dt>Calibres</dt>
+                <dd>{viewed.calibers || '—'}</dd>
+              </div>
+              <div>
+                <dt>Modo de disparo</dt>
+                <dd>{viewed.firingMode || 'Consultar'}</dd>
+              </div>
+              <div>
+                <dt>Destaca por</dt>
+                <dd>{viewed.highlight || '—'}</dd>
+              </div>
+            </dl>
+            <dl className={styles.facts}>
+              <div>
+                <dt>Destacada</dt>
+                <dd>{viewed.featured ? 'Sí (arriba del catálogo)' : 'No'}</dd>
+              </div>
+              <div>
+                <dt>Se puede probar</dt>
+                <dd>{viewed.tryable ? 'Sí' : 'No'}</dd>
+              </div>
+              <div>
+                <dt>En la tienda</dt>
+                <dd>{viewed.storeSku ? (storeName(viewed.storeSku) ?? `${viewed.storeSku} (no está a la venta)`) : 'Solo cotización'}</dd>
+              </div>
+            </dl>
+            {viewed.description && <p className={styles.preLine}>{viewed.description}</p>}
+            {viewed.short && <p className={styles.muted}>Resumen para celular: {viewed.short}</p>}
+            {viewed.sheet.length > 0 && (
+              <div className={styles.subsection}>
+                <h3 className={styles.subTitle}>Ficha técnica</h3>
+                <dl className={styles.facts}>
+                  {viewed.sheet.map((f, i) => (
+                    <div key={i}>
+                      <dt>{f.label}</dt>
+                      <dd>{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+          </>
+        )}
+      </AdminDrawer>
+
+      <AdminDrawer
+        open={mode === 'editar' && Boolean(draft)}
+        eyebrow={draft?.id ? 'Editar modelo' : 'Nuevo modelo'}
+        title={draft?.name.trim() || (draft?.id ? 'Modelo' : 'Nuevo modelo')}
+        resetKey={`editar-${draft?.id ?? 'nuevo'}`}
+        onClose={() => void closeDrawer()}
+        headerActions={
+          current && (
+            <RowActions>
+              <IconAction label={`Borrar ${current.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void remove(current)} />
+            </RowActions>
+          )
+        }
+        footer={
+          draft && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button loading={saving || uploading} onClick={() => void onSave()}>
+                {draft.id ? 'Guardar cambios' : 'Crear modelo'}
+              </Button>
+            </>
+          )
+        }
+      >
+        {draft && (
+          <>
             <div>
               <span className={styles.muted}>Foto del modelo</span>
               <div className={styles.photos}>
@@ -311,6 +499,25 @@ export function AdminArmasApi() {
               </div>
             </div>
 
+            <div className={styles.subsection}>
+              <h3 className={styles.subTitle}>En el catálogo</h3>
+              <Switch label="Destacada (en grande arriba del catálogo)" showLabel checked={draft.featured} onChange={(featured) => setDraft({ ...draft, featured })} />
+              <Switch label="Disponible para probar en el campo" showLabel checked={draft.tryable} onChange={(tryable) => setDraft({ ...draft, tryable })} />
+              <SelectField
+                label="Producto de la tienda"
+                hint="El botón «Ver en la tienda» lleva a este producto para comprarlo. Sin producto se muestra «Solicitar cotización»."
+                value={draft.storeSku}
+                onChange={(e) => setDraft({ ...draft, storeSku: e.target.value })}
+                options={[
+                  { value: '', label: 'Ninguno (solo cotización)' },
+                  ...(draft.storeSku && !storeProducts.some((p) => p.sku === draft.storeSku) ? [{ value: draft.storeSku, label: `${draft.storeSku} (no está a la venta)` }] : []),
+                  ...storeProducts
+                    .slice()
+                    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+                    .map((p) => ({ value: p.sku, label: `${p.name}${p.active ? '' : ' (oculto)'}` })),
+                ]}
+              />
+            </div>
             <TextField
               label="Precio (MXN)"
               hint="Déjalo vacío para mostrar «Por cotizar»."
@@ -318,21 +525,15 @@ export function AdminArmasApi() {
               value={draft.price}
               onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/[^\d.,]/g, '') })}
             />
-
-            <Button size="lg" fullWidth loading={saving || uploading} onClick={() => void onSave()}>
-              {draft.id ? 'Guardar cambios' : 'Crear modelo'}
-            </Button>
-
             {current && (
               <>
                 <Switch label="Visible en el catálogo" showLabel checked={current.active} disabled={toggling} onChange={(a) => void onToggle(a)} />
-                <p className={styles.muted}>Para que no se vea, ocúltalo del catálogo. Solo los modelos creados por error (sin historial) se pueden eliminar.</p>
-                <DeleteProductButton id={current.id} name={current.name} hideHint="ocúltalo con «Visible en el catálogo»" onDeleted={() => { setDraft(null); void load(); }} />
+                <p className={styles.muted}>Para que no se vea, ocúltalo del catálogo. Solo los modelos creados por error (sin historial) se pueden borrar (ícono del bote arriba).</p>
               </>
             )}
-          </Panel>
-        )
-      }
-    />
+          </>
+        )}
+      </AdminDrawer>
+    </>
   );
 }

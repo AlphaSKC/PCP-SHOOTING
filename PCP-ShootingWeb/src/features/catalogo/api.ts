@@ -5,7 +5,8 @@
  *             PATCH /api/productos/{id}/estado, POST /api/productos/{id}/imagen
  * Siempre esVendible = false. precio null = "Por cotizar".
  * Los datos del rifle que no tienen columna propia viven en especificacionesTecnicas (objeto JSON):
- *   { tipo, calibres, modoDisparo, destaca, resumen, ficha: [{ etiqueta, valor }] }
+ *   { tipo, calibres, modoDisparo, destaca, resumen, ficha: [{ etiqueta, valor }], destacado, probar, tiendaSku }
+ * destacado/probar/tiendaSku (15 dic): marcas del showroom, se editan en Panel → Productos → Catálogo de armas.
  */
 import { rifles as demoRifles, type Rifle } from '@/data/rifles';
 import { DATA_SOURCE, apiGetAll, apiPost, apiPut, type WriteResult } from '@/lib/api';
@@ -31,6 +32,9 @@ type RifleSpecs = {
   destaca?: string;
   resumen?: string;
   ficha?: { etiqueta: string; valor: string }[];
+  destacado?: boolean;
+  probar?: boolean;
+  tiendaSku?: string | null;
   [k: string]: unknown;
 };
 
@@ -63,12 +67,16 @@ export function toRifle(p: ApiCatalogItem): Rifle {
     highlight: str(s.destaca) || '—',
     price: p.precio,
     imageUrl: p.imagenUrl,
+    featured: s.destacado === true,
+    tryable: s.probar === true,
+    storeSku: str(s.tiendaSku) || null,
+    notes: p.notasMarkdown,
   };
 }
 
 /** Modelos visibles para la página pública /catalogo. */
 export async function getRifles(): Promise<Rifle[]> {
-  if (DATA_SOURCE !== 'api') return demoRifles;
+  if (DATA_SOURCE !== 'api') return demoRifles.map((r, i) => ({ ...r, featured: i === 0, tryable: i < 3, storeSku: null }));
   const items = await apiGetAll<ApiCatalogItem>('/api/productos', { categoria: RIFLE_CATEGORY });
   return items.map(toRifle);
 }
@@ -90,6 +98,10 @@ export type AdminRifleApi = {
   active: boolean;
   imageUrl: string | null;
   notes: string | null;
+  /** Showroom: destacada, se puede probar y SKU del producto de la tienda (vacío = cotización). */
+  featured: boolean;
+  tryable: boolean;
+  storeSku: string;
   /** Especificaciones originales: se conservan las claves que el panel no edita. */
   rawSpecs: RifleSpecs;
 };
@@ -114,6 +126,9 @@ export async function listAdminRifles(): Promise<AdminRifleApi[]> {
         active: p.activo ?? true,
         imageUrl: p.imagenUrl,
         notes: p.notasMarkdown,
+        featured: s.destacado === true,
+        tryable: s.probar === true,
+        storeSku: str(s.tiendaSku),
         rawSpecs: s,
       };
     })
@@ -141,6 +156,9 @@ export async function saveRifle(d: RifleDraft): Promise<string> {
     ficha: d.sheet
       .map((f) => ({ etiqueta: f.label.trim(), valor: f.value.trim() }))
       .filter((f) => f.etiqueta && f.valor),
+    destacado: d.featured,
+    probar: d.tryable,
+    tiendaSku: d.storeSku.trim() || null,
   };
   const body = {
     sku: d.sku.trim(),

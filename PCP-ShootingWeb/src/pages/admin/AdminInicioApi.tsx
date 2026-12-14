@@ -7,6 +7,7 @@ import { listStock, type StockItem } from '@/features/admin/inventarioApi';
 import { listOrders, type AdminOrderApi } from '@/features/admin/pedidosApi';
 import { clubDay, paymentsReport } from '@/features/admin/reportesApi';
 import { STATE_VIEW, listReservationsByDate, type AdminReservation } from '@/features/admin/reservasAdminApi';
+import { FREE_REWARD_LABEL } from '@/features/reservas/reservasApi';
 import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
 import { AdminBody, Section } from '@/features/admin/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -142,7 +143,7 @@ export default function AdminInicioApi() {
                       </span>
                     </span>
                     <span className={shared.badges}>
-                      <StatusBadge status={STATE_VIEW[r.state].status} />
+                      {r.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[r.state].status} />}
                       {r.attendance && r.attendance !== 'Pendiente' && <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} />}
                     </span>
                   </li>

@@ -5,11 +5,12 @@ import { ProductTile, TileGrid } from './ProductTile';
 import styles from './InfiniteTiles.module.css';
 
 /** Productos por tanda: 8 filas de 3 en escritorio (6 de 4 con los filtros ocultos). */
-const BATCH = 24;
+/** Múltiplo de 3, 4, 5 y 6: cada tanda llena filas completas con cualquier número de columnas. */
+const BATCH = 60;
 
 /**
- * Catálogo con carga continua (estilo tienda deportiva): primero 24 productos y, al acercarse al final,
- * otros 24 con una entrada suave, hasta mostrarlos todos; al terminar, aviso y «Volver arriba».
+ * Catálogo con carga continua (estilo tienda deportiva): primero 60 productos y, al acercarse al final,
+ * otros 60 con una entrada suave, hasta mostrarlos todos; al terminar, aviso y «Volver arriba».
  * Los productos ya vienen completos de la API: solo se muestran por tandas para que la página sea ligera.
  * Para reiniciar (cambio de filtros u orden) el padre le cambia la `key`.
  */

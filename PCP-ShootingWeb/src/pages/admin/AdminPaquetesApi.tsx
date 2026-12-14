@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { RichTextEditor } from '@/features/admin/RichTextEditor';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
 import { Button, DataTable, EmptyState, FormAlert, SelectField, StatusBadge, Switch, TextareaField, TextField, type Column } from '@/components/ui';
-import { IconClose, IconPlus } from '@/components/icons/icons';
+import { IconClose, IconEye, IconPencil, IconPlus } from '@/components/icons/icons';
+import { Markdown } from '@/features/blog/Markdown';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { money } from '@/features/admin/format';
 import {
@@ -16,8 +20,7 @@ import {
   type Consumable,
   type PackageDraft,
 } from '@/features/admin/paquetesApi';
-import { revealEditor } from '@/features/admin/scroll';
-import { AdminBody, Panel, Split } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, IconAction, RowActions } from '@/features/admin/ui';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 
@@ -43,6 +46,11 @@ export default function AdminPaquetesApi() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<PackageDraft | null>(null);
+  /** Panel lateral: «ver» (solo consulta) o «editar». Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  /** Copia al abrir/guardar para avisar de cambios sin guardar. */
+  const [baseline, setBaseline] = useState('');
   const [codeTouched, setCodeTouched] = useState(true);
   const [msg, setMsg] = useState<Msg>(null);
   const [saving, setSaving] = useState(false);
@@ -64,16 +72,62 @@ export default function AdminPaquetesApi() {
   }, [canEdit]);
 
   useEffect(() => {
-    void load().then((p) => {
-      if (p && p[0]) setEditing((d) => d ?? p[0]!);
-    });
+    void load();
   }, [load]);
+
+  function view(p: PackageDraft) {
+    setViewId(p.id);
+    setMsg(null);
+    setMode('ver');
+  }
 
   function open(p: PackageDraft, isNew = false) {
     setEditing(p);
+    setBaseline(JSON.stringify(p));
     setCodeTouched(!isNew);
     setMsg(null);
-    revealEditor();
+    setViewId(null);
+    setMode('editar');
+  }
+
+  /** Cierra el panel; si hay cambios sin guardar, pregunta antes. */
+  async function closeDrawer(): Promise<boolean> {
+    if (mode === 'editar' && editing && JSON.stringify(editing) !== baseline) {
+      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: 'Hay cambios sin guardar en este paquete.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
+      if (!ok) return false;
+    }
+    setMode(null);
+    setViewId(null);
+    setEditing(null);
+    setMsg(null);
+    return true;
+  }
+
+  /**
+   * La API no borra paquetes (se conservan por las reservas que los usan): se desactivan y dejan de aparecer al reservar.
+   * Guarda el paquete completo con `activo=false` (PUT con versión).
+   */
+  async function deactivate(p: PackageDraft) {
+    const ok = await confirmDialog({
+      title: `¿Desactivar «${p.name}»?`,
+      message: 'Dejará de aparecer al reservar. Las reservas que ya lo usan no cambian y puedes volver a activarlo cuando quieras.',
+      confirmLabel: 'Desactivar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await savePackage({ ...p, active: false });
+      toast.success(`«${p.name}» se desactivó.`);
+      const list = await load();
+      const fresh = list?.find((x) => x.id === p.id);
+      if (fresh && editing?.id === p.id) {
+        setEditing(fresh);
+        setBaseline(JSON.stringify(fresh));
+      }
+    } catch (e) {
+      toast.error(errorText(e, 'No pudimos desactivar el paquete.'));
+      if (e instanceof ApiError && e.status === 409) void load();
+    }
   }
 
   async function onSave() {
@@ -86,7 +140,10 @@ export default function AdminPaquetesApi() {
       const id = await savePackage(editing);
       const list = await load();
       const fresh = list?.find((p) => p.id === id);
-      if (fresh) setEditing(fresh);
+      if (fresh) {
+        setEditing(fresh);
+        setBaseline(JSON.stringify(fresh));
+      }
       setCodeTouched(true);
       setMsg({
         tone: 'success',
@@ -151,7 +208,20 @@ export default function AdminPaquetesApi() {
     { key: 'member', header: 'Socio CARTAQ', render: (p) => (p.memberPrice ? priceLabel(p.memberPrice) : 'Precio general') },
     { key: 'cons', header: 'Consumibles', hideOnMobile: true, render: (p) => p.consumables.map((c) => `${c.name} ×${c.perPerson}`).join(', ') || '—' },
     { key: 'status', header: 'Estado', render: stateBadge },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
+      render: (p) => (
+        <RowActions>
+          <IconAction label={`Ver ${p.name}`} icon={<IconEye size={18} />} onClick={() => view(p)} />
+          {canEdit && <IconAction label={`Editar ${p.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(p)} />}
+          {canEdit && p.active && <IconAction label={`Desactivar ${p.name}`} tone="danger" icon={<IconClose size={18} />} onClick={() => void deactivate(p)} />}
+        </RowActions>
+      ),
+    },
   ];
+  const viewed = viewId ? (packages.find((p) => p.id === viewId) ?? null) : null;
 
   const available = consumables.filter((c) => !editing?.consumables.some((x) => x.productId === c.id));
   const setLine = (i: number, patch: Partial<PackageDraft['consumables'][number]>) =>
@@ -175,17 +245,15 @@ export default function AdminPaquetesApi() {
         {status === 'error' ? (
           <EmptyState title="No pudimos cargar los paquetes" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
         ) : (
-          <Split
-            asideWidth={420}
-            main={
+          <>
               <div className={styles.tableCard}>
                 <DataTable
                   caption="Paquetes"
                   columns={cols}
                   rows={packages}
                   rowKey={(p) => p.id ?? 'nuevo'}
-                  onRowClick={(p) => open(p)}
-                  selectedKey={editing?.id ?? undefined}
+                  onRowClick={view}
+                  selectedKey={mode ? (viewId ?? editing?.id ?? undefined) : undefined}
                   empty={
                     <EmptyState
                       title={status === 'loading' ? 'Cargando paquetes…' : 'Aún no hay paquetes'}
@@ -194,10 +262,98 @@ export default function AdminPaquetesApi() {
                   }
                 />
               </div>
-            }
-            aside={
-              editing && (
-                <Panel title={editing.id ? (canEdit ? 'Editar paquete' : 'Paquete') : 'Nuevo paquete'} id="editor" actions={editing.id ? stateBadge(editing) : undefined}>
+
+            <AdminDrawer
+              open={mode === 'ver' && Boolean(viewed)}
+              eyebrow="Ver paquete"
+              title={viewed?.name ?? ''}
+              resetKey={`ver-${viewId}`}
+              onClose={() => void closeDrawer()}
+              footer={
+                viewed && (
+                  <>
+                    <Button variant="secondary" onClick={() => void closeDrawer()}>
+                      Cerrar
+                    </Button>
+                    {canEdit && (
+                      <Button iconStart={<IconPencil size={16} />} onClick={() => open(viewed)}>
+                        Editar
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {viewed && (
+                <>
+                  <div className={styles.drawerHeadRow}>{stateBadge(viewed)}</div>
+                  <dl className={styles.facts}>
+                    <div>
+                      <dt>Código</dt>
+                      <dd>{viewed.code}</dd>
+                    </div>
+                    <div>
+                      <dt>Precio por persona</dt>
+                      <dd>{priceLabel(viewed.price)}</dd>
+                    </div>
+                    <div>
+                      <dt>Socio CARTAQ</dt>
+                      <dd>{viewed.memberPrice ? priceLabel(viewed.memberPrice) : 'Precio general'}</dd>
+                    </div>
+                  </dl>
+                  {viewed.description && <p className={styles.preLine}>{viewed.description}</p>}
+                  <div className={styles.subsection}>
+                    <h3 className={styles.subTitle}>Qué incluye</h3>
+                    {viewed.includes ? <Markdown className={styles.md}>{viewed.includes}</Markdown> : <p className={styles.muted}>Sin definir.</p>}
+                  </div>
+                  <div className={styles.subsection}>
+                    <h3 className={styles.subTitle}>Requisitos</h3>
+                    {viewed.requirements ? <Markdown className={styles.md}>{viewed.requirements}</Markdown> : <p className={styles.muted}>Sin requisitos.</p>}
+                  </div>
+                  <div className={styles.subsection}>
+                    <h3 className={styles.subTitle}>Consumibles por persona</h3>
+                    {viewed.consumables.length === 0 ? (
+                      <p className={styles.muted}>Sin consumibles.</p>
+                    ) : (
+                      <ul className={styles.list}>
+                        {viewed.consumables.map((c) => (
+                          <li key={c.productId} className={styles.row}>
+                            <span>{c.name}{c.active ? '' : ' (inactivo)'}</span>
+                            <strong>× {c.perPerson}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  {!canEdit && <p className={styles.muted}>Recepción puede consultar los paquetes; solo un Administrador los edita.</p>}
+                </>
+              )}
+            </AdminDrawer>
+
+            <AdminDrawer
+              open={mode === 'editar' && Boolean(editing)}
+              eyebrow={editing?.id ? 'Editar paquete' : 'Nuevo paquete'}
+              title={editing?.name.trim() || (editing?.id ? 'Paquete' : 'Nuevo paquete')}
+              resetKey={`editar-${editing?.id ?? 'nuevo'}`}
+              onClose={() => void closeDrawer()}
+              footer={
+                editing && (
+                  <>
+                    <Button variant="secondary" onClick={() => void closeDrawer()}>
+                      Cerrar
+                    </Button>
+                    {canEdit && (
+                      <Button loading={saving} onClick={() => void onSave()}>
+                        {editing.id ? 'Guardar paquete' : 'Crear paquete'}
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {editing && (
+                <>
+                  {editing.id && <div className={styles.drawerHeadRow}>{stateBadge(editing)}</div>}
                   {!canEdit && <p className={styles.muted}>Recepción puede consultar los paquetes; solo un Administrador los edita.</p>}
                   <fieldset disabled={!canEdit} className={styles.fieldset}>
                     <TextField
@@ -220,22 +376,22 @@ export default function AdminPaquetesApi() {
                       }}
                     />
                     <TextareaField label="Descripción" rows={2} maxLength={4000} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
-                    <TextareaField
+                    <RichTextEditor
                       label="Qué incluye"
-                      hint="Se muestra al reservar en lugar de la duración. Un punto por línea, empezando con «- »."
-                      rows={4}
+                      hint="Se muestra al reservar en lugar de la duración. Usa la lista con viñetas: un punto por cosa incluida."
+                      minHeight={120}
                       maxLength={10000}
-                      placeholder={'- 30 diábolos\n- Renta de rifle\n- Acompañamiento del personal'}
+                      placeholder="Ej. 30 diábolos, renta de rifle, acompañamiento del personal…"
                       value={editing.includes}
-                      onChange={(e) => setEditing({ ...editing, includes: e.target.value })}
+                      onChange={(includes) => setEditing((e) => e && { ...e, includes })}
                     />
-                    <TextareaField
+                    <RichTextEditor
                       label="Requisitos (opcional)"
-                      rows={2}
+                      minHeight={90}
                       maxLength={10000}
-                      placeholder="- Responsiva firmada por participante"
+                      placeholder="Ej. Responsiva firmada por participante"
                       value={editing.requirements}
-                      onChange={(e) => setEditing({ ...editing, requirements: e.target.value })}
+                      onChange={(requirements) => setEditing((e) => e && { ...e, requirements })}
                     />
                     <div className={styles.grid2}>
                       <TextField
@@ -317,18 +473,12 @@ export default function AdminPaquetesApi() {
                       onChange={(active) => setEditing({ ...editing, active })}
                     />
                   </fieldset>
-
                   {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
-                  {canEdit && (
-                    <Button size="lg" fullWidth loading={saving} onClick={() => void onSave()}>
-                      {editing.id ? 'Guardar paquete' : 'Crear paquete'}
-                    </Button>
-                  )}
-                  <p className={styles.muted}>Pendiente con el cliente: nombres, precios y consumibles exactos de cada paquete.</p>
-                </Panel>
-              )
-            }
-          />
+                  <p className={styles.muted}>Pendiente con el cliente: nombres, precios y consumibles exactos de cada paquete. Los paquetes no se borran (los usan las reservas): desactívalos.</p>
+                </>
+              )}
+            </AdminDrawer>
+          </>
         )}
       </AdminBody>
     </>

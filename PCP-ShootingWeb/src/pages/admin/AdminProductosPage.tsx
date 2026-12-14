@@ -12,6 +12,7 @@ import { AdminBody, Panel, SegmentedTabs, Split, UploadDrop } from '@/features/a
 import { AdminArmasDemo } from './AdminArmasDemo';
 import AdminProductosApi from './AdminProductosApi';
 import styles from './AdminShared.module.css';
+import { confirmDialog } from '@/lib/confirm';
 
 const SIZES = ['CH', 'M', 'G', 'XG'];
 const CATEGORIES: AdminProduct['category'][] = ['Playera', 'Gorra', 'Taza', 'Stickers'];
@@ -194,8 +195,8 @@ function AdminProductosDemo() {
                       <Button
                         size="lg"
                         variant="secondary"
-                        onClick={() => {
-                          if (!window.confirm(`¿Eliminar "${editing.name}"?`)) return;
+                        onClick={async () => {
+                          if (!(await confirmDialog({ title: `¿Borrar «${editing.name}»?`, message: 'Esta acción no se puede deshacer.', confirmLabel: 'Sí, borrar', tone: 'danger' }))) return;
                           update((d) => ({ ...d, products: d.products.filter((p) => p.id !== editing.id) }));
                           setEditing(null);
                         }}

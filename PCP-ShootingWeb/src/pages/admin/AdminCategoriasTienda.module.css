@@ -18,3 +18,8 @@
     margin-left: 12px;
   }
 }
+
+/* Tipos (subcategorías) en la tabla: sangría para leer el árbol. */
+.childCell {
+  padding-left: 24px;
+}

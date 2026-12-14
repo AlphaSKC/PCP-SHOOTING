@@ -11,6 +11,7 @@ import { formatDate, formatMXN } from '@/lib/format';
 import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './PedidoPage.module.css';
 import ClipCheckout from '@/features/pagos/ClipCheckout';
+import { confirmDialog } from '@/lib/confirm';
 
 /** Pedido confirmado (MPedidoOk). Se recoge en el club; se avisa por WhatsApp cuando esté listo. */
 export default function PedidoPage() {
@@ -81,7 +82,15 @@ export default function PedidoPage() {
       : 'Te avisaremos por WhatsApp cuando esté listo para recoger en el club.';
 
   async function onCancel() {
-    if (!order || !window.confirm(`¿Cancelar el pedido #${order.folio}?`)) return;
+    if (!order) return;
+    const ok = await confirmDialog({
+      title: `¿Cancelar el pedido #${order.folio}?`,
+      message: 'Ya no podrás pagarlo ni recogerlo. Si cambias de opinión, haz un pedido nuevo.',
+      confirmLabel: 'Sí, cancelar',
+      cancelLabel: 'No',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setCancelling(true);
     setActionError(null);
     try {

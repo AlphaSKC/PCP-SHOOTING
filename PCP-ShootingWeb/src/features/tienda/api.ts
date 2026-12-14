@@ -58,6 +58,8 @@ type ApiProduct = {
   /** F29: opciones (en el catálogo público solo las activas). */
   nombreOpcion?: string | null;
   opciones?: { id: string; sku: string; valor: string; precio: number; orden: number; activa?: boolean; existencia: number; agotado: boolean }[] | null;
+  /** F33: fecha de alta UTC (inmutable); null en históricos sin evidencia. */
+  creadoEnUtc?: string | null;
 };
 
 /** Tallas fijas de la API, en este orden. */
@@ -114,6 +116,7 @@ export function mapApiProduct(p: ApiProduct, index: number): Product | null {
     brand: p.marca ? { id: p.marca.id, name: p.marca.nombre, slug: p.marca.slug, logoUrl: p.marca.logoUrl, order: p.marca.orden ?? 0 } : null,
     notes: p.notasMarkdown,
     featured: index + 1,
+    createdUtc: p.creadoEnUtc ?? null,
     stock: p.existencia ?? null,
     soldOut: Boolean(p.agotado),
     ...(p.opciones?.length
@@ -132,6 +135,30 @@ export function mapApiProduct(p: ApiProduct, index: number): Product | null {
         }
       : {}),
   };
+}
+
+/**
+ * F33 · «Lo más nuevo» primero: fecha de alta descendente; sin fecha (null) al final, nunca como «hoy».
+ * Desempate estable con el orden de la API (`featured`).
+ */
+export function newestFirst(a: Product, b: Product): number {
+  const ta = a.createdUtc ? Date.parse(a.createdUtc) : NaN;
+  const tb = b.createdUtc ? Date.parse(b.createdUtc) : NaN;
+  const ha = !Number.isNaN(ta), hb = !Number.isNaN(tb);
+  if (ha !== hb) return ha ? -1 : 1;
+  if (ha && hb) {
+    if (ta !== tb) return tb - ta;
+    // Date.parse corta a milisegundos: una importación masiva solo difiere en microsegundos.
+    const fa = subMs(a.createdUtc!), fb = subMs(b.createdUtc!);
+    if (fa !== fb) return fb - fa;
+  }
+  return a.featured - b.featured;
+}
+
+/** Fracción por debajo del milisegundo («…38.874198Z» → 198). */
+function subMs(iso: string): number {
+  const m = /\.(\d+)/.exec(iso);
+  return m ? Number(m[1].padEnd(9, '0').slice(3, 9)) : 0;
 }
 
 /**

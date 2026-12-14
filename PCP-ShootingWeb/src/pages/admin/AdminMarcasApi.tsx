@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Chip, ChipGroup, EmptyState, FormAlert, StatusBadge, Switch, TextField } from '@/components/ui';
-import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons/icons';
-import { revealEditor } from '@/features/admin/scroll';
-import { Panel, Section, Split, UploadDrop } from '@/features/admin/ui';
+import { Button, Chip, ChipGroup, DataTable, EmptyState, FormAlert, ListPager, StatusBadge, Switch, TextField, type Column } from '@/components/ui';
+import { IconChevronLeft, IconChevronRight, IconClose, IconEye, IconPencil, IconPlus } from '@/components/icons/icons';
+import { AdminDrawer, IconAction, RowActions, UploadDrop } from '@/features/admin/ui';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
+import { usePaged } from '@/lib/usePaged';
 import {
   LOGO_ACCEPT,
   LOGO_MAX_BYTES,
@@ -16,7 +18,6 @@ import {
   type BrandDraft,
 } from '@/features/marcas/api';
 import { ApiError } from '@/lib/api';
-import { cx } from '@/lib/format';
 import styles from './AdminShared.module.css';
 import own from './AdminMarcasApi.module.css';
 
@@ -46,6 +47,10 @@ export function AdminMarcasApi() {
   const [busy, setBusy] = useState(false);
   // Patrocinadores (carrusel de la portada) y marcas de los productos de la tienda viven en la misma lista (F24).
   const [view, setView] = useState<'patrocinadores' | 'productos' | 'todas'>('patrocinadores');
+  /** Panel lateral: «ver» o «editar». Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -64,20 +69,61 @@ export function AdminMarcasApi() {
   }, []);
 
   useEffect(() => {
-    void load().then((list) => {
-      if (list?.[0]) setEdit((d) => d ?? list[0]!);
-    });
+    void load();
   }, [load]);
 
   const previewUrl = file?.preview;
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
+  function viewBrand(b: BrandDraft) {
+    setViewId(b.id);
+    setMsg(null);
+    setMode('ver');
+  }
+
   function open(b: BrandDraft) {
     setEdit(b);
+    setBaseline(JSON.stringify(b));
     setFile(null);
     setLogoFailed(false);
     setMsg(null);
-    revealEditor();
+    setViewId(null);
+    setMode('editar');
+  }
+
+  async function closeDrawer() {
+    if (mode === 'editar' && edit && (JSON.stringify(edit) !== baseline || file)) {
+      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: 'Hay cambios sin guardar en esta marca.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
+      if (!ok) return;
+    }
+    setMode(null);
+    setViewId(null);
+    setEdit(null);
+    setFile(null);
+    setMsg(null);
+  }
+
+  /** Las marcas no se borran (las usan los productos): se ocultan. */
+  async function hide(b: BrandDraft) {
+    const ok = await confirmDialog({
+      title: `¿Ocultar «${b.name}»?`,
+      message: 'Dejará de verse en la tienda y en la portada. Los productos conservan la marca y puedes volver a activarla.',
+      confirmLabel: 'Ocultar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      const saved = await saveBrand({ ...b, active: false });
+      toast.success(`«${b.name}» se ocultó.`);
+      await load();
+      if (edit?.id === b.id) {
+        setEdit(saved);
+        setBaseline(JSON.stringify(saved));
+      }
+    } catch (e) {
+      toast.error(errorText(e, 'No pudimos ocultar la marca.'));
+      if (e instanceof ApiError && e.status === 409) void load();
+    }
   }
 
   function pick(files: File[]) {
@@ -113,7 +159,9 @@ export function AdminMarcasApi() {
         setLogoFailed(false);
       }
       const list = await load();
-      setEdit(list?.find((b) => b.id === saved.id) ?? saved);
+      const fresh = list?.find((b) => b.id === saved.id) ?? saved;
+      setEdit(fresh);
+      setBaseline(JSON.stringify(fresh));
       setMsg({ tone: 'success', text: saved.active ? 'Marca guardada. Ya aparece en la portada.' : 'Marca guardada (oculta en la portada).' });
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
@@ -130,14 +178,18 @@ export function AdminMarcasApi() {
   }
 
   async function onRemoveLogo() {
-    if (!edit?.id || !window.confirm('¿Quitar el logo? La marca se mostrará solo con su nombre.')) return;
+    if (!edit?.id) return;
+    if (!(await confirmDialog({ title: '¿Quitar el logo?', message: 'La marca se mostrará solo con su nombre.', confirmLabel: 'Quitar logo', tone: 'danger' }))) return;
     setBusy(true);
     setMsg(null);
     try {
       await removeBrandLogo(edit.id);
       const list = await load();
       const fresh = list?.find((b) => b.id === edit.id);
-      if (fresh) setEdit(fresh);
+      if (fresh) {
+        setEdit(fresh);
+        setBaseline(JSON.stringify(fresh));
+      }
       setMsg({ tone: 'success', text: 'Logo quitado: se muestra el nombre.' });
     } catch (e) {
       setMsg({ tone: 'error', text: errorText(e, 'No pudimos quitar el logo.') });
@@ -165,6 +217,10 @@ export function AdminMarcasApi() {
     }
   }
 
+  const taxonomyEarly = brands.some((b) => b.taxonomy);
+  const shownList = !taxonomyEarly || view === 'todas' ? brands : brands.filter((b) => (view === 'patrocinadores' ? b.carousel : !b.carousel));
+  const paged = usePaged(shownList, 10);
+
   if (status === 'missing') {
     return (
       <EmptyState
@@ -179,20 +235,62 @@ export function AdminMarcasApi() {
   // F24: el backend ya devuelve `slug` (tienda por marcas).
   const taxonomy = brands.some((b) => b.taxonomy);
   const logo = file?.preview ?? edit?.logoUrl ?? null;
-  const shown = !taxonomy || view === 'todas' ? brands : brands.filter((b) => (view === 'patrocinadores' ? b.carousel : !b.carousel));
+  const shown = shownList;
+  const viewed = viewId ? (brands.find((b) => b.id === viewId) ?? null) : null;
+  const cols: Column<BrandDraft>[] = [
+    {
+      key: 'name',
+      header: 'Marca',
+      primary: true,
+      render: (b) => (
+        <span className={own.rowMain}>
+          <BrandPreview name={b.name} tagline="" logo={b.logoUrl} />
+          <span className={styles.stack}>
+            <strong>{b.name}</strong>
+            <span>
+              {b.logoUrl ? 'Con logo' : 'Solo texto'}
+              {b.tagline ? ` · ${b.tagline}` : ''}
+            </span>
+          </span>
+        </span>
+      ),
+    },
+    { key: 'state', header: 'Estado', render: (b) => <StatusBadge status={b.active ? 'publicado' : 'pausado'} /> },
+    {
+      key: 'order',
+      header: 'Orden',
+      render: (b) => {
+        const i = shown.findIndex((x) => x.id === b.id);
+        return (
+          <span className={own.order} onClick={(e) => e.stopPropagation()}>
+            <Button variant="secondary" aria-label={`Subir ${b.name}`} disabled={busy || i === 0} onClick={() => void move(shown, i, -1)}>
+              <IconChevronLeft size={16} className={own.up} />
+            </Button>
+            <Button variant="secondary" aria-label={`Bajar ${b.name}`} disabled={busy || i === shown.length - 1} onClick={() => void move(shown, i, 1)}>
+              <IconChevronRight size={16} className={own.up} />
+            </Button>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
+      render: (b) => (
+        <RowActions>
+          <IconAction label={`Ver ${b.name}`} icon={<IconEye size={18} />} onClick={() => viewBrand(b)} />
+          <IconAction label={`Editar ${b.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(b)} />
+          {b.active && <IconAction label={`Ocultar ${b.name}`} tone="danger" icon={<IconClose size={18} />} onClick={() => void hide(b)} />}
+        </RowActions>
+      ),
+    },
+  ];
 
   return (
-    <Split
-      asideWidth={420}
-      main={
-        <Section
-          title={taxonomy ? 'Patrocinadores y marcas' : 'Marcas que nos acompañan'}
-          actions={
-            <Button iconStart={<IconPlus size={16} />} onClick={() => open({ ...emptyBrand(nextOrder, taxonomy), carousel: view !== 'productos' })}>
-              {view === 'productos' ? 'Nueva marca de producto' : view === 'patrocinadores' && taxonomy ? 'Nuevo patrocinador' : 'Nueva marca'}
-            </Button>
-          }
-        >
+    <>
+      <div className={styles.toolbar}>
+        <div>
           {taxonomy && (
             <ChipGroup label="Ver">
               <Chip selected={view === 'patrocinadores'} onClick={() => setView('patrocinadores')}>
@@ -213,39 +311,94 @@ export function AdminMarcasApi() {
                 : 'Patrocinadores = marcas con «Mostrar también en el carrusel de la portada», en este orden. Una marca puede ser patrocinador y también marca de productos.'
               : 'Aparecen en la portada, en este orden, dentro del carrusel. Cada marca puede llevar logo o solo su nombre.'}
           </p>
-          {status === 'loading' ? (
-            <p className={styles.muted}>Cargando marcas…</p>
-          ) : shown.length === 0 ? (
-            <p className={styles.muted}>{brands.length === 0 ? 'Aún no hay marcas. Agrega la primera con «Nueva marca».' : 'No hay marcas en esta vista.'}</p>
-          ) : (
-            <ul className={styles.list}>
-              {shown.map((b, i) => (
-                <li key={b.id} className={cx(own.row, b.id === edit?.id && own.rowSelected)}>
-                  <button type="button" className={own.rowMain} onClick={() => open(b)}>
-                    <BrandPreview name={b.name} tagline="" logo={b.logoUrl} />
-                    <span className={styles.stack}>
-                      <strong>{b.name}</strong>
-                      <span>{b.logoUrl ? 'Con logo' : 'Solo texto'}{b.tagline ? ` · ${b.tagline}` : ''}</span>
-                    </span>
-                  </button>
-                  <StatusBadge status={b.active ? 'publicado' : 'pausado'} />
-                  <span className={own.order}>
-                    <Button variant="secondary" aria-label={`Subir ${b.name}`} disabled={busy || i === 0} onClick={() => void move(shown, i, -1)}>
-                      <IconChevronLeft size={16} className={own.up} />
-                    </Button>
-                    <Button variant="secondary" aria-label={`Bajar ${b.name}`} disabled={busy || i === shown.length - 1} onClick={() => void move(shown, i, 1)}>
-                      <IconChevronRight size={16} className={own.up} />
-                    </Button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      }
-      aside={
-        edit && (
-          <Panel title={edit.id ? 'Editar marca' : 'Nueva marca'} id="editor">
+        </div>
+            <Button iconStart={<IconPlus size={16} />} onClick={() => open({ ...emptyBrand(nextOrder, taxonomy), carousel: view !== 'productos' })}>
+              {view === 'productos' ? 'Nueva marca de producto' : view === 'patrocinadores' && taxonomy ? 'Nuevo patrocinador' : 'Nueva marca'}
+            </Button>
+      </div>
+      <div className={styles.tableCard}>
+        <DataTable
+          caption={taxonomy ? 'Patrocinadores y marcas' : 'Marcas que nos acompañan'}
+          columns={cols}
+          rows={paged.rows}
+          rowKey={(b) => b.id ?? 'nueva'}
+          onRowClick={viewBrand}
+          selectedKey={mode ? (viewId ?? edit?.id ?? undefined) : undefined}
+          empty={<p className={styles.empty}>{status === 'loading' ? 'Cargando marcas…' : brands.length === 0 ? 'Aún no hay marcas. Agrega la primera con «Nueva marca».' : 'No hay marcas en esta vista.'}</p>}
+        />
+        <div className={styles.pager}>
+          <ListPager {...paged} onChange={paged.setPage} label="Páginas de marcas" />
+        </div>
+      </div>
+
+      <AdminDrawer
+        open={mode === 'ver' && Boolean(viewed)}
+        eyebrow="Ver marca"
+        title={viewed?.name ?? ''}
+        resetKey={`ver-${viewId}`}
+        onClose={() => void closeDrawer()}
+        footer={
+          viewed && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button iconStart={<IconPencil size={16} />} onClick={() => open(viewed)}>
+                Editar
+              </Button>
+            </>
+          )
+        }
+      >
+        {viewed && (
+          <>
+            <div className={styles.drawerHeadRow}>
+              <StatusBadge status={viewed.active ? 'publicado' : 'pausado'} />
+              {taxonomy && viewed.carousel && <StatusBadge tone="info">En el carrusel</StatusBadge>}
+            </div>
+            <span className={styles.muted}>Así se ve en la portada</span>
+            <BrandPreview name={viewed.name} tagline={viewed.tagline} logo={viewed.logoUrl} />
+            <dl className={styles.facts}>
+              <div>
+                <dt>Sitio de la marca</dt>
+                <dd>{viewed.url ? <a href={viewed.url} target="_blank" rel="noreferrer">{viewed.url}</a> : 'Sin sitio'}</dd>
+              </div>
+              {taxonomy && (
+                <div>
+                  <dt>Dirección en la tienda</dt>
+                  <dd>{viewed.slug || 'Se genera del nombre'}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Orden</dt>
+                <dd>{viewed.order}</dd>
+              </div>
+            </dl>
+          </>
+        )}
+      </AdminDrawer>
+
+      <AdminDrawer
+        open={mode === 'editar' && Boolean(edit)}
+        eyebrow={edit?.id ? 'Editar marca' : 'Nueva marca'}
+        title={edit?.name.trim() || (edit?.id ? 'Marca' : 'Nueva marca')}
+        resetKey={`editar-${edit?.id ?? 'nueva'}`}
+        onClose={() => void closeDrawer()}
+        footer={
+          edit && (
+            <>
+              <Button variant="secondary" onClick={() => void closeDrawer()}>
+                Cerrar
+              </Button>
+              <Button loading={busy} onClick={() => void onSave()}>
+                {edit.id ? 'Guardar marca' : 'Agregar marca'}
+              </Button>
+            </>
+          )
+        }
+      >
+        {edit && (
+          <>
             <span className={styles.muted}>Así se verá en la portada</span>
             <BrandPreview name={edit.name} tagline={edit.tagline} logo={logo} />
             {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
@@ -282,12 +435,9 @@ export function AdminMarcasApi() {
             ) : (
               <Switch label="Visible en la portada" showLabel checked={edit.active} onChange={(active) => setEdit({ ...edit, active })} />
             )}
-            <Button size="lg" fullWidth loading={busy} onClick={() => void onSave()}>
-              {edit.id ? 'Guardar marca' : 'Agregar marca'}
-            </Button>
-          </Panel>
-        )
-      }
-    />
+          </>
+        )}
+      </AdminDrawer>
+    </>
   );
 }

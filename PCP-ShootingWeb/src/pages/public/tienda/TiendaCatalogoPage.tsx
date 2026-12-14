@@ -13,7 +13,7 @@ const readHidden = () => {
   }
 };
 import { useAsync } from '@/features/reservas/useAsync';
-import { canBuy, getProducts } from '@/features/tienda/api';
+import { canBuy, getProducts, newestFirst } from '@/features/tienda/api';
 import { childrenOf, getStoreCategories, rootsOf, type StoreCategory } from '@/features/tienda/categoriasApi';
 import { InfiniteTiles } from '@/features/tienda/components/InfiniteTiles';
 import { TileGrid } from '@/features/tienda/components/ProductTile';
@@ -23,6 +23,7 @@ import styles from './TiendaCatalogoPage.module.css';
 
 const SORTS = [
   { value: 'destacados', label: 'Destacados' },
+  { value: 'nuevos', label: 'Lo más nuevo' },
   { value: 'precio-asc', label: 'Precio: menor a mayor' },
   { value: 'precio-desc', label: 'Precio: mayor a menor' },
   { value: 'nombre', label: 'Nombre (A–Z)' },
@@ -39,6 +40,7 @@ const PRICES = [
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function sortProducts(list: Product[], sort: string) {
+  if (sort === 'nuevos') return [...list].sort(newestFirst);
   return [...list].sort((a, b) =>
     sort === 'precio-asc' ? a.price - b.price : sort === 'precio-desc' ? b.price - a.price : sort === 'nombre' ? a.name.localeCompare(b.name, 'es') : a.featured - b.featured,
   );
@@ -158,7 +160,7 @@ export default function TiendaCatalogoPage() {
 
   if (cats.error || prods.error) {
     return (
-      <div className={`container ${styles.page}`}>
+      <div className={`container-fluid ${styles.page}`}>
         <EmptyState
           title="No pudimos cargar la tienda"
           description={(cats.error ?? prods.error)!.message}
@@ -170,7 +172,7 @@ export default function TiendaCatalogoPage() {
 
   if (categoria && (!category || (sub && marcaParam && !type))) {
     return (
-      <div className={`container ${styles.page}`}>
+      <div className={`container-fluid ${styles.page}`}>
         <title>Categoría no disponible · PCP Shooting</title>
         <EmptyState
           title={cats.data === null ? 'Las categorías de la tienda estarán disponibles pronto' : 'Categoría no disponible'}
@@ -249,7 +251,7 @@ export default function TiendaCatalogoPage() {
   );
 
   return (
-    <div className={`container ${styles.page}`}>
+    <div className={`container-fluid ${styles.page}`}>
       <title>{`${title} · Tienda PCP Shooting`}</title>
       <meta name="description" content={scope?.description || `${title} en la tienda oficial de PCP Shooting. Compra en línea y recoge en el club.`} />
 
@@ -337,7 +339,7 @@ function FilterGroup({ title, children }: { title: string; children: ReactNode }
 
 function CatalogSkeleton() {
   return (
-    <div className={`container ${styles.page}`} role="status" aria-live="polite">
+    <div className={`container-fluid ${styles.page}`} role="status" aria-live="polite">
       <span className="visually-hidden">Cargando productos…</span>
       <Skeleton width={180} height={14} />
       <Skeleton width={320} height={34} />

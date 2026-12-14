@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { IconUpload } from '@/components/icons/icons';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IconClose, IconUpload } from '@/components/icons/icons';
 import { cx } from '@/lib/format';
 import styles from './ui.module.css';
 
@@ -146,4 +146,123 @@ export function UploadDrop({
 /** Aviso de que el panel usa datos de demostración. */
 export function DemoNote({ children }: { children: ReactNode }) {
   return <p className={styles.demo}>{children}</p>;
+}
+
+/**
+ * Acciones con íconos dentro de una fila de tabla (la fila completa ya abre la ficha/editor).
+ * Cada acción tiene nombre accesible y tooltip; el clic no se propaga a la fila.
+ */
+export function RowActions({ children }: { children: ReactNode }) {
+  return (
+    <span className={styles.rowActions} onClick={(e) => e.stopPropagation()}>
+      {children}
+    </span>
+  );
+}
+
+type IconActionProps = {
+  label: string;
+  icon: ReactNode;
+  /** Enlace (tel:, WhatsApp, página pública…). Sin `href` es un botón. */
+  href?: string;
+  external?: boolean;
+  onClick?: () => void;
+  tone?: 'default' | 'whatsapp' | 'primary' | 'danger';
+};
+
+export function IconAction({ label, icon, href, external, onClick, tone = 'default' }: IconActionProps) {
+  const cls = cx(styles.iconAction, tone === 'whatsapp' && styles.iconWhatsapp, tone === 'primary' && styles.iconPrimary, tone === 'danger' && styles.iconDanger);
+  if (href)
+    return (
+      <a href={href} className={cls} aria-label={label} title={label} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+        {icon}
+      </a>
+    );
+  return (
+    <button type="button" className={cls} aria-label={label} title={label} onClick={onClick}>
+      {icon}
+    </button>
+  );
+}
+
+/**
+ * Panel lateral para VER o EDITAR un elemento de una lista (Productos, Clientes…).
+ * La lista ocupa todo el ancho y el panel solo aparece al pulsar Ver/Editar/Nuevo.
+ * Computadora/tableta: se desliza desde la derecha sobre la lista. Celular: pantalla completa.
+ * <dialog> nativo: foco atrapado, Esc o clic fuera = `onClose` (que puede pedir confirmación si hay cambios).
+ */
+export function AdminDrawer({
+  open,
+  title,
+  eyebrow,
+  onClose,
+  children,
+  footer,
+  headerActions,
+  resetKey,
+}: {
+  open: boolean;
+  title: string;
+  /** Texto pequeño sobre el título («Ver producto», «Editar producto»). */
+  eyebrow?: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Botones fijos abajo (Guardar, Editar…). */
+  footer?: ReactNode;
+  /** Íconos junto a cerrar (ver en tienda, borrar…). */
+  headerActions?: ReactNode;
+  /** Al cambiar (otro elemento, ver ↔ editar) el contenido vuelve arriba. */
+  resetKey?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  // Al cambiar de elemento, el contenido vuelve arriba.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [open, resetKey]);
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.drawer}
+      aria-labelledby="drawer-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {open && (
+        <div className={styles.drawerInner}>
+          <header className={styles.drawerHead}>
+            <div className={styles.drawerTitles}>
+              {eyebrow && <span className={styles.drawerEyebrow}>{eyebrow}</span>}
+              {/* El foco inicial va al título (no a un botón), para no marcar una acción como seleccionada. */}
+              <h2 id="drawer-title" className={styles.drawerTitle} tabIndex={-1} autoFocus>
+                {title}
+              </h2>
+            </div>
+            <div className={styles.drawerHeadActions}>
+              {headerActions}
+              <button type="button" className={styles.drawerClose} aria-label="Cerrar" title="Cerrar" onClick={onClose}>
+                <IconClose size={20} />
+              </button>
+            </div>
+          </header>
+          <div ref={bodyRef} className={styles.drawerBody}>
+            {children}
+          </div>
+          {footer && <footer className={styles.drawerFoot}>{footer}</footer>}
+        </div>
+      )}
+    </dialog>
+  );
 }

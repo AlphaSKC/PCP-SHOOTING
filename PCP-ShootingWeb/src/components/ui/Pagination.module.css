@@ -38,3 +38,22 @@
   padding: 0 4px;
   color: var(--color-muted);
 }
+
+/* ListPager: rango + páginas, para listas cortas paginadas en el cliente. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 8px;
+}
+
+.footer > nav {
+  margin: 0;
+}
+
+.range {
+  color: var(--color-muted);
+  font-size: 13px;
+}

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DeleteProductButton } from '@/features/admin/DeleteProductButton';
+import { deleteProductFlow } from '@/features/admin/DeleteProductButton';
+import { ProductView } from '@/features/admin/ProductView';
+import { RichTextEditor } from '@/features/admin/RichTextEditor';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
 import { useSearchParams } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
 import {
@@ -17,7 +21,7 @@ import {
   TextField,
   type Column,
 } from '@/components/ui';
-import { IconPlus } from '@/components/icons/icons';
+import { IconEye, IconPencil, IconPlus, IconTrash } from '@/components/icons/icons';
 import { money } from '@/features/admin/format';
 import {
   IMAGE_ACCEPT,
@@ -36,8 +40,7 @@ import {
   type ProductDraft,
   type StoreCategory,
 } from '@/features/admin/productosApi';
-import { revealEditor } from '@/features/admin/scroll';
-import { AdminBody, Panel, SegmentedTabs, Split, UploadDrop } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, IconAction, RowActions, SegmentedTabs, UploadDrop } from '@/features/admin/ui';
 import { ApiError } from '@/lib/api';
 import { AdminArmasApi } from './AdminArmasApi';
 import { AdminCategoriasTienda } from './AdminCategoriasTienda';
@@ -97,6 +100,11 @@ export default function AdminProductosApi() {
   const [q, setQ] = useState('');
 
   const [draft, setDraft] = useState<ProductDraft | null>(null);
+  /** Panel lateral: «ver» (solo lectura) o «editar». Cerrado = la lista ocupa todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  /** Copia del borrador al abrir/guardar: si cambia, al cerrar se pregunta si se descartan los cambios. */
+  const [baseline, setBaseline] = useState('');
   const [skuTouched, setSkuTouched] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const [saving, setSaving] = useState(false);
@@ -128,9 +136,7 @@ export default function AdminProductosApi() {
   }, []);
 
   useEffect(() => {
-    void load().then((list) => {
-      if (list && list[0]) setDraft((d) => d ?? toDraft(list[0]));
-    });
+    void load();
   }, [load]);
 
   // Categorías y marcas se recargan al volver de la pestaña «Categorías» (pudieron cambiar).
@@ -205,18 +211,67 @@ export default function AdminProductosApi() {
     setEntry({ qty: '', reason: 'Entrada de mercancía', size: entry.size, optionId: '', op: crypto.randomUUID() });
   }
 
+  function view(p: ApiAdminProduct) {
+    setViewId(p.id);
+    setMode('ver');
+  }
+
   function edit(p: ApiAdminProduct) {
-    setDraft(toDraft(p));
+    const d = toDraft(p);
+    setDraft(d);
+    setBaseline(JSON.stringify(d));
     setSkuTouched(true);
     resetSide();
-    revealEditor();
+    setViewId(null);
+    setMode('editar');
   }
 
   function startNew() {
-    setDraft(emptyDraft());
+    const d = emptyDraft();
+    setDraft(d);
+    setBaseline(JSON.stringify(d));
     setSkuTouched(false);
     resetSide();
-    revealEditor();
+    setViewId(null);
+    setMode('editar');
+  }
+
+  /** Cierra el panel; si hay cambios sin guardar, pregunta antes. */
+  async function closeDrawer(): Promise<boolean> {
+    if (mode === 'editar' && draft && (JSON.stringify(draft) !== baseline || pendingImage)) {
+      const ok = await confirmDialog({
+        title: '¿Descartar los cambios?',
+        message: 'Hay cambios sin guardar en este producto.',
+        confirmLabel: 'Descartar',
+        cancelLabel: 'Seguir editando',
+        tone: 'danger',
+      });
+      if (!ok) return false;
+    }
+    setMode(null);
+    setViewId(null);
+    setDraft(null);
+    resetSide();
+    return true;
+  }
+
+  /** Del editor a «Ver» (pregunta si hay cambios sin guardar). */
+  async function switchToView(p: ApiAdminProduct) {
+    if (await closeDrawer()) view(p);
+  }
+
+  /** Borrar con confirmación (solo productos sin historial; si no, la API explica y se sugiere ocultarlo). */
+  async function removeProduct(p: ApiAdminProduct) {
+    const r = await deleteProductFlow(p.id, p.name, 'ocúltalo con «Visible en la tienda»');
+    if (r === true) {
+      toast.success(`«${p.name}» se borró.`);
+      if (draft?.id === p.id || viewId === p.id) {
+        setMode(null);
+        setViewId(null);
+        setDraft(null);
+      }
+      await load();
+    } else if (typeof r === 'string') toast.error(r);
   }
 
   function pickImage(files: File[]) {
@@ -258,7 +313,11 @@ export default function AdminProductosApi() {
       const imageOk = await uploadPending(id);
       const list = await load();
       const saved = list?.find((p) => p.id === id);
-      if (saved) setDraft(toDraft(saved));
+      if (saved) {
+        const d = toDraft(saved);
+        setDraft(d);
+        setBaseline(JSON.stringify(d));
+      }
       setSkuTouched(true);
       if (imageOk) setMsg({ tone: 'success', text: draft.id ? 'Cambios guardados.' : 'Producto creado. Ya aparece en la tienda.' });
     } catch (e) {
@@ -381,16 +440,19 @@ export default function AdminProductosApi() {
     { key: 'status', header: 'Estado', render: (p) => <StatusBadge status={p.active ? 'activo' : 'pausado'} /> },
     {
       key: 'edit',
-      header: 'Acción',
-      hideOnMobile: true,
+      header: 'Acciones',
+      align: 'end',
       render: (p) => (
-        <button type="button" className={styles.linkBtn} onClick={() => edit(p)}>
-          Editar
-        </button>
+        <RowActions>
+          <IconAction label={`Ver ${p.name}`} icon={<IconEye size={18} />} onClick={() => view(p)} />
+          <IconAction label={`Editar ${p.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => edit(p)} />
+          <IconAction label={`Borrar ${p.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void removeProduct(p)} />
+        </RowActions>
       ),
     },
   ];
 
+  const viewed = viewId ? (products.find((x) => x.id === viewId) ?? null) : null;
   const photo = pendingImage?.preview ?? draft?.imageUrl ?? undefined;
   const busy = saving || uploading;
 
@@ -496,16 +558,15 @@ export default function AdminProductosApi() {
             action={<Button onClick={() => void load()}>Reintentar</Button>}
           />
         ) : (
-          <Split
-            main={
+          <>
               <div className={styles.tableCard}>
                 <DataTable
                   caption="Productos de la tienda"
                   columns={cols}
                   rows={pageRows}
                   rowKey={(p) => p.id}
-                  onRowClick={edit}
-                  selectedKey={draft?.id ?? undefined}
+                  onRowClick={view}
+                  selectedKey={mode ? (viewId ?? draft?.id ?? undefined) : undefined}
                   empty={
                     <EmptyState
                       title={status === 'loading' ? 'Cargando productos…' : filtersOn ? 'Sin resultados' : 'Aún no hay productos'}
@@ -525,10 +586,67 @@ export default function AdminProductosApi() {
                   />
                 </div>
               </div>
-            }
-            aside={
-              draft && (
-                <Panel title={draft.id ? 'Editar producto' : 'Nuevo producto'} id="editor">
+            <AdminDrawer
+              open={mode === 'ver' && Boolean(viewed)}
+              eyebrow="Ver producto"
+              title={viewed?.name ?? ''}
+              resetKey={`ver-${viewId}`}
+              onClose={() => void closeDrawer()}
+              headerActions={
+                viewed && (
+                  <RowActions>
+                    {viewed.active && viewed.sellable && viewed.price != null && (
+                      <IconAction label="Ver en la tienda" icon={<IconEye size={18} />} href={`/tienda/producto/${encodeURIComponent(viewed.sku)}`} external />
+                    )}
+                    <IconAction label={`Borrar ${viewed.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void removeProduct(viewed)} />
+                  </RowActions>
+                )
+              }
+              footer={
+                viewed && (
+                  <>
+                    <Button variant="secondary" onClick={() => void closeDrawer()}>
+                      Cerrar
+                    </Button>
+                    <Button iconStart={<IconPencil size={16} />} onClick={() => edit(viewed)}>
+                      Editar
+                    </Button>
+                  </>
+                )
+              }
+            >
+              {viewed && <ProductView p={viewed} category={taxonomy ? catName(viewed.storeCategoryId) ?? 'Sin categoría' : undefined} brand={brandName(viewed.brandId)} />}
+            </AdminDrawer>
+
+            <AdminDrawer
+              open={mode === 'editar' && Boolean(draft)}
+              eyebrow={draft?.id ? 'Editar producto' : 'Nuevo producto'}
+              title={draft?.id ? current?.name ?? draft.name : draft?.name.trim() || 'Nuevo producto'}
+              resetKey={`editar-${draft?.id ?? 'nuevo'}`}
+              onClose={() => void closeDrawer()}
+              headerActions={
+                current && (
+                  <RowActions>
+                    <IconAction label="Ver sin editar" icon={<IconEye size={18} />} onClick={() => void switchToView(current)} />
+                    <IconAction label={`Borrar ${current.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void removeProduct(current)} />
+                  </RowActions>
+                )
+              }
+              footer={
+                draft && (
+                  <>
+                    <Button variant="secondary" onClick={() => void closeDrawer()}>
+                      Cerrar
+                    </Button>
+                    <Button loading={busy} onClick={() => void onSave()}>
+                      {draft.id ? 'Guardar cambios' : 'Crear producto'}
+                    </Button>
+                  </>
+                )
+              }
+            >
+              {draft && (
+                <>
                   {draft.id && current?.images ? (
                     <ProductGalleryEditor productId={draft.id} name={draft.name} images={current.images} onChanged={onGalleryChanged} />
                   ) : (
@@ -581,11 +699,20 @@ export default function AdminProductosApi() {
                     onChange={(e) => { setSkuTouched(true); setDraft({ ...draft, sku: e.target.value.toUpperCase() }); }}
                   />
                   <TextareaField
-                    label="Descripción"
-                    rows={3}
+                    label="Descripción corta"
+                    hint="Una o dos líneas. Aparece en las tarjetas de la tienda y en Google (sin formato)."
+                    rows={2}
                     maxLength={4000}
                     value={draft.description}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                  />
+                  <RichTextEditor
+                    label="Descripción detallada"
+                    hint="Se muestra en la página del producto: características, compatibilidad, qué incluye…"
+                    placeholder="Ej. Características, medidas, compatibilidad…"
+                    maxLength={20000}
+                    value={draft.notes ?? ''}
+                    onChange={(notes) => setDraft((d) => d && { ...d, notes: notes || null })}
                   />
                   <div className={styles.grid2}>
                     <TextField
@@ -652,12 +779,6 @@ export default function AdminProductosApi() {
                       </p>
                     </div>
                   )}
-
-                  <div className={styles.actions}>
-                    <Button size="lg" loading={busy} onClick={() => void onSave()}>
-                      {draft.id ? 'Guardar cambios' : 'Crear producto'}
-                    </Button>
-                  </div>
 
                   {current && (current.category === 0 || current.category === 2) && (
                     <ProductOptionsEditor product={current} onChanged={onOptionsChanged} />
@@ -732,14 +853,13 @@ export default function AdminProductosApi() {
                           {current.options.length ? `Las existencias se llevan por ${(current.optionName ?? 'opción').toLowerCase()}.` : current.usesSizes ? 'Las existencias se llevan por talla.' : 'Las existencias son por producto.'} Salidas y ajustes, en Inventario.
                         </p>
                       </div>
-                      <p className={styles.muted}>Un producto con ventas o movimientos no se puede borrar (se conserva en el historial): ocúltalo de la tienda. Solo los creados por error se pueden eliminar.</p>
-                      <DeleteProductButton id={current.id} name={current.name} hideHint="ocúltalo con «Visible en la tienda»" onDeleted={() => { setDraft(null); void load(); }} />
+                      <p className={styles.muted}>Un producto con ventas o movimientos no se puede borrar (se conserva en el historial): ocúltalo de la tienda. Solo los creados por error se pueden borrar (ícono del bote arriba).</p>
                     </>
                   )}
-                </Panel>
-              )
-            }
-          />
+                </>
+              )}
+            </AdminDrawer>
+          </>
         )}
       </AdminBody>
     </>

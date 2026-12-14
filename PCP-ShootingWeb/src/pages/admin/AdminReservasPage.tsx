@@ -25,6 +25,7 @@ import { cx } from '@/lib/format';
 import styles from './AdminReservasPage.module.css';
 import { DATA_SOURCE } from '@/lib/api';
 import AdminReservasApi from './AdminReservasApi';
+import { confirmDialog } from '@/lib/confirm';
 
 type Mode = 'detail' | 'new' | 'block';
 type Filter = 'todas' | 'por_llegar' | 'llegaron' | 'canceladas';
@@ -362,9 +363,9 @@ function AdminReservasPageDemo() {
               <DetailPanel
                 reservation={selected}
                 onCheckIn={() => selected && doCheckIn(selected.code)}
-                onCancelReservation={() => {
+                onCancelReservation={async () => {
                   if (!selected) return;
-                  if (!window.confirm(`¿Cancelar la reserva ${selected.code} de ${selected.client}?`)) return;
+                  if (!(await confirmDialog({ title: `¿Cancelar la reserva ${selected.code}?`, message: `Reserva de ${selected.client}. Las líneas se liberan.`, confirmLabel: 'Sí, cancelar', cancelLabel: 'No', tone: 'danger' }))) return;
                   update((d) => ({ ...d, reservations: d.reservations.map((r) => (r.id === selected.id ? { ...r, status: 'cancelada' } : r)) }));
                   setNotice({ tone: 'success', text: `Reserva ${selected.code} cancelada.` });
                 }}
