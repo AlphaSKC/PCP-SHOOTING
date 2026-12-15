@@ -2,12 +2,15 @@
 
 Las guías del proyecto se encuentran en esta carpeta.
 
-Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes del frontend en curso. Consultar el roadmap para el siguiente bloque.
+Reservaciones web/mostrador y pagos con Clip disponibles; CARTAQ V1, Eventos V1 y base de responsivas implementados. Consultar la guía de continuidad para el plan completo del primer entregable y el roadmap para el historial.
+
+**Para retomar desde otra computadora: [continuidad y primer entregable](CONTINUIDAD-V1.md).**
 
 **Para conocer el estado actual y qué sigue, empezar por el [roadmap compartido](ROADMAP.md).**
 
 | Documento | Contenido |
 | --- | --- |
+| [Continuidad desde casa y alcance V1](CONTINUIDAD-V1.md) | Estado completo, reglas acordadas, pendientes B01–B07, dependencias, configuración local y mensaje para el nuevo chat. |
 | [Responsivas · base y texto oficial pendiente](RESPONSIVAS-BASE.md) | Versiones, firmas por adulto/tutor, revisión, descarga privada y control de llegada R06.3. |
 | [Eventos · primera versión](EVENTOS-V1.md) | Cupo/precio/edades configurables, inscripciones grupales, Clip, QR, líneas y cancelación/reprogramación/traslado administrativos. |
 | [CARTAQ · primera versión](CARTAQ-V1.md) | Reglas autorizadas por Kevin: revisión presencial, activación al pagar, renovación vencida, regularización y recargas configurables. |
