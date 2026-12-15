@@ -112,7 +112,9 @@ public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccione
             .Select(l => new LoteSellosConsulta(l.Id, l.Acreditacion.ReservaId, l.AcreditacionId, l.PaqueteId, l.CodigoPaquete, l.NombrePaquete,
                 l.Cantidad, l.Consumidos, l.Cantidad - l.Consumidos, l.ObtenidoEnUtc, l.VenceEnUtc,
                 l.Consumidos == l.Cantidad ? "Consumido" : l.VenceEnUtc <= ahora ? "Vencido" : "Vigente")), filtro, ct);
-        return new(persona.Id, persona.NumeroCliente, options.Value.Habilitado, total, vigentes, vencidos, usados, historial);
+        return new(persona.Id, persona.NumeroCliente, options.Value.Habilitado, total, vigentes, vencidos, usados, historial,
+            options.Value.ModoPaquetes && options.Value.PremiosHabilitados,
+            options.Value.ModoPaquetes && options.Value.CanjesHabilitados);
     }
 
     private async Task Autorizar(Guid actor, bool operativa, CancellationToken ct, bool soloAdmin = false) => Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p => p.Id == actor && p.Activo

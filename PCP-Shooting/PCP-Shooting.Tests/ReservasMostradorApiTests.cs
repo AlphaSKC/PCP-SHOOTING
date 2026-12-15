@@ -4,11 +4,43 @@ using System.Text.Json;
 using PCP_Shooting.Domain.Interfaces;
 using PCP_Shooting.Persistence.Models;
 using Xunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PCP_Shooting.Persistence.Interfaces;
 
 namespace PCP_Shooting.Tests;
 
 public sealed class ReservasMostradorApiTests
 {
+    [Theory]
+    [InlineData("cliente@example.test")]
+    [InlineData(null)]
+    public async Task CorreoDelTitularDisponibleSoloEnListaYDetalleDelPersonal(string? correo)
+    {
+        var cuentas=new CuentasReserva(correo);using var app=new DisponibilidadTestApp(s=>s.Replace(ServiceDescriptor.Singleton<ISupabaseUsuariosPersistence>(cuentas)));
+        using var recepcion=app.ClientePara("recepcion");var id=Guid.NewGuid();
+        (await recepcion.PostAsJsonAsync("/api/reservas/mostrador",new {idOperacion=id,clienteId=PerfilesFactory.ClienteId,paqueteId=app.PaqueteId,fecha="2026-11-20",hora="11:00:00",participantes=new[] {new {lineaId=app.Leer(db=>db.LineasTiro.First().Id),nombre="Participante",nacimiento="2000-01-01"}}})).EnsureSuccessStatusCode();
+        using var admin=app.ClientePara("admin");
+        foreach(var http in new[] {recepcion,admin}) {
+            var lista=await http.GetFromJsonAsync<JsonElement>("/api/reservas/administracion");var detalle=await http.GetFromJsonAsync<JsonElement>($"/api/reservas/administracion/{id}");
+            Assert.Equal(correo,lista.GetProperty("elementos")[0].GetProperty("correoCliente").GetString());Assert.Equal(correo,detalle.GetProperty("correoCliente").GetString());
+        }
+        using var cliente=app.ClientePara("cliente");using var publico=app.ClientePara(null);
+        Assert.Equal(HttpStatusCode.Forbidden,(await cliente.GetAsync("/api/reservas/administracion")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await publico.GetAsync($"/api/reservas/administracion/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await recepcion.GetAsync($"/api/reservas/administracion/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(4,cuentas.Consultas.Count);
+        Assert.All(cuentas.Consultas,id=>Assert.Equal(PerfilesFactory.ClienteId,id));
+    }
+
+    private sealed class CuentasReserva(string? correo) : ISupabaseUsuariosPersistence
+    {
+        public Task<IReadOnlyDictionary<Guid,string>> ConsultarCorreosAsync(IReadOnlyCollection<Guid> ids,CancellationToken ct) {Consultas.AddRange(ids);return Task.FromResult<IReadOnlyDictionary<Guid,string>>(correo is null?new Dictionary<Guid,string>():ids.ToDictionary(id=>id,_=>correo));}
+        public List<Guid> Consultas {get;}=new();
+        public Task<Guid?> BuscarCuentaConfirmadaAsync(string correo,CancellationToken ct)=>Task.FromResult<Guid?>(null);
+        public Task<string?> ConsultarCorreoAsync(Guid id,CancellationToken ct) {Consultas.Add(id);return Task.FromResult(correo);}
+    }
+
     [Fact]
     public async Task RecepcionPuedeCrearReservaParaClienteYConsultarDetalleAdministrativo()
     {

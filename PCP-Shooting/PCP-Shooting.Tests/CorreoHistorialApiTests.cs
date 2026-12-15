@@ -51,6 +51,7 @@ public sealed class CorreoHistorialApiTests
 
     private sealed class CuentasPrueba(string? correo) : ISupabaseUsuariosPersistence
     {
+        public Task<IReadOnlyDictionary<Guid,string>> ConsultarCorreosAsync(IReadOnlyCollection<Guid> ids,CancellationToken ct)=>Task.FromResult<IReadOnlyDictionary<Guid,string>>(correo is null?new Dictionary<Guid,string>():ids.ToDictionary(id=>id,_=>correo));
         public List<Guid> Consultas { get; } = new();
         public Task<Guid?> BuscarCuentaConfirmadaAsync(string correo, CancellationToken ct) => Task.FromResult<Guid?>(null);
         public Task<string?> ConsultarCorreoAsync(Guid id, CancellationToken ct)

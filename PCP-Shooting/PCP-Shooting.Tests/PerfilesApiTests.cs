@@ -263,6 +263,7 @@ public sealed class PerfilesFactory : WebApplicationFactory<Program>
 
 internal sealed class CuentasSinCorreo : ISupabaseUsuariosPersistence
 {
+    public Task<IReadOnlyDictionary<Guid,string>> ConsultarCorreosAsync(IReadOnlyCollection<Guid> ids,CancellationToken ct)=>Task.FromResult<IReadOnlyDictionary<Guid,string>>(new Dictionary<Guid,string>());
     public Task<Guid?> BuscarCuentaConfirmadaAsync(string correo, CancellationToken ct) => Task.FromResult<Guid?>(null);
     public Task<string?> ConsultarCorreoAsync(Guid id, CancellationToken ct) => Task.FromResult<string?>(null);
 }

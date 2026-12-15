@@ -87,7 +87,7 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         Assert.Equal(new[] { 1, 2 }, apartado.LineasDetalle.Select(l => l.NumeroLinea));
         Assert.All(apartado.LineasDetalle, l => Assert.False(string.IsNullOrWhiteSpace(l.NombreLinea)));
         var disponibilidadServicio = new DisponibilidadService(db, operacion, paquetes, reloj);
-        var servicio = new ReservasWebService(db, tx, reloj, disponibilidadServicio, operacion);
+        var servicio = new ReservasWebService(db, tx, reloj, disponibilidadServicio, operacion, new SupabaseUsuariosPersistence(db));
         var solicitud = new CrearReservaWeb { IdOperacion = Guid.NewGuid(), ApartadoId = apartado.Id, Participantes = lineas.Select(l =>
             new ParticipanteReservaDatos { LineaId = l, Nombre = "Adulto", Nacimiento = new(2000,1,1) }).ToList() };
         var reserva = await servicio.CrearAsync(usuario, solicitud, default);

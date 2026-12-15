@@ -1,5 +1,14 @@
 # Ampliaciones para frontend
 
+## Solicitudes de Thiago · fidelidad y correo en reservas · 15 dic 2026
+
+Backend implementado, pendiente publicar y validar con frontend:
+
+- Las consultas `GET /api/fidelidad/paquetes/yo`, `/api/fidelidad/paquetes/menores/{id}` y `/api/administracion/fidelidad/paquetes/clientes/{id}` agregan `premiosHabilitados` y `canjesHabilitados`. Booleanos efectivos (`ModoPaquetes` y bandera específica); al pausar solo acreditaciones siguen disponibles premios/canjes si sus propias banderas continúan activas. [Detalle](SELLOS-PAQUETES.md#contrato-api-para-thiago).
+- `GET /api/reservas/administracion` (cada elemento) y `GET /api/reservas/administracion/{id}` agregan `correoCliente`, string o `null`. Correo actual del titular de la reserva en Supabase Auth, no del empleado ni de cada participante. Disponible para Administrador y Recepción; no se amplía el acceso al historial administrativo de usuarios. Cuenta inexistente/eliminada o sin correo devuelve `null`. La lista consulta solo los titulares de la página, en un lote; el detalle inexistente conserva 404 sin consultar Auth.
+
+Sin migraciones, nuevas variables ni cambios de frontend en esta entrega. Mantener los campos anteriores; mostrar «Sin correo registrado» para `null` y retirar el respaldo administrativo de correos cuando se publique la API.
+
 ## CARTAQ · contratación y pago · 11 dic 2026
 
 Backend preparado; [rutas, ejemplos, estados y configuración](CARTAQ-CONTRATACION.md). Plan anual $9,000 más inscripción única $3,000 en el alta. Cotizar beneficiario, crear contratación y reutilizar checkout Clip con `versionCartaq`; Recepción puede preparar, titular/tutor paga. Solo Sandbox. Cobro aplicado no equivale a socio activo: mostrar `PagadaPendienteActivacion` y periodo propuesto; mantener membresía vigente existente como fuente de beneficios. `Cartaq__Habilitada` solo en API, sin variables nuevas de Vercel. Integración de frontend pendiente de Thiago; documentación/activación y renovación vencida en OQ-02.

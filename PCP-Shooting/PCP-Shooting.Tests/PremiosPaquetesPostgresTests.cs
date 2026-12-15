@@ -43,7 +43,7 @@ public sealed class PremiosPaquetesPostgresTests(PostgresEscriturasFixture fixtu
         var pago = new PagoReserva { Id = Guid.NewGuid(), Reserva = original, Importe = 1000, EsPrueba = false, AcreditaSellosPaquetes = true, CreadoEnUtc = ahora };
         db.Set<ClientePersona>().Add(persona); db.PerfilesUsuario.Add(admin); db.Paquetes.Add(paquete); db.PagosReserva.Add(pago); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
         var tx = new TransaccionesPersistence(db); var operacion = new OperacionService(db, reloj);
-        var reservas = new ReservasWebService(db, tx, reloj, new DisponibilidadService(db, operacion, new PaquetesService(db,reloj,tx), reloj), operacion);
+        var reservas = new ReservasWebService(db, tx, reloj, new DisponibilidadService(db, operacion, new PaquetesService(db,reloj,tx), reloj), operacion, new SupabaseUsuariosPersistence(db));
         var options = Options.Create(new SellosPaquetesOptions { ModoPaquetes = true, Habilitado = true, InicioUtc = ahora.AddDays(-1), PremiosHabilitados = true, CanjesHabilitados = true, PaquetePremioId = paquete.Id });
         var premios = new PremiosPaquetesService(db, tx, options, reloj, reservas);
         var sellos = new SellosPaquetesService(db, tx, options, reloj, premios);
