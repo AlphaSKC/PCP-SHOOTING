@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## Eventos V1 · inscripciones y pagos · 15 dic 2026
+
+Backend implementado, pendiente publicación/integración por Thiago. [Contrato completo](EVENTOS-V1.md): configurar operación por evento → consultar cupo/condiciones → apartar grupo por matrículas y confirmar importe/versión → checkout Clip con `versionInscripcion` → pases QR por participante. Recepción/Administrador registra presencia, distinta de admisión de tiro R06.3. Administrador cancela/reprograma o traslada pagados a evento equivalente con versiones, motivo e idempotencia; nunca reembolso automático. Ocultar ingresos/datos de terceros: las rutas públicas y de comprador ya están separadas de las administrativas. Sin variables nuevas; eventos anteriores siguen informativos hasta configurar y abrir ventas.
+
 ## CARTAQ V1 · revisión y activación · 15 dic 2026
 
 Kevin autorizó las reglas propuestas de primera versión. [Contrato vigente](CARTAQ-V1.md): crear contrato → revisión presencial por personal → usar nueva `version` en checkout → pago verificado → `Activada`. Se admite renovación vencida desde el nuevo pago; admin regulariza inscripción/vigencia anterior y configura tarifa/unidad opcional de recarga al 50%. Rutas nuevas de revisión, regularización, vigencia por beneficiario y configuración descritas en la guía. Sandbox/Production soportados sin cambiar variables reales. No presentar activación futura como vigencia actual ni membresía del menor como membresía del tutor. Pendientes publicación e integración por Thiago; sin frontend nuevo en este bloque.

@@ -17,7 +17,7 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
         if(filtro.HastaUtc.HasValue) consulta=consulta.Where(e=>e.InicioUtc<filtro.HastaUtc.Value.UtcDateTime);
         if(filtro.Estado.HasValue) consulta=consulta.Where(e=>e.Estado==filtro.Estado);
         return CrearAsync(consulta.OrderByDescending(e=>e.InicioUtc).ThenBy(e=>e.Id)
-            .Select(e=>new EventoReporte(e.Id,e.Titulo,e.Slug,e.InicioUtc,e.FinUtc,e.Estado,null)),filtro,exportar,null,ct);
+            .Select(e=>new EventoReporte(e.Id,e.Titulo,e.Slug,e.InicioUtc,e.FinUtc,e.Estado,db.Set<OperacionEvento>().Where(c=>c.EventoId==e.Id).Select(c=>(int?)c.Cupo).SingleOrDefault())),filtro,exportar,null,ct);
     }
 
     public async Task<ReporteOrdenesAlimentos> OrdenesAlimentosAsync(FiltroReporteOrdenesAlimentos filtro,bool exportar,CancellationToken ct)

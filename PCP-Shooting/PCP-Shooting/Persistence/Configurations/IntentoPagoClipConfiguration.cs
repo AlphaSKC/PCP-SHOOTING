@@ -9,7 +9,7 @@ public sealed class IntentoPagoClipConfiguration : IEntityTypeConfiguration<Inte
     public void Configure(EntityTypeBuilder<IntentoPagoClip> b)
     {
         b.ToTable("IntentosPagoClip", t => {
-            t.HasCheckConstraint("CK_Clip_Destino", "num_nonnulls(\"PedidoId\",\"ReservaId\",\"ContratacionCartaqId\")=1");
+            t.HasCheckConstraint("CK_Clip_Destino", "num_nonnulls(\"PedidoId\",\"ReservaId\",\"ContratacionCartaqId\",\"InscripcionEventoId\")=1");
             t.HasCheckConstraint("CK_Clip_Importe", "\"Importe\" > 0");
             t.HasCheckConstraint("CK_Clip_Estado", "\"Estado\" BETWEEN 0 AND 4");
             t.HasCheckConstraint("CK_Clip_Entorno", "\"Entorno\" IN (0, 1)");
@@ -23,6 +23,8 @@ public sealed class IntentoPagoClipConfiguration : IEntityTypeConfiguration<Inte
         b.HasIndex(p => p.ReservaId).IsUnique().HasFilter("\"Estado\" <> 3 AND \"ReservaId\" IS NOT NULL");
         b.HasIndex(p=>p.ContratacionCartaqId).IsUnique().HasFilter("\"Estado\" <> 3 AND \"ContratacionCartaqId\" IS NOT NULL");
         b.HasOne<ContratacionCartaq>().WithMany().HasForeignKey(p=>p.ContratacionCartaqId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(p=>p.InscripcionEventoId).IsUnique().HasFilter("\"Estado\" <> 3 AND \"InscripcionEventoId\" IS NOT NULL");
+        b.HasOne<InscripcionEvento>().WithMany().HasForeignKey(p=>p.InscripcionEventoId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(p => new { p.Estado, p.UltimaConsultaEnUtc });
         b.HasOne<PerfilUsuario>().WithMany().HasForeignKey(p => p.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Pedido>().WithMany().HasForeignKey(p => p.PedidoId).OnDelete(DeleteBehavior.Restrict);

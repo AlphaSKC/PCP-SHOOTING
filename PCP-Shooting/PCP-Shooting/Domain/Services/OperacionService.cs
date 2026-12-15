@@ -110,6 +110,7 @@ public sealed class OperacionService(PcpShootingDbContext db, TimeProvider reloj
         var bloqueo = id.HasValue ? await db.BloqueosOperacion.SingleOrDefaultAsync(b => b.Id == id, ct)
             : new BloqueoOperacion { Id = Guid.NewGuid(), Motivo = "", CreadoPorId = actorId, CreadoEnUtc = ahora };
         if (bloqueo is null) throw new OperacionException(404, "Bloqueo inexistente.");
+        if(id.HasValue && await db.Set<BloqueoEvento>().AnyAsync(b=>b.BloqueoId==id,ct))throw new OperacionException(409,"Este bloqueo pertenece a un evento; modifícalo desde la operación del evento.");
         if (id.HasValue) ComprobarVersion(bloqueo.Version, datos.Version);
         bloqueo.LineaId = datos.LineaId;
         bloqueo.InicioUtc = datos.InicioUtc.UtcDateTime;

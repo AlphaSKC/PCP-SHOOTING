@@ -12,6 +12,7 @@ public sealed class IntentoPagoClip
     public Guid? PedidoId { get; set; }
     public Guid? ReservaId { get; set; }
     public Guid? ContratacionCartaqId { get; set; }
+    public Guid? InscripcionEventoId {get;set;}
     public decimal Importe { get; set; }
     public required string SolicitudHash { get; set; }
     public Guid? PaymentId { get; set; }

@@ -43,6 +43,8 @@ Puede prepararse documento versionado, aceptación, firma, relación con reserva
 
 ## Eventos · OQ-04
 
+**Propuestas del equipo autorizadas por Kevin · 15 dic:** [Eventos V1](EVENTOS-V1.md) implementa parámetros por evento, inscripción/pago, presencia QR y cambios administrativos limitados. No son nuevas respuestas del cliente; sustituyen los bloqueos históricos de debajo para esta primera versión. Diferencias de precio y reembolsos automáticos quedan fuera; el cliente puede pedir ajustes al revisar.
+
 - 3.1: competencias, tiradas, eventos y similares; taxonomía concreta configurable, no inventar categorías comerciales como definitivas.
 - 3.2: mostrar toda la información preguntada: nombre, fechas/horario, descripción, foto, precio, cupo disponible, requisitos y categorías.
 - 3.3: capacidad por persona.

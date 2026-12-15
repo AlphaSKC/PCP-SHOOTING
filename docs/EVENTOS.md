@@ -1,5 +1,7 @@
 # Eventos informativos
 
+> **Ampliación del 15 dic:** el catálogo informativo se conserva. [Eventos V1](EVENTOS-V1.md) agrega operación configurable, cupo/inscripciones, Clip, QR y cambios administrativos con las propuestas autorizadas por Kevin. Las limitaciones «sin inscripciones/cupo/pagos» de esta guía describen la entrega inicial; para el contrato vigente usar V1.
+
 Entrega parcial de eventos aprobada por Kevin el 24 nov 2026. Backend para publicar información; la integración frontend queda a cargo de Thiago. La operación de inscripciones permanece en OQ-04.
 
 **F31 · 2 dic:** disponible en backend el [reporte administrativo informativo](REPORTES-EVENTOS.md), `GET /api/reportes/eventos`, con filtros de inicio/estado y CSV. Cupo no definido (null); no incorpora inscripciones, asistencia ni pagos. Pendiente publicar la API e integrar la pantalla por Thiago.
