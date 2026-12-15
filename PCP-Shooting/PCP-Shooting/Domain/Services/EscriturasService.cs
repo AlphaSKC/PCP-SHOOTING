@@ -254,6 +254,8 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
                 return new EscrituraResultado(existente.Id, "Registrada");
             }
             Exigir(await db.PerfilesUsuario.AnyAsync(p => p.Id == datos.UsuarioId && p.Activo, ct), 409, "El usuario requiere un perfil activo.");
+            Exigir(!await db.Set<RegularizacionCartaq>().AnyAsync(r=>db.Set<ClientePersona>().Any(p=>p.Id==r.ClientePersonaId && p.UsuarioId==datos.UsuarioId),ct)
+                && !await db.Set<ContratacionCartaq>().AnyAsync(c=>db.Set<ClientePersona>().Any(p=>p.Id==c.ClientePersonaId && p.UsuarioId==datos.UsuarioId),ct),409,"El titular ya usa el flujo de contratación CARTAQ; no registres vigencias por pagos de tienda.");
             var pago = await db.Pagos.Include(p => p.Pedido).ThenInclude(p => p.Detalles)
                 .SingleOrDefaultAsync(p => p.Id == datos.PagoId, ct);
             Exigir(pago is not null, 404, "Pago inexistente.");

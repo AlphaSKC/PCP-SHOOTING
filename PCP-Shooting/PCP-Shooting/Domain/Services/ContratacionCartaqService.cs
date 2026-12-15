@@ -15,7 +15,7 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
     IOptions<ContratacionCartaqOptions> options, IOptions<ClipSandboxOptions> clip) : IContratacionCartaqService
 {
     public PlanCartaqConsulta Plan() => new("CARTAQ-ANUAL", 3000, 9000, 12000, 1, 50,
-        options.Value.Habilitada && clip.Value.Environment == EntornoClip.Sandbox, true, "Pago recibido no activa beneficios: revisión documental pendiente de definir.");
+        options.Value.Habilitada, clip.Value.Environment == EntornoClip.Sandbox, "Revisión presencial por Recepción antes de pagar; activación al confirmar el pago.");
 
     public async Task<CotizacionCartaqConsulta> CotizarAsync(Guid actor, Guid persona, bool operativa, CancellationToken ct)
     {
@@ -43,6 +43,7 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
                 UsuarioId = (persona.UsuarioId ?? persona.TutorUsuarioId)!.Value,
                 CreadoPorId = actor,
                 ContratacionAnteriorId = cotizacion.ContratacionAnteriorId,
+                RegularizacionCartaqId = await db.Set<RegularizacionCartaq>().Where(r=>r.ClientePersonaId==persona.Id && r.Entorno==cotizacion.Entorno).Select(r=>(Guid?)r.Id).SingleOrDefaultAsync(ct),
                 Tipo = cotizacion.Tipo,
                 Entorno = cotizacion.Entorno,
                 Inscripcion = cotizacion.Inscripcion,
@@ -75,7 +76,7 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
         return await PaginacionConsulta.CrearAsync(db.Set<ContratacionCartaq>().AsNoTracking()
             .Where(c => (operativa || c.UsuarioId == actor) && (!persona.HasValue || c.ClientePersonaId == persona.Value))
             .OrderByDescending(c => c.CreadoEnUtc).ThenByDescending(c => c.Id).Select(c => new ContratacionCartaqConsulta(c.Id, c.UsuarioId, c.ClientePersonaId,
-                c.Tipo, c.Estado, c.Inscripcion, c.Anualidad, c.Total, c.Entorno, c.Version, c.CreadoEnUtc, c.PagoConfirmadoEnUtc, c.InicioPropuesto, c.FinPropuestoExclusivo, c.PagoEfectuadoEnUtc, c.MotivoPendiente)), filtro, ct);
+                c.Tipo, c.Estado, c.Inscripcion, c.Anualidad, c.Total, c.Entorno, c.Version, c.CreadoEnUtc, c.PagoConfirmadoEnUtc, c.InicioPropuesto, c.FinPropuestoExclusivo, c.PagoEfectuadoEnUtc, c.MotivoPendiente,c.RevisionAprobadaEnUtc,c.RevisadoPorId)), filtro, ct);
     }
 
     // Estos dos métodos participan en la transacción de Clip, sin abrir otra ni llamar al proveedor.
@@ -85,6 +86,7 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
         var c = await db.Set<ContratacionCartaq>().SingleOrDefaultAsync(c => c.Id == contrato && c.UsuarioId == usuario, ct);
         Exigir(c != null, 404, "Contratación inexistente.");
         Exigir(c!.Entorno == entorno && c.Estado == EstadoContratacionCartaq.PendientePago, 409, "La contratación cambió de entorno o ya está pagada.");
+        Exigir(c.RevisionAprobadaEnUtc.HasValue,409,"Recepción debe aprobar la revisión presencial de documentos antes del pago.");
         Exigir(importe == c.Total && version == c.Version, 409, "Confirma el importe y la versión actual de CARTAQ antes de pagar.");
         var persona = await Beneficiario(usuario, c.ClientePersonaId, false, ct); var actual = await Cotizacion(persona, entorno, ct);
         Exigir(actual.ContratacionAnteriorId == c.ContratacionAnteriorId && actual.Total == c.Total && actual.Tipo == c.Tipo, 409, "La situación del socio cambió; revisa la contratación antes de pagar.");
@@ -110,12 +112,16 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
             {
                 var anterior = await db.Set<ContratacionCartaq>().AsNoTracking().SingleAsync(a => a.Id == c.ContratacionAnteriorId, ct);
                 Exigir(anterior.ClientePersonaId == c.ClientePersonaId && anterior.Entorno == c.Entorno && anterior.PagoConfirmadoEnUtc.HasValue, 409, "La renovación no corresponde al titular.");
-                // Registrar siempre el cobro; si cruzó el vencimiento, no inventar la regla todavía pendiente.
-                inicio = dia.HasValue && anterior.FinPropuestoExclusivo > dia ? anterior.FinPropuestoExclusivo : null;
+                inicio = dia.HasValue && anterior.FinPropuestoExclusivo > dia ? anterior.FinPropuestoExclusivo : dia;
+            }
+            else if(c.RegularizacionCartaqId.HasValue && inicio.HasValue) {
+                var regularizada=await db.Set<RegularizacionCartaq>().AsNoTracking().SingleAsync(r=>r.Id==c.RegularizacionCartaqId,ct);
+                Exigir(regularizada.ClientePersonaId==c.ClientePersonaId && regularizada.Entorno==c.Entorno,409,"Regularización incompatible.");
+                if(regularizada.FinVigenciaExclusivo>inicio)inicio=regularizada.FinVigenciaExclusivo;
             }
             pago.Estado = EstadoPago.Confirmado; pago.ConfirmadoEnUtc = ahora;
-            c.PagoConfirmadoEnUtc = ahora; c.PagoEfectuadoEnUtc = fechaValida ? fechaPago : null; c.MotivoPendiente = inicio.HasValue ? "ActivacionDocumentalPendiente" : fechaValida ? "RenovacionFueraDeVigencia" : "FechaPagoNoDisponible"; c.InicioPropuesto = inicio; c.FinPropuestoExclusivo = inicio?.AddYears(1);
-            c.Estado = inicio.HasValue ? EstadoContratacionCartaq.PagadaPendienteActivacion : EstadoContratacionCartaq.PagadaPendienteDefinicion;
+            c.PagoConfirmadoEnUtc = ahora; c.PagoEfectuadoEnUtc = fechaValida ? fechaPago : null; c.MotivoPendiente = !inicio.HasValue ? "FechaPagoNoDisponible" : c.RevisionAprobadaEnUtc.HasValue ? "" : "RevisionPresencialPendiente"; c.InicioPropuesto = inicio; c.FinPropuestoExclusivo = inicio?.AddYears(1);
+            c.Estado = !inicio.HasValue ? EstadoContratacionCartaq.PagadaPendienteDefinicion : c.RevisionAprobadaEnUtc.HasValue ? EstadoContratacionCartaq.Activada : EstadoContratacionCartaq.PagadaPendienteActivacion;
             c.Version = Guid.NewGuid(); return ahora;
         }
         if (rechazado) pago.Estado = EstadoPago.Rechazado;
@@ -124,13 +130,14 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
 
     private async Task<CotizacionCartaqConsulta> Cotizacion(ClientePersona persona, EntornoClip entorno, CancellationToken ct)
     {
-        if (persona.UsuarioId.HasValue) Exigir(!await db.Membresias.AnyAsync(m => m.UsuarioId == persona.UsuarioId, ct), 409, "La membresía anterior requiere regularización antes de contratar por este flujo; no se cobrará otra inscripción automáticamente.");
+        var regularizada=await db.Set<RegularizacionCartaq>().AsNoTracking().SingleOrDefaultAsync(r=>r.ClientePersonaId==persona.Id && r.Entorno==entorno,ct);
+        if (persona.UsuarioId.HasValue) Exigir(regularizada!=null || !await db.Membresias.AnyAsync(m => m.UsuarioId == persona.UsuarioId, ct), 409, "El Administrador debe regularizar la inscripción anterior antes de contratar.");
         var pagadas = db.Set<ContratacionCartaq>().AsNoTracking().Where(c => c.ClientePersonaId == persona.Id && c.Entorno == entorno && c.PagoConfirmadoEnUtc != null);
         Exigir(!await pagadas.AnyAsync(c => c.Estado == EstadoContratacionCartaq.PagadaPendienteDefinicion, ct), 409, "La contratación anterior requiere definir su periodo antes de renovar.");
+        Exigir(!await pagadas.AnyAsync(c=>c.Estado==EstadoContratacionCartaq.PagadaPendienteActivacion,ct),409,"Completa la revisión presencial del pago anterior antes de renovar.");
         var anterior = await pagadas.OrderByDescending(c => c.FinPropuestoExclusivo).ThenByDescending(c => c.Id).FirstOrDefaultAsync(ct);
-        Exigir(anterior == null || anterior.FinPropuestoExclusivo > Dia(Ahora()), 409, "La renovación después del vencimiento espera la definición del cliente; no se iniciará un cargo.");
-        var inscripcion = anterior == null ? 3000m : 0m;
-        return new(persona.Id, persona.NumeroCliente, anterior == null ? TipoContratacionCartaq.Alta : TipoContratacionCartaq.Renovacion, inscripcion, 9000, inscripcion + 9000, entorno, anterior?.Id);
+        var inscripcion = anterior == null && regularizada?.InscripcionCubierta!=true ? 3000m : 0m;
+        return new(persona.Id, persona.NumeroCliente, inscripcion>0 ? TipoContratacionCartaq.Alta : TipoContratacionCartaq.Renovacion, inscripcion, 9000, inscripcion + 9000, entorno, anterior?.Id);
     }
     private async Task<ClientePersona> Beneficiario(Guid actor, Guid id, bool operativa, CancellationToken ct)
     {
@@ -142,11 +149,11 @@ public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransacc
     }
     private async Task Autorizar(Guid actor, bool operativa, CancellationToken ct) => Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p => p.Id == actor && p.Activo &&
         (!operativa || p.Rol == RolUsuario.Administrador || p.Rol == RolUsuario.Recepcion), ct), 403, "No tienes permiso para esta contratación.");
-    private void Habilitada() { Exigir(options.Value.Habilitada, 503, "La contratación CARTAQ no está habilitada."); Exigir(clip.Value.Environment == EntornoClip.Sandbox, 409, "CARTAQ está disponible para pruebas Sandbox; el cobro comercial espera definir revisión documental y activación."); }
+    private void Habilitada() { Exigir(options.Value.Habilitada, 503, "La contratación CARTAQ no está habilitada."); }
     private void ExigirTransaccion() { if (db.Database.IsRelational() && db.Database.CurrentTransaction == null) throw new InvalidOperationException("El pago CARTAQ requiere la transacción de Clip."); }
     private async Task<T> Escribir<T>(Func<Task<T>> op, CancellationToken ct) { if (db.Database.IsRelational()) return await tx.EjecutarAsync(op, ct); var r = await op(); await db.SaveChangesAsync(ct); return r; }
     private DateTime Ahora() => reloj.GetUtcNow().UtcDateTime;
     private static DateOnly Dia(DateTime fecha) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(fecha, TimeZoneInfo.FindSystemTimeZoneById("America/Cancun")));
-    private static ContratacionCartaqConsulta Consulta(ContratacionCartaq c) => new(c.Id, c.UsuarioId, c.ClientePersonaId, c.Tipo, c.Estado, c.Inscripcion, c.Anualidad, c.Total, c.Entorno, c.Version, c.CreadoEnUtc, c.PagoConfirmadoEnUtc, c.InicioPropuesto, c.FinPropuestoExclusivo, c.PagoEfectuadoEnUtc, c.MotivoPendiente);
+    private static ContratacionCartaqConsulta Consulta(ContratacionCartaq c) => new(c.Id, c.UsuarioId, c.ClientePersonaId, c.Tipo, c.Estado, c.Inscripcion, c.Anualidad, c.Total, c.Entorno, c.Version, c.CreadoEnUtc, c.PagoConfirmadoEnUtc, c.InicioPropuesto, c.FinPropuestoExclusivo, c.PagoEfectuadoEnUtc, c.MotivoPendiente,c.RevisionAprobadaEnUtc,c.RevisadoPorId);
     private static void Exigir(bool ok, int status, string mensaje) { if (!ok) throw new OperacionException(status, mensaje); }
 }

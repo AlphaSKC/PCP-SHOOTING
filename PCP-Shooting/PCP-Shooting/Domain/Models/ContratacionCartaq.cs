@@ -20,4 +20,19 @@ public sealed record CotizacionCartaqConsulta(Guid ClientePersonaId, string Nume
 public sealed record ContratacionCartaqConsulta(Guid Id, Guid UsuarioId, Guid ClientePersonaId, TipoContratacionCartaq Tipo,
     EstadoContratacionCartaq Estado, decimal Inscripcion, decimal Anualidad, decimal Total, EntornoClip Entorno,
     Guid Version, DateTime CreadoEnUtc, DateTime? PagoConfirmadoEnUtc, DateOnly? InicioPropuesto, DateOnly? FinPropuestoExclusivo,
-    DateTime? PagoEfectuadoEnUtc, string MotivoPendiente);
+    DateTime? PagoEfectuadoEnUtc, string MotivoPendiente, DateTime? RevisionAprobadaEnUtc=null, Guid? RevisadoPorId=null);
+
+public sealed class AprobarRevisionCartaq { public Guid Version {get;init;} }
+public sealed class RegularizarCartaq
+{
+    public Guid IdOperacion {get;init;}
+    [JsonRequired] public bool InscripcionCubierta {get;init;}
+    [Required,StringLength(500,MinimumLength=3)] public string Motivo {get;init;}="";
+}
+public sealed class GuardarConfiguracionCartaq
+{
+    public Guid Version {get;init;}
+    [Range(typeof(decimal),"0.01","9999999999.99")] public decimal? TarifaBaseRecarga {get;init;}
+    [StringLength(100)] public string? UnidadRecarga {get;init;}
+}
+public sealed record ConfiguracionCartaqConsulta(Guid Version,decimal? TarifaBaseRecarga,string? UnidadRecarga,decimal? TarifaSocioRecarga,bool CobroEnLinea=false);

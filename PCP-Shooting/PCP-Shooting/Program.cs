@@ -33,6 +33,7 @@ builder.Services.AddPersistence(options =>
 builder.Services.AddScoped<IPedidosService, PedidosService>();
 builder.Services.AddScoped<IMembresiasService, MembresiasService>();
 builder.Services.AddScoped<IContratacionCartaqService,ContratacionCartaqService>();
+builder.Services.AddScoped<OperacionCartaqService>();
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.ContratacionCartaqOptions>().BindConfiguration("Cartaq");
 builder.Services.AddScoped<IUsuariosService, UsuariosService>();
 builder.Services.AddScoped<IFidelidadService,FidelidadService>();

@@ -77,6 +77,9 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         var contratacionCartaq=new ContratacionCartaqConfiguration();
         modelBuilder.ApplyConfiguration<ContratacionCartaq>(contratacionCartaq);
         modelBuilder.ApplyConfiguration<PagoCartaq>(contratacionCartaq);
+        var operacionCartaq=new OperacionCartaqConfiguration();
+        modelBuilder.ApplyConfiguration<RegularizacionCartaq>(operacionCartaq);
+        modelBuilder.ApplyConfiguration<ConfiguracionCartaq>(operacionCartaq);
         modelBuilder.Entity<IntentoPagoClip>().Property(i => i.WebhookTokenHash).HasMaxLength(64);
         modelBuilder.Entity<IntentoPagoClip>().HasIndex(i => new { i.Entorno, i.WebhookProximaConsultaEnUtc, i.Id })
             .HasFilter("\"WebhookPendiente\"");

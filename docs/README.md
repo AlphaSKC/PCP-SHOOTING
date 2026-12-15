@@ -8,6 +8,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 
 | Documento | Contenido |
 | --- | --- |
+| [CARTAQ · primera versión](CARTAQ-V1.md) | Reglas autorizadas por Kevin: revisión presencial, activación al pagar, renovación vencida, regularización y recargas configurables. |
 | [Contratación y pago CARTAQ](CARTAQ-CONTRATACION.md) | Alta y renovación anticipada, checkout Clip Sandbox, historial y pendientes de activación documental. |
 | [Clip · webhook verificado](CLIP-WEBHOOK.md) | Recepción persistente, consulta privada del pago y reintentos; dos variables de Azure y prueba de entrega pendiente. |
 | [Fecha de alta de productos · F33](PRODUCTOS-FECHA-ALTA.md) | `creadoEnUtc` en catálogo/ficha/gestión; UTC, históricos desconocidos nulos y conservación al editar/importar. |

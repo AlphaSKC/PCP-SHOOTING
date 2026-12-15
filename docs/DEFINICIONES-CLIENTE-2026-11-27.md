@@ -4,6 +4,8 @@ Fuente: preguntas de `Cuestionario_Definiciones_PCP_Shooting_Parte2.pdf` (cinco 
 
 ## CARTAQ · OQ-02 / F12
 
+**Propuestas del equipo autorizadas por Kevin · 15 dic:** [CARTAQ V1](CARTAQ-V1.md) completa revisión presencial, activación al pago y renovación vencida, con regularización y tarifa opcional. Son decisiones de implementación de primera versión, no respuestas nuevas del cliente. Sustituyen los bloqueos indicados en las actualizaciones históricas siguientes; cualquier cambio del cliente se registrará después.
+
 **Implementación del 11 dic:** [contratación/pago Sandbox](CARTAQ-CONTRATACION.md) con los importes definidos; no activa beneficios hasta resolver revisión documental. La frase histórica «sin implementación» de la actualización del 10 dic describe el momento de recepción del PDF, no el estado actual. OQ-02 del roadmap enumera exclusivamente las respuestas restantes.
 
 ### Actualización · CARTAQ INTRO.pdf recibido el 10 dic 2026

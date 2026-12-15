@@ -1,5 +1,7 @@
 # CARTAQ · contratación y pago · 11 dic 2026
 
+> **Contrato histórico. Actualización del 15 dic:** Kevin autorizó las reglas propuestas para la primera versión. Usar [CARTAQ V1](CARTAQ-V1.md): revisión presencial antes de pagar, activación automática, renovación vencida desde el pago, regularización y tarifa opcional. Se sustituyen las limitaciones de activación pendiente/Sandbox de este documento; las rutas y payloads de contratación/checkout siguen vigentes con la nueva versión tras aprobar revisión.
+
 Backend preparado para pruebas con Clip Sandbox. Pendiente publicar e integrar por Thiago; no se realizaron cargos ni se activaron socios reales. El pago y la activación son estados separados: **pagar este contrato no otorga todavía beneficios CARTAQ**.
 
 ## Reglas implementadas

@@ -4,7 +4,7 @@ namespace PCP_Shooting.Persistence.Models;
 [JsonConverter(typeof(JsonStringEnumConverter<TipoContratacionCartaq>))]
 public enum TipoContratacionCartaq { Alta = 0, Renovacion = 1 }
 [JsonConverter(typeof(JsonStringEnumConverter<EstadoContratacionCartaq>))]
-public enum EstadoContratacionCartaq { PendientePago = 0, PagadaPendienteActivacion = 1, PagadaPendienteDefinicion = 2 }
+public enum EstadoContratacionCartaq { PendientePago = 0, PagadaPendienteActivacion = 1, PagadaPendienteDefinicion = 2, Activada = 3 }
 
 public sealed class ContratacionCartaq
 {
@@ -13,6 +13,9 @@ public sealed class ContratacionCartaq
     public Guid ClientePersonaId { get; set; }
     public Guid CreadoPorId { get; set; }
     public Guid? ContratacionAnteriorId { get; set; }
+    public Guid? RegularizacionCartaqId { get; set; }
+    public Guid? RevisadoPorId { get; set; }
+    public DateTime? RevisionAprobadaEnUtc { get; set; }
     public EntornoClip Entorno { get; set; }
     public TipoContratacionCartaq Tipo { get; set; }
     public EstadoContratacionCartaq Estado { get; set; }

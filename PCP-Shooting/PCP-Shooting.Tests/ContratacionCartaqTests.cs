@@ -14,6 +14,69 @@ namespace PCP_Shooting.Tests;
 public sealed class ContratacionCartaqTests
 {
     [Fact]
+    public async Task CobroAnteriorPendienteSeActivaSoloAlRevisarSinCrearOtroPago()
+    {
+        using var app=App();var c=await Crear(app,Persona(app),Guid.NewGuid());await Pagar(app,c);
+        // Simula un contrato de la entrega anterior: cobrado, periodo conocido, sin revisión presencial.
+        app.Leer(db=>{var anterior=db.Set<ContratacionCartaq>().Single();anterior.Estado=EstadoContratacionCartaq.PagadaPendienteActivacion;anterior.RevisionAprobadaEnUtc=null;anterior.RevisadoPorId=null;return db.SaveChanges();});
+        using var cliente=app.Cliente("cliente");Assert.Equal(HttpStatusCode.NotFound,(await cliente.GetAsync("/api/membresias/vigente?fechaLocal=2026-12-10")).StatusCode);
+        var actual=(await cliente.GetFromJsonAsync<ContratacionCartaqConsulta>($"/api/cartaq/contrataciones/{c.Id}"))!;var llamadas=app.Handler.Llamadas;
+        var activada=await Aprobar(app,actual);Assert.Equal(EstadoContratacionCartaq.Activada,activada.Estado);Assert.Equal(new DateOnly(2027,12,10),activada.FinPropuestoExclusivo);
+        Assert.Equal(llamadas,app.Handler.Llamadas);Assert.Single(app.Leer(db=>db.Set<PagoCartaq>().ToList()));
+    }
+
+    [Theory]
+    [InlineData(true,9000)]
+    [InlineData(false,12000)]
+    public async Task RegularizacionConservaVigenciaYLaInscripcionDeclarada(bool cubierta,int total)
+    {
+        using var app=App();var persona=Persona(app);var legado=Guid.NewGuid();
+        app.Leer(db=>{var pedido=new Pedido {Id=Guid.NewGuid(),UsuarioId=PerfilesFactory.ClienteId,Estado=EstadoPedido.Pagado};db.Pedidos.Add(pedido);var pago=new Pago {Id=Guid.NewGuid(),PedidoId=pedido.Id,Importe=100,Estado=EstadoPago.Confirmado,ConfirmadoEnUtc=Reloj(app).Ahora.UtcDateTime};db.Pagos.Add(pago);db.Membresias.Add(new MembresiaCartaq {Id=legado,UsuarioId=PerfilesFactory.ClienteId,PagoId=pago.Id,InicioVigencia=new(2026,1,1),FinVigenciaExclusivo=new(2027,1,1)});return db.SaveChanges();});
+        using var admin=app.Cliente("admin");using var recepcion=app.Cliente("recepcion");using var cliente=app.Cliente("cliente");
+        var body=new {idOperacion=Guid.NewGuid(),inscripcionCubierta=cubierta,motivo="Verificado en expediente presencial"};var ruta=$"/api/administracion/cartaq/clientes/{persona}/regularizacion";
+        Assert.Equal(HttpStatusCode.Forbidden,(await recepcion.PostAsJsonAsync(ruta,body)).StatusCode);
+        (await admin.PostAsJsonAsync(ruta,body)).EnsureSuccessStatusCode();(await admin.PostAsJsonAsync(ruta,body)).EnsureSuccessStatusCode();
+        var cot=await cliente.GetFromJsonAsync<CotizacionCartaqConsulta>($"/api/cartaq/cotizacion/{persona}");Assert.Equal(total,cot!.Total);
+        var r=await cliente.PostAsJsonAsync("/api/cartaq/contrataciones",new {idOperacion=Guid.NewGuid(),clientePersonaId=persona,tipoEsperado=cot.Tipo,importeEsperado=cot.Total});r.EnsureSuccessStatusCode();var contrato=(await r.Content.ReadFromJsonAsync<ContratacionCartaqConsulta>())!;
+        await Pagar(app,contrato);var pagada=app.Leer(db=>db.Set<ContratacionCartaq>().Single());Assert.Equal(new DateOnly(2027,1,1),pagada.InicioPropuesto);Assert.Equal(new DateOnly(2028,1,1),pagada.FinPropuestoExclusivo);
+        Assert.Equal(new DateOnly(2027,1,1),app.Leer(db=>db.Membresias.Single().FinVigenciaExclusivo));Assert.Single(app.Leer(db=>db.Set<RegularizacionCartaq>().ToList()));
+    }
+
+    [Fact]
+    public async Task TarifaRecargaOpcionalSeConfiguraSoloPorAdministradorSinCobrar()
+    {
+        using var app=App();using var publico=app.Cliente(null);using var admin=app.Cliente("admin");using var recepcion=app.Cliente("recepcion");
+        var inicial=await publico.GetFromJsonAsync<ConfiguracionCartaqConsulta>("/api/cartaq/recargas");Assert.Null(inicial!.TarifaSocioRecarga);
+        var datos=new {version=inicial.Version,tarifaBaseRecarga=101.01m,unidadRecarga="Por carga"};
+        Assert.Equal(HttpStatusCode.Forbidden,(await recepcion.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos)).StatusCode);
+        var r=await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos);r.EnsureSuccessStatusCode();var c=(await r.Content.ReadFromJsonAsync<ConfiguracionCartaqConsulta>())!;Assert.Equal(50.51m,c.TarifaSocioRecarga);Assert.False(c.CobroEnLinea);
+        Assert.Equal(HttpStatusCode.Conflict,(await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",new {version=c.Version,tarifaBaseRecarga=100})).StatusCode);Assert.Equal(0,app.Handler.Llamadas);
+    }
+
+    [Fact]
+    public async Task SocioMenorNoActivaAlTutorYUnPagoSandboxNoActivaProduccion()
+    {
+        using var app=App();var persona=Persona(app,true);var c=await Crear(app,persona,Guid.NewGuid());await Pagar(app,c);using var tutor=app.Cliente("cliente");
+        Assert.Equal(HttpStatusCode.OK,(await tutor.GetAsync($"/api/cartaq/beneficiarios/{persona}/vigencia")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await tutor.GetAsync("/api/membresias/vigente?fechaLocal=2026-12-10")).StatusCode);
+        app.Services.GetRequiredService<IOptions<ClipSandboxOptions>>().Value.Environment=EntornoClip.Production;
+        Assert.Equal(HttpStatusCode.NoContent,(await tutor.GetAsync($"/api/cartaq/beneficiarios/{persona}/vigencia")).StatusCode);
+    }
+
+    [Fact]
+    public async Task RevisionPresencialEsObligatoriaYSoloElPersonalPuedeAprobarla()
+    {
+        using var app=App();var c=await Crear(app,Persona(app),Guid.NewGuid(),revisar:false);using var cliente=app.Cliente("cliente");
+        Assert.Equal(HttpStatusCode.Conflict,(await cliente.PostAsJsonAsync($"/api/cartaq/{c.Id}/checkout/clip",Datos(c,Guid.NewGuid()))).StatusCode);
+        Assert.Equal(0,app.Handler.Llamadas);
+        Assert.Equal(HttpStatusCode.Forbidden,(await cliente.PostAsJsonAsync($"/api/administracion/cartaq/contrataciones/{c.Id}/revision",new {version=c.Version})).StatusCode);
+        using var recepcion=app.Cliente("recepcion");var r=await recepcion.PostAsJsonAsync($"/api/administracion/cartaq/contrataciones/{c.Id}/revision",new {version=c.Version});r.EnsureSuccessStatusCode();
+        var revisada=(await r.Content.ReadFromJsonAsync<ContratacionCartaqConsulta>())!;await Pagar(app,revisada);
+        var vigente=await cliente.GetAsync("/api/membresias/vigente?fechaLocal=2026-12-10");Assert.Equal(HttpStatusCode.OK,vigente.StatusCode);
+    }
+
+    [Fact]
     public async Task WebhookConfirmaSinNavegadorAunqueSePauseLaContratacion()
     {
         using var app=App();var contrato=await Crear(app,Persona(app),Guid.NewGuid());var op=Guid.NewGuid();var remoto=Guid.NewGuid();var aprobado=false;string? callback=null;
@@ -43,8 +106,8 @@ public sealed class ContratacionCartaqTests
         Reloj(app).Ahora=Reloj(app).Ahora.AddMinutes(2);aprobado=true;
         (await cliente.GetAsync($"/api/pagos/clip/{op}")).EnsureSuccessStatusCode();
         var pagada=app.Leer(db=>db.Set<ContratacionCartaq>().Single(c=>c.Id==renovacion.Id));
-        Assert.Equal(EstadoContratacionCartaq.PagadaPendienteDefinicion,pagada.Estado);Assert.Equal("RenovacionFueraDeVigencia",pagada.MotivoPendiente);
-        Assert.Null(pagada.InicioPropuesto);Assert.NotNull(pagada.PagoConfirmadoEnUtc);Assert.True(app.Leer(db=>db.IntentosPagoClip.Single(i=>i.Id==op).AplicadoEnUtc.HasValue));
+        Assert.Equal(EstadoContratacionCartaq.Activada,pagada.Estado);Assert.Equal("",pagada.MotivoPendiente);
+        Assert.Equal(new DateOnly(2027,12,10),pagada.InicioPropuesto);Assert.NotNull(pagada.PagoConfirmadoEnUtc);Assert.True(app.Leer(db=>db.IntentosPagoClip.Single(i=>i.Id==op).AplicadoEnUtc.HasValue));
     }
 
     [Fact]
@@ -63,7 +126,7 @@ public sealed class ContratacionCartaqTests
         using var app=App(); var persona=Persona(app); var op=Guid.NewGuid();
         var c=await Crear(app,persona,op); Assert.Equal(12000,c.Total);Assert.Equal(3000,c.Inscripcion);
         await Pagar(app,c); var repetido=await Crear(app,persona,op);
-        Assert.Equal(c.Id,repetido.Id);Assert.Equal(EstadoContratacionCartaq.PagadaPendienteActivacion,repetido.Estado);
+        Assert.Equal(c.Id,repetido.Id);Assert.Equal(EstadoContratacionCartaq.Activada,repetido.Estado);
         Assert.Equal(new DateOnly(2026,12,10),repetido.InicioPropuesto);Assert.Equal(new DateOnly(2027,12,10),repetido.FinPropuestoExclusivo);
         Assert.Equal(0,app.Leer(db=>db.Membresias.Count()));Assert.Equal(0,app.Leer(db=>db.Pedidos.Count()));Assert.Equal(0,app.Leer(db=>db.MovimientosInventario.Count()));
         Assert.Equal(1,app.Leer(db=>db.Set<PagoCartaq>().Count()));Assert.Equal(1,app.Leer(db=>db.Set<ContratacionCartaq>().Count()));
@@ -110,10 +173,11 @@ public sealed class ContratacionCartaqTests
     {
         using var app=App();var persona=Persona(app);var alta=await Crear(app,persona,Guid.NewGuid());await Pagar(app,alta);
         Reloj(app).Ahora=DateTimeOffset.Parse("2027-12-10T05:00:00Z");using var cliente=app.Cliente("cliente");
-        Assert.Equal(HttpStatusCode.Conflict,(await cliente.GetAsync($"/api/cartaq/cotizacion/{persona}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,(await cliente.GetAsync($"/api/cartaq/cotizacion/{persona}")).StatusCode);
         var llamadas=app.Handler.Llamadas;
-        Assert.Equal(HttpStatusCode.Conflict,(await cliente.PostAsJsonAsync("/api/cartaq/contrataciones",new { idOperacion=Guid.NewGuid(),clientePersonaId=persona,tipoEsperado="Renovacion",importeEsperado=9000,contratacionAnteriorId=alta.Id })).StatusCode);
-        Assert.Equal(llamadas,app.Handler.Llamadas);
+        var renovada=await Crear(app,persona,Guid.NewGuid(),alta.Id);await Pagar(app,renovada);
+        Assert.Equal(new DateOnly(2027,12,10),app.Leer(db=>db.Set<ContratacionCartaq>().Single(c=>c.Id==renovada.Id).InicioPropuesto));
+        Assert.True(app.Handler.Llamadas>llamadas);
         using var legado=App();var titular=Persona(legado);legado.Leer(db=>{db.Membresias.Add(new MembresiaCartaq { Id=Guid.NewGuid(),UsuarioId=PerfilesFactory.ClienteId,PagoId=Guid.NewGuid(),InicioVigencia=new(2026,1,1),FinVigenciaExclusivo=new(2027,1,1) });return db.SaveChanges();});
         using var cuenta=legado.Cliente("cliente");Assert.Equal(HttpStatusCode.Conflict,(await cuenta.GetAsync($"/api/cartaq/cotizacion/{titular}")).StatusCode);
     }
@@ -136,7 +200,7 @@ public sealed class ContratacionCartaqTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable,(await cliente.PostAsJsonAsync("/api/cartaq/contrataciones",body)).StatusCode);
         app.Services.GetRequiredService<IOptions<ContratacionCartaqOptions>>().Value.Habilitada=true;
         app.Services.GetRequiredService<IOptions<ClipSandboxOptions>>().Value.Environment=EntornoClip.Production;
-        Assert.Equal(HttpStatusCode.Conflict,(await cliente.PostAsJsonAsync("/api/cartaq/contrataciones",body)).StatusCode);Assert.Equal(0,app.Handler.Llamadas);
+        Assert.Equal(HttpStatusCode.OK,(await cliente.PostAsJsonAsync("/api/cartaq/contrataciones",body)).StatusCode);Assert.Equal(0,app.Handler.Llamadas);
     }
 
     [Fact]
@@ -160,13 +224,14 @@ public sealed class ContratacionCartaqTests
         var id=Guid.NewGuid();app.Leer(db=>{db.Set<ClientePersona>().Add(new ClientePersona { Id=id,NumeroCliente="824716953",UsuarioId=menor?null:PerfilesFactory.ClienteId,
             TutorUsuarioId=menor?PerfilesFactory.ClienteId:null,NombreMenor=menor?"Hijo":null,Nacimiento=menor?new(2014,1,1):new(2000,1,1),CreadoEnUtc=Reloj(app).Ahora.UtcDateTime });return db.SaveChanges();});return id;
     }
-    private static async Task<ContratacionCartaqConsulta> Crear(MercadoPagoApiTests.AppPago app,Guid persona,Guid op,Guid? anterior=null) {
+    private static async Task<ContratacionCartaqConsulta> Crear(MercadoPagoApiTests.AppPago app,Guid persona,Guid op,Guid? anterior=null,bool revisar=true) {
         using var cliente=app.Cliente("cliente");var r=await cliente.PostAsJsonAsync("/api/cartaq/contrataciones",new { idOperacion=op,clientePersonaId=persona,
-            tipoEsperado=anterior.HasValue?"Renovacion":"Alta",importeEsperado=anterior.HasValue?9000:12000,contratacionAnteriorId=anterior });r.EnsureSuccessStatusCode();return (await r.Content.ReadFromJsonAsync<ContratacionCartaqConsulta>())!;
+            tipoEsperado=anterior.HasValue?"Renovacion":"Alta",importeEsperado=anterior.HasValue?9000:12000,contratacionAnteriorId=anterior });r.EnsureSuccessStatusCode();var c=(await r.Content.ReadFromJsonAsync<ContratacionCartaqConsulta>())!;return revisar?await Aprobar(app,c):c;
     }
+    private static async Task<ContratacionCartaqConsulta> Aprobar(MercadoPagoApiTests.AppPago app,ContratacionCartaqConsulta c) { using var recepcion=app.Cliente("recepcion");var r=await recepcion.PostAsJsonAsync($"/api/administracion/cartaq/contrataciones/{c.Id}/revision",new {version=c.Version});r.EnsureSuccessStatusCode();return (await r.Content.ReadFromJsonAsync<ContratacionCartaqConsulta>())!; }
     private static object Datos(ContratacionCartaqConsulta c,Guid op)=>new { idOperacion=op,cardToken=Guid.NewGuid(),email="test@example.test",telefono="5555555555",importeEsperado=c.Total,versionCartaq=c.Version };
     private static async Task Pagar(MercadoPagoApiTests.AppPago app,ContratacionCartaqConsulta c,bool sinFecha=false) {
-        var op=Guid.NewGuid();var remoto=Guid.NewGuid();app.Handler.Responder=_=>MercadoPagoApiTests.AppPago.Json(new { id=remoto,amount=c.Total,currency="MXN",external_reference=op.ToString(),status="approved",status_detail=new {code="AP-PAI01"},
+        c=await Aprobar(app,c);var op=Guid.NewGuid();var remoto=Guid.NewGuid();app.Handler.Responder=_=>MercadoPagoApiTests.AppPago.Json(new { id=remoto,amount=c.Total,currency="MXN",external_reference=op.ToString(),status="approved",status_detail=new {code="AP-PAI01"},
             affiliation=new {merchant_name="PCP SANDBOX"},approved_at=sinFecha?(DateTimeOffset?)null:Reloj(app).Ahora });
         using var cliente=app.Cliente("cliente");var datos=Datos(c,op);var r=await cliente.PostAsJsonAsync($"/api/cartaq/{c.Id}/checkout/clip",datos);r.EnsureSuccessStatusCode();
         Assert.True((await r.Content.ReadFromJsonAsync<EstadoPagoClip>())!.Aplicado);
