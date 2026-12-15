@@ -30,6 +30,8 @@ Puede diseñarse el plan único y su compra/renovación con precios configurable
 
 ## Responsivas · OQ-03 / R06
 
+**Base implementada por autorización de Kevin · 15 dic:** [RESPONSIVAS-BASE.md](RESPONSIVAS-BASE.md). Versionado, aceptación/firma por adulto/tutor, revisión, privacidad e integración de llegada desarrollados. Cliente aún debe entregar texto oficial aprobado y retención; no se inventó contenido ni se activó admisión con pruebas. Sin borrado automático. Frontend pendiente de Thiago.
+
 - 2.1: texto oficial se enviará después; continúa pendiente.
 - 2.2: se requiere **casilla Acepto y firma dibujada en pantalla**.
 - 2.3: cada adulto firma su propia responsiva.

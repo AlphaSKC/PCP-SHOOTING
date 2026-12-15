@@ -1,5 +1,7 @@
 # R06.1/R06.2 · Llegadas y fidelidad · 2 dic 2026
 
+**R06.3 · base implementada el 15 dic:** [contrato de responsivas](RESPONSIVAS-BASE.md). La llegada consulta firmas/revisiones reales de todos los participantes; exige texto oficial, identidad coincidente y evidencia íntegra. Documentos demo nunca habilitan admisión. Texto oficial y conservación siguen pendientes del cliente. Se conservan ventana horaria, pago, consumibles y ausencia. El contexto histórico de debajo sobre el adaptador pendiente queda sustituido por esta base.
+
 ## Estado
 
 Backend preparado para localizar reservas por QR o UUID, consultar asistencia, registrar llegada dentro de la ventana configurada, consumir inventario una vez y cerrar como NoAsistio. Incluye integración transaccional de F32.2 (sellos y canjes). **Pendiente publicar API e integrar por Thiago; frontend sin modificaciones.**
