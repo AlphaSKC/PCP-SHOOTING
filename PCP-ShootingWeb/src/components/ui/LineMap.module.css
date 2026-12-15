@@ -60,6 +60,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /* El tamaño de las líneas depende del ancho del mapa (también va en paneles angostos del panel). */
+  container-type: inline-size;
 }
 
 .targets {
@@ -76,32 +78,40 @@
   justify-content: center;
 }
 
+/* Petición del cliente (14 dic): todas las líneas en UNA sola fila, en cualquier tamaño. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(var(--lines, 15), minmax(0, 1fr));
+  gap: 6px;
 }
 
 .line {
-  min-height: 64px;
+  min-width: 0;
+  min-height: 100px;
   padding: 0;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-bottom: 10px;
   transition: border-color var(--duration) var(--ease-out), background-color var(--duration) var(--ease-out);
 }
 
 .kicker {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .number {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -120,6 +130,12 @@
   border-color: var(--color-muted-dark);
 }
 
+.free:focus-visible,
+.selected:focus-visible {
+  outline: 2px solid var(--color-white);
+  outline-offset: 2px;
+}
+
 .selected {
   background: var(--color-primary);
   color: var(--color-white);
@@ -131,7 +147,17 @@
   cursor: not-allowed;
 }
 
-/* Celular: 5 columnas fijas, solo el número (MReserva2). */
+/* Resumen bajo el mapa: qué líneas están elegidas (útil cuando las casillas son angostas). */
+.picked {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted-dark);
+}
+
+.picked strong {
+  color: var(--color-white);
+}
+
 @media (max-width: 767px) {
   .legend {
     width: 100%;
@@ -143,18 +169,62 @@
   }
 
   .range {
-    padding: 14px;
+    padding: 12px 10px;
+    gap: 10px;
+  }
+}
+
+/* Mapa mediano: sin la palabra «Línea» (solo el motivo si no está disponible). */
+@container (max-width: 760px) {
+  .grid {
+    gap: 4px;
   }
 
-  .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .free .kicker,
+  .selected .kicker {
+    display: none;
   }
 
   .line {
-    min-height: 56px;
+    min-height: 76px;
+    padding-bottom: 8px;
+    border-radius: var(--radius-sm);
+  }
+
+  .number {
+    font-size: 15px;
+  }
+}
+
+/* Mapa angosto (celular o panel lateral): casillas finas y altas, solo el número. */
+@container (max-width: 480px) {
+  .grid {
+    gap: 3px;
   }
 
   .kicker {
     display: none;
+  }
+
+  .line {
+    min-height: 72px;
+    padding-bottom: 6px;
+    border-radius: 6px;
+  }
+
+  .number {
+    font-size: 12px;
+  }
+
+}
+
+@container (max-width: 330px) {
+  .grid {
+    gap: 2px;
+  }
+
+  .number {
+    font-size: 11px;
+    letter-spacing: -0.03em;
   }
 }

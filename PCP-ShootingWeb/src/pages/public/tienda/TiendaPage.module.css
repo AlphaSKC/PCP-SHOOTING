@@ -21,7 +21,8 @@
 /* Franja de ventajas */
 .perks {
   margin: 0;
-  padding: 20px max(var(--gutter), calc((100% - var(--container-max)) / 2 + var(--gutter)));
+  /* Alineada con el contenido a todo el ancho (container-fluid). */
+  padding: 20px var(--gutter);
   list-style: none;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
@@ -193,5 +194,11 @@
 
   .ctaAction {
     align-items: stretch;
+  }
+}
+
+@media (min-width: 1024px) {
+  .perks {
+    padding-inline: clamp(32px, 3vw, 56px);
   }
 }

@@ -6,7 +6,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { ReservationQr } from '@/features/llegadas/ReservationQr';
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
 import { shortDay } from '@/features/reservas/format';
-import { clubTime, getApiReservation, laneNumbersOf } from '@/features/reservas/reservasApi';
+import { FREE_REWARD_LABEL, clubTime, getApiReservation, laneNumbersOf } from '@/features/reservas/reservasApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { ApiError } from '@/lib/api';
 import { formatMXN } from '@/lib/format';
@@ -51,13 +51,14 @@ export default function ConfirmacionApi() {
 
   const expired = r.estado === 'Vencida';
   const paid = r.estado === 'Pagada';
+  const free = Boolean(r.esCanjePremio);
   const lanes = laneNumbersOf(r);
   const people = r.participantes.length;
   const time = r.hora.slice(0, 5);
 
   return (
     <>
-      <title>{paid ? 'Reserva pagada' : expired ? 'Reserva vencida' : 'Reserva pendiente de pago'} · PCP Shooting</title>
+      <title>{free ? 'Reserva gratis' : paid ? 'Reserva pagada' : expired ? 'Reserva vencida' : 'Reserva pendiente de pago'} · PCP Shooting</title>
       <div className={`container ${styles.layout}`}>
         <div className={styles.main}>
           <section className={styles.card} aria-labelledby="reserva-titulo">
@@ -66,10 +67,12 @@ export default function ConfirmacionApi() {
                 {paid ? <IconCheck size={34} strokeWidth={3} /> : <IconClock size={34} />}
               </span>
               <h1 id="reserva-titulo" className={styles.title}>
-                {paid ? '¡Reserva pagada!' : expired ? 'Reserva vencida' : 'Pendiente de pago'}
+                {free ? '¡Reserva gratis confirmada!' : paid ? '¡Reserva pagada!' : expired ? 'Reserva vencida' : 'Pendiente de pago'}
               </h1>
               <p className={styles.lead}>
-                {paid
+                {free
+                  ? 'Canjeaste tu premio de la tarjeta PCP: tu línea queda reservada sin costo.'
+                  : paid
                   ? 'Tu pago está confirmado y tus líneas quedan reservadas.'
                   : expired
                     ? 'No se registró el pago a tiempo y las líneas se liberaron. Puedes hacer una nueva reserva.'
@@ -102,12 +105,12 @@ export default function ConfirmacionApi() {
                   <dd>{r.participantes.map((p) => ((p.cantidadPaquetes ?? 1) > 1 ? `${p.nombre} (${p.cantidadPaquetes} paquetes)` : p.nombre)).join(', ')}</dd>
                 </div>
                 <div>
-                  <dt>{paid ? 'Pagado' : 'Por pagar'}</dt>
-                  <dd>{formatMXN(r.total).replace(' MXN', '')}</dd>
+                  <dt>{free ? 'Costo' : paid ? 'Pagado' : 'Por pagar'}</dt>
+                  <dd>{free ? 'Gratis (premio)' : formatMXN(r.total).replace(' MXN', '')}</dd>
                 </div>
                 <div>
                   <dt>Estado</dt>
-                  <dd>{paid ? <StatusBadge status="confirmada" /> : expired ? <StatusBadge status="vencida" /> : <StatusBadge status="pendiente_pago" />}</dd>
+                  <dd>{free ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : paid ? <StatusBadge status="confirmada" /> : expired ? <StatusBadge status="vencida" /> : <StatusBadge status="pendiente_pago" />}</dd>
                 </div>
               </dl>
             </div>
@@ -124,7 +127,7 @@ export default function ConfirmacionApi() {
           {__CLIP_CHECKOUT_ENABLED__ && !paid && !expired && <ClipCheckout key={id} tipo="reservas" id={id} importe={r.total} versionReserva={r.versionBeneficiarios} onPaid={() => setReload(n => n + 1)} />}
         </div>
         <aside className={styles.aside}>
-          <ReservationSummary data={{ packageName: r.nombrePaquete, people, date: r.fecha, time, lines: lanes, total: r.total }} totalLabel={paid ? 'Total pagado' : 'Total'} />
+          <ReservationSummary data={{ packageName: r.nombrePaquete, people, date: r.fecha, time, lines: lanes, total: r.total }} totalLabel={free ? 'Total (premio)' : paid ? 'Total pagado' : 'Total'} />
         </aside>
       </div>
     </>

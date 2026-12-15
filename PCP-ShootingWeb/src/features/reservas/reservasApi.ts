@@ -138,6 +138,8 @@ export type ApiReservation = {
   versionBeneficiarios?: string;
   /** R06.1: asistencia, separada del pago (undefined = API anterior). */
   estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
+  /** F32.3.5: reserva gratis por canje de premio (total 0, «Pagada» sin pago). */
+  esCanjePremio?: boolean;
   participantes: {
     lineaId: string;
     nombre: string;
@@ -168,7 +170,12 @@ export type ApiReservationSummary = {
   cantidadParticipantes?: number;
   /** R06.1: asistencia (undefined = API anterior). */
   estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
+  /** F32.3.5: canje de premio. */
+  esCanjePremio?: boolean;
 };
+
+/** Etiqueta de las reservas gratis por canje de premio (no son ingreso). */
+export const FREE_REWARD_LABEL = 'Canje / Gratis';
 
 export function createReservation(input: { operationId: string; holdId: string; participants: Participant[] }) {
   return apiPost<ApiReservation>('/api/reservas', {

@@ -1,5 +1,7 @@
 # F31 · Reporte básico de eventos · 2 dic 2026
 
+**Ampliación del 15 dic:** `cupo` ya refleja la configuración comercial del evento, o `null` si sigue siendo informativo. El resto del CSV se conserva. [Eventos V1](EVENTOS-V1.md) agrega consulta administrativa de operación con personas pagadas/apartadas, asistencias e ingreso original, además de listados privados de inscripciones. No inferir esos indicadores desde una página del reporte informativo; no se agregó CSV financiero en esta versión.
+
 `GET /api/reportes/eventos` requiere **Administrador activo**. Sin sesión devuelve 401; Cliente, Recepción, Barra e inactivo reciben 403, también al exportar. Mantiene `Cache-Control: no-store`. Es una consulta de los eventos informativos existentes: no crea eventos, inscripciones, llegadas, pagos ni cambios de auditoría.
 
 ## Consulta y filtros

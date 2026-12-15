@@ -17,6 +17,14 @@ export type Rifle = {
   highlight: string;
   price: number | null;
   imageUrl?: string | null;
+  /** Se muestra en grande arriba del catálogo («Destacada del club»). */
+  featured?: boolean;
+  /** Se puede probar en el campo (etiqueta 🎯 y botón a Reservar). */
+  tryable?: boolean;
+  /** SKU del producto de la tienda para «Ver en la tienda» (null = solo cotización). */
+  storeSku?: string | null;
+  /** Descripción detallada en Markdown (opcional). */
+  notes?: string | null;
 };
 
 export const rifles: Rifle[] = [

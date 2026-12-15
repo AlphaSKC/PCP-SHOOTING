@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Pagination, StatusBadge } from '@/components/ui';
 import { usePaged } from '@/lib/usePaged';
-import { clubLongDay, clubTime, listMyReservations } from '@/features/reservas/reservasApi';
+import { FREE_REWARD_LABEL, clubLongDay, clubTime, listMyReservations } from '@/features/reservas/reservasApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { formatMXN } from '@/lib/format';
 import styles from './PerfilPage.module.css';
@@ -37,7 +37,7 @@ export function MyReservationsApi() {
             )}
             <span className={styles.muted}>
               {clubLongDay(r.inicioUtc)} · {clubTime(r.inicioUtc)}
-              {r.cantidadParticipantes ? ` · ${r.cantidadParticipantes} ${r.cantidadParticipantes === 1 ? 'persona' : 'personas'}` : ''} · {formatMXN(r.total)}
+              {r.cantidadParticipantes ? ` · ${r.cantidadParticipantes} ${r.cantidadParticipantes === 1 ? 'persona' : 'personas'}` : ''} · {r.esCanjePremio ? 'Gratis (premio)' : formatMXN(r.total)}
             </span>
           </span>
           {/* R06: si ya se registró la asistencia, se muestra en lugar del estado de pago. */}
@@ -46,7 +46,11 @@ export function MyReservationsApi() {
           ) : r.estadoAsistencia === 'NoAsistio' ? (
             <StatusBadge status="no_asistio" />
           ) : (
-            <StatusBadge status={r.estado === 'Pagada' ? 'confirmada' : r.estado === 'Vencida' ? 'vencida' : 'pendiente_pago'} />
+            r.esCanjePremio ? (
+              <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge>
+            ) : (
+              <StatusBadge status={r.estado === 'Pagada' ? 'confirmada' : r.estado === 'Vencida' ? 'vencida' : 'pendiente_pago'} />
+            )
           )}
         </li>
       ))}

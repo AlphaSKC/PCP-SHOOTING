@@ -74,6 +74,19 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var contratacionCartaq=new ContratacionCartaqConfiguration();
+        modelBuilder.ApplyConfiguration<ContratacionCartaq>(contratacionCartaq);
+        modelBuilder.ApplyConfiguration<PagoCartaq>(contratacionCartaq);
+        var operacionCartaq=new OperacionCartaqConfiguration();
+        modelBuilder.ApplyConfiguration<RegularizacionCartaq>(operacionCartaq);
+        modelBuilder.ApplyConfiguration<ConfiguracionCartaq>(operacionCartaq);
+        var inscripcionesEventos=new InscripcionEventoConfiguration();
+        modelBuilder.ApplyConfiguration<OperacionEvento>(inscripcionesEventos);
+        modelBuilder.ApplyConfiguration<InscripcionEvento>(inscripcionesEventos);
+        modelBuilder.ApplyConfiguration<ParticipanteEvento>(inscripcionesEventos);
+        modelBuilder.ApplyConfiguration<PagoEvento>(inscripcionesEventos);
+        modelBuilder.ApplyConfiguration<BloqueoEvento>(inscripcionesEventos);
+        modelBuilder.ApplyConfiguration<MovimientoEvento>(inscripcionesEventos);
         modelBuilder.Entity<IntentoPagoClip>().Property(i => i.WebhookTokenHash).HasMaxLength(64);
         modelBuilder.Entity<IntentoPagoClip>().HasIndex(i => new { i.Entorno, i.WebhookProximaConsultaEnUtc, i.Id })
             .HasFilter("\"WebhookPendiente\"");

@@ -37,6 +37,8 @@ export type Product = {
   options?: ProductOption[];
   /** Orden de "Destacados". */
   featured: number;
+  /** F33: fecha de alta (UTC, ISO). null = histórico sin fecha; undefined = demo. */
+  createdUtc?: string | null;
 };
 
 export type ProductOption = { id: string; sku: string; value: string; price: number; stock: number; soldOut: boolean };

@@ -44,6 +44,8 @@ public sealed class EventosService(PcpShootingDbContext db, TimeProvider reloj) 
             : new Evento { Id = Guid.NewGuid(), CreadoEnUtc = ahora };
         if (evento is null) throw new OperacionException(404, "Evento inexistente.");
         if (id.HasValue && evento.Version != datos.Version) throw Conflicto();
+        if(id.HasValue && (evento.InicioUtc!=datos.InicioUtc.UtcDateTime || evento.FinUtc!=datos.FinUtc.UtcDateTime) && await db.Set<OperacionEvento>().AnyAsync(c=>c.EventoId==evento.Id,ct))
+            throw new OperacionException(409,"Usa la reprogramación administrativa del evento; conserva inscripciones y bloqueos.");
         if (await db.Set<Evento>().AnyAsync(e => e.Slug == datos.Slug && e.Id != evento.Id, ct))
             throw new OperacionException(409, "El slug ya está registrado.");
         evento.Slug = datos.Slug; evento.Titulo = datos.Titulo.Trim(); evento.Resumen = datos.Resumen.Trim();

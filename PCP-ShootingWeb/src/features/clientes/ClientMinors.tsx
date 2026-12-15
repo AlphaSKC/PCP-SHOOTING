@@ -6,7 +6,7 @@ import { createTutorMinor, listTutorMinors, updateMinorAssisted, type Person } f
 import { MinorsManager } from './MinorsManager';
 
 /** Ficha del cliente → «Menores a cargo» (F32.3.1, alta/corrección asistida por Administrador o Recepción). */
-export function ClientMinors({ userId }: { userId: string }) {
+export function ClientMinors({ userId, readOnly = false }: { userId: string; readOnly?: boolean }) {
   const [minors, setMinors] = useState<Person[] | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'pending' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -47,12 +47,16 @@ export function ClientMinors({ userId }: { userId: string }) {
         <p className={shared.muted}>Cargando menores…</p>
       ) : (
         <>
-          <p className={shared.muted}>
-            Para registrar menores, el cliente debe haber guardado su fecha de nacimiento (mayor de edad) en su perfil. El número de cada menor no se puede cambiar.
-          </p>
+          {!readOnly && (
+            <p className={shared.muted}>
+              Para registrar menores, el cliente debe haber guardado su fecha de nacimiento (mayor de edad) en su perfil. El número de cada menor no se puede cambiar.
+            </p>
+          )}
+          {readOnly && (minors ?? []).length === 0 && <p className={shared.muted}>Sin menores registrados.</p>}
           <MinorsManager
             minors={minors ?? []}
             canAdd
+            readOnly={readOnly}
             onCreate={(m) => createTutorMinor(userId, m)}
             onUpdate={updateMinorAssisted}
             reload={load}

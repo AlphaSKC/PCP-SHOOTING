@@ -33,6 +33,8 @@ type Props = {
   backgroundImage?: string;
   /** Punto de enfoque de la foto (CSS background-position), p. ej. "60% 30%". */
   backgroundPosition?: string;
+  /** Contenido a todo el ancho (sin el máximo de 1280 px), alineado con páginas `container-fluid` como la tienda. */
+  fluid?: boolean;
 };
 
 /** Franja de inicio de página con eyebrow, título en mayúsculas y texto. */
@@ -51,6 +53,7 @@ export function PageHero({
   footer,
   backgroundImage,
   backgroundPosition = 'center',
+  fluid = false,
 }: Props) {
   // Portada configurable por página (Panel → Portadas, F21). Solo en encabezados oscuros.
   const { pathname } = useLocation();
@@ -71,7 +74,7 @@ export function PageHero({
       )}
       style={photo}
     >
-      <div className={cx('container', styles.inner, asideFirstOnMobile && styles.asideFirst)}>
+      <div className={cx(fluid ? 'container-fluid' : 'container', styles.inner, asideFirstOnMobile && styles.asideFirst)}>
         <div className={styles.text}>
           {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
           <h1 className={styles.title}>{title}</h1>

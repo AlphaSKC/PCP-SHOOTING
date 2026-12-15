@@ -175,12 +175,13 @@ internal sealed class DisponibilidadTestApp : IDisposable
     public Guid PaqueteId { get; } = Guid.NewGuid();
     public RelojDisponibilidad Reloj { get; } = new(DateTimeOffset.Parse("2026-11-20T15:00:00Z"));
 
-    public DisponibilidadTestApp()
+    public DisponibilidadTestApp(Action<IServiceCollection>? configurar=null)
     {
         app = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Reloj);
+            configurar?.Invoke(services);
         }));
         Cliente = app.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         Modificar(db => db.Paquetes.Add(new Paquete { Id = PaqueteId, Codigo = "DISP-PRUEBA", Nombre = "Actividad", IncluyeMarkdown = "Actividad",

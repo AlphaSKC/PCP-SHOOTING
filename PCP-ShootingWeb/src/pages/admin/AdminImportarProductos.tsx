@@ -31,6 +31,7 @@ import { ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import styles from './AdminShared.module.css';
 import own from './AdminImportarProductos.module.css';
+import { confirmDialog } from '@/lib/confirm';
 
 type Filter = 'todos' | 'crear' | 'actualizar' | 'error' | 'omitir';
 const ACTION: Record<PlanItem['action'], { label: string; tone: 'success' | 'info' | 'neutral' | 'danger' }> = {
@@ -131,7 +132,12 @@ export function AdminImportarProductos() {
   async function onImport() {
     if (!batch || !localPlan || !validation?.valido) return;
     const n = batch.length;
-    if (!window.confirm(`¿Importar ${n} producto${n === 1 ? '' : 's'}? Se guardan todos o ninguno; los que ya existen (mismo SKU) se actualizan.`)) return;
+    const ok = await confirmDialog({
+      title: `¿Importar ${n} producto${n === 1 ? '' : 's'}?`,
+      message: 'Se guardan todos o ninguno. Los que ya existen (mismo SKU) se actualizan.',
+      confirmLabel: 'Importar',
+    });
+    if (!ok) return;
     setStage('aplicando');
     setError(null);
     try {

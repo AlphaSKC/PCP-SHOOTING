@@ -47,6 +47,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { canCharge } from '@/features/auth/types';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
+import { confirmDialog } from '@/lib/confirm';
 
 type View = 'pendientes' | 'entregados' | 'no_recogidos';
 const REFRESH_MS = 20 * 1000;
@@ -524,7 +525,10 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                       fullWidth
                       loading={busy}
                       disabled={off}
-                      onClick={() => window.confirm(`¿Entregar la orden ${selected.folio}? Se descuenta del inventario.`) && void act(selected, 'entrega', (op) => deliverFoodOrder(selected, op))}
+                      onClick={async () => {
+                        const ok = await confirmDialog({ title: `¿Entregar la orden ${selected.folio}?`, message: 'Se descuenta del inventario.', confirmLabel: 'Entregar' });
+                        if (ok) void act(selected, 'entrega', (op) => deliverFoodOrder(selected, op));
+                      }}
                     >
                       Entregar
                     </Button>

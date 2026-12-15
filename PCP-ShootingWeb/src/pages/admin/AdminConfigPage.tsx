@@ -12,6 +12,7 @@ import shared from './AdminShared.module.css';
 import styles from './AdminConfigPage.module.css';
 import { DATA_SOURCE } from '@/lib/api';
 import AdminConfigApi from './AdminConfigApi';
+import { confirmDialog } from '@/lib/confirm';
 
 const ROLE = { admin: 'Administrador', recepcion: 'Recepción' } as const;
 
@@ -140,7 +141,7 @@ function AdminConfigDemo() {
             <Section title="Datos de demostración">
               <p className={shared.muted}>El panel usa datos de ejemplo guardados en este navegador. Puedes restaurarlos cuando quieras.</p>
               <div>
-                <Button variant="secondary" onClick={() => { if (window.confirm('¿Restaurar todos los datos de demostración?')) { resetDemo(); window.location.reload(); } }}>
+                <Button variant="secondary" onClick={async () => { if (await confirmDialog({ title: '¿Restaurar los datos de demostración?', message: 'Se pierden los cambios hechos en este navegador.', confirmLabel: 'Restaurar', tone: 'danger' })) { resetDemo(); window.location.reload(); } }}>
                   Restaurar datos de demostración
                 </Button>
               </div>

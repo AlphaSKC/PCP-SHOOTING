@@ -20,6 +20,11 @@ public sealed class CorreoHistorialPostgresTests(PostgresEscriturasFixture fixtu
         var cuenta = cuentas[0];
         var correo = await servicio.ConsultarCorreoAsync(cuenta.Id, default);
         Assert.True(string.Equals(cuenta.Correo, correo, StringComparison.Ordinal), "La consulta debe devolver el correo actual del ID solicitado.");
+        var inexistente=Guid.NewGuid();
+        var lote=await servicio.ConsultarCorreosAsync(new[] {cuenta.Id,cuenta.Id,inexistente},default);
+        Assert.Single(lote);Assert.True(lote.TryGetValue(cuenta.Id,out var actual) && string.Equals(cuenta.Correo,actual,StringComparison.Ordinal),"El lote solo debe incluir el correo actual de la cuenta solicitada.");
+        Assert.False(lote.ContainsKey(inexistente));
+        Assert.Empty(await servicio.ConsultarCorreosAsync(Array.Empty<Guid>(),default));
     }
 
     private sealed class CuentaAuth

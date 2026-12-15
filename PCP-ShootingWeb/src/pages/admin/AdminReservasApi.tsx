@@ -25,6 +25,7 @@ import { ArrivalPanel } from '@/features/llegadas/ArrivalPanel';
 import { listTutorMinors, formatNumber, type Person } from '@/features/clientes/api';
 import { BeneficiaryPicker, lockedName } from '@/features/reservas/components/BeneficiaryPicker';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { getClientEmail } from '@/features/admin/clientesApi';
 import { money, when } from '@/features/admin/format';
 import { DAY_NAMES, getConfig, todayInClub, type OperatingConfig } from '@/features/admin/operacionApi';
 import {
@@ -57,6 +58,7 @@ import {
   type ApiDay,
   type ApiPackage,
   type Participant,
+  FREE_REWARD_LABEL,
 } from '@/features/reservas/reservasApi';
 import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
@@ -543,6 +545,24 @@ export default function AdminReservasApi() {
   const visible = useMemo(() => list.filter((r) => filter === 'todas' || r.state === filter), [list, filter]);
   const active = list.filter((r) => r.state !== 'Vencida');
 
+  // Correo del cliente: de la reserva si la API ya lo envía (`correoCliente`); si no, el Administrador lo lee del historial.
+  const isAdmin = staff?.role === 'admin';
+  const [emails, setEmails] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (!isAdmin) return;
+    const ids = [...new Set([...list, ...(selected ? [selected] : [])].filter((r) => r.clientEmail === undefined).map((r) => r.clientId))];
+    if (ids.length === 0) return;
+    let alive = true;
+    void Promise.all(ids.map(async (id) => [id, await getClientEmail(id)] as const)).then((pairs) => {
+      if (alive) setEmails((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isAdmin, list, selected]);
+  /** undefined = no disponible para este rol (pendiente en la API). */
+  const emailOf = (r: AdminReservation): string | null | undefined => (r.clientEmail !== undefined ? r.clientEmail : emails[r.clientId]);
+
   async function open(id: string) {
     setCounter(false);
     setFlash(null);
@@ -581,13 +601,22 @@ export default function AdminReservasApi() {
       render: (r) => (
         <span className={shared.stack}>
           <strong>{r.clientName}</strong>
+          {emailOf(r) && (
+            <span className={shared.emailCut} title={emailOf(r) ?? undefined}>
+              {emailOf(r)}
+            </span>
+          )}
           <span>{r.packageName}</span>
         </span>
       ),
     },
     { key: 'people', header: 'Personas', render: (r) => r.people },
-    { key: 'total', header: 'Total', hideOnMobile: true, render: (r) => money(r.total) },
-    { key: 'state', header: 'Pago', render: (r) => <StatusBadge status={STATE_VIEW[r.state].status} /> },
+    { key: 'total', header: 'Total', hideOnMobile: true, render: (r) => (r.freeReward ? 'Gratis' : money(r.total)) },
+    {
+      key: 'state',
+      header: 'Pago',
+      render: (r) => (r.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[r.state].status} />),
+    },
     { key: 'attendance', header: 'Asistencia', render: (r) => (r.attendance ? <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} /> : '—') },
   ];
 
@@ -717,17 +746,28 @@ export default function AdminReservasApi() {
                   }}
                 />
               ) : selected ? (
-                <Panel title={`${selected.time} · ${selected.packageName}`} id="editor" actions={<StatusBadge status={STATE_VIEW[selected.state].status} />}>
+                <Panel title={`${selected.time} · ${selected.packageName}`} id="editor" actions={selected.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[selected.state].status} />}>
                   <div>
                     <p className={shared.big}>{selected.clientName}</p>
                     <p className={shared.muted}>{selected.clientPhone ?? 'Sin teléfono'}</p>
+                    {emailOf(selected) ? (
+                      <p className={shared.muted}>
+                        <a href={`mailto:${emailOf(selected)}`} className={shared.email}>
+                          {emailOf(selected)}
+                        </a>
+                      </p>
+                    ) : emailOf(selected) === null ? (
+                      <p className={shared.muted}>Sin correo registrado</p>
+                    ) : !isAdmin && selected.clientEmail === undefined ? (
+                      <p className={shared.muted}>Correo: pendiente (la API aún no lo envía a Recepción)</p>
+                    ) : null}
                   </div>
                   <div className={shared.box}>
                     <span>
                       {selected.people} {selected.people === 1 ? 'persona' : 'personas'}
                       {selected.participants.some((p) => p.quantity > 1) ? ` · ${selected.participants.reduce((s, p) => s + p.quantity, 0)} paquetes` : ''} · {money(selected.pricePerPerson)} c/u
                     </span>
-                    <strong>{money(selected.total)}</strong>
+                    <strong>{selected.freeReward ? 'Gratis · premio' : money(selected.total)}</strong>
                   </div>
                   <ul className={shared.list}>
                     {selected.participants.map((p) => (

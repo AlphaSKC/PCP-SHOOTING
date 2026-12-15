@@ -39,6 +39,8 @@ Todas requieren sesión/perfil activo. Respuestas privadas con `Cache-Control: n
 
 Consulta: `clientePersonaId`, `numeroCliente`, `programaHabilitado`, `totalObtenidos`, `vigentes`, `vencidos`, `consumidos`, `historial` paginado. Totales son enteros de 64 bits. Cada lote incluye reserva/pago/paquete, cantidad, consumidos, disponibles, fechas UTC y estado `Vigente`, `Vencido` o `Consumido`. `disponibles` representa unidades no consumidas; únicamente `Vigente` cuenta al saldo utilizable. No inferir premios disponibles a partir de este saldo.
 
+**Ampliación del 15 dic:** las tres consultas de saldo (propio, menor y administrativa) también devuelven `premiosHabilitados` y `canjesHabilitados`, booleanos siempre presentes. Cada uno combina `ModoPaquetes` con su respectiva bandera de configuración; con `ModoPaquetes=false` ambos son `false`. Pausar acreditaciones con `Habilitado=false` no apaga por sí mismo generación/canje de premios existentes. Usar `canjesHabilitados` para ocultar o deshabilitar «Canjear» y `premiosHabilitados` para la acción de generación; siguen aplicando permisos, disponibilidad, versión y validaciones del POST. No equivalen a cantidad de premios ni garantizan que un beneficiario tenga alguno. No cambia saldos ni activa variables.
+
 Conciliación devuelve `pagoReservaId`, `acreditado`, `unidades`; repetir no agrega sellos. Un pago excluido devuelve `acreditado=false`. No acepta cantidades, titulares ni fechas indicados por el navegador. No ejecutar conciliaciones masivas para migrar tarjetas antiguas.
 
 ## Persistencia y alcance pendiente

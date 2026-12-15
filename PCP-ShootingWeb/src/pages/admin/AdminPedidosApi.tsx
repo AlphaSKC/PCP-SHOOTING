@@ -14,7 +14,7 @@ import {
   TextField,
   type Column,
 } from '@/components/ui';
-import { IconDownload } from '@/components/icons/icons';
+import { IconChat, IconClose, IconDownload, IconEye, IconPencil } from '@/components/icons/icons';
 import { money, when } from '@/features/admin/format';
 import {
   cancelOrderAdmin,
@@ -26,13 +26,14 @@ import {
   type AdminOrderApi,
   type AdminOrderDetailApi,
 } from '@/features/admin/pedidosApi';
-import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv, waLink } from '@/features/admin/store';
 import { fillTemplate, useWhatsAppTemplates } from '@/features/admin/avisosConfigApi';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { AdminBody, Panel, Split } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, IconAction, RowActions } from '@/features/admin/ui';
 import type { OrderStatus } from '@/features/tienda/types';
 import { ApiError } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
 import styles from './AdminShared.module.css';
 
 /** Estados que maneja la API, en orden. */
@@ -59,6 +60,8 @@ export default function AdminPedidosApi() {
   const [q, setQ] = useState('');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Panel lateral: «ver» (solo consulta) o «editar» (pago, recogida). Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
   const [detail, setDetail] = useState<AdminOrderDetailApi | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
@@ -92,14 +95,8 @@ export default function AdminPedidosApi() {
   }, []);
 
   useEffect(() => {
-    void load().then((r) => {
-      const first = r?.o[0];
-      if (r && first) {
-        setSelectedId(first.id);
-        void openDetail(first.id, r.n);
-      }
-    });
-  }, [load, openDetail]);
+    void load();
+  }, [load]);
 
   const customerOf = (o: AdminOrderApi) => ({ name: o.customerName, phone: o.customerPhone ?? '' });
   const nameOf = (o: AdminOrderApi) => o.customerName || `Cliente ${o.customerId.slice(0, 8)}`;
@@ -117,14 +114,47 @@ export default function AdminPedidosApi() {
     );
   }, [orders, filter, q]);
 
-  function select(o: AdminOrderApi) {
+  /** Abre el pedido en «ver» o «editar». Si es el mismo, solo cambia de modo (sin recargar). */
+  function open(o: AdminOrderApi, next: 'ver' | 'editar') {
+    setMode(next);
+    setMsg(null);
+    if (o.id === selectedId && detail) return;
     setSelectedId(o.id);
     setDetail(null);
-    setMsg(null);
     setPayment({ reference: `MOSTRADOR-${o.folio}`, op: crypto.randomUUID() });
     void openDetail(o.id, names);
-    revealEditor();
   }
+
+  const close = () => {
+    setMode(null);
+    setMsg(null);
+  };
+
+  /** Solo pedidos pendientes de pago. No se borra: queda «Cancelado» en el historial. */
+  async function cancelOrder(o: { id: string; folio: string }) {
+    const ok = await confirmDialog({
+      title: `¿Cancelar el pedido #${o.folio}?`,
+      message: 'El pedido queda como «Cancelado» en el historial y ya no se puede pagar. No se puede deshacer.',
+      confirmLabel: 'Sí, cancelar',
+      cancelLabel: 'No',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBusy('cancel');
+    try {
+      await cancelOrderAdmin(o.id);
+      toast.success(`Pedido #${o.folio} cancelado.`);
+      await load();
+      if (selectedId === o.id) await openDetail(o.id, names);
+    } catch (e) {
+      toast.error(errorText(e, 'No pudimos cancelar el pedido.'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** ¿Hay algo que gestionar? (pago o recogida). */
+  const actionable = (s: OrderStatus) => s === 'pendiente_pago' || s === 'pagado';
 
   async function run(kind: 'pay' | 'pickup' | 'cancel', action: () => Promise<unknown>, ok: string) {
     if (!detail) return;
@@ -165,11 +195,7 @@ export default function AdminPedidosApi() {
       header: 'Pedido',
       strong: true,
       primary: true,
-      render: (o) => (
-        <button type="button" className={styles.linkBtn} onClick={() => select(o)}>
-          #{o.folio}
-        </button>
-      ),
+      render: (o) => `#${o.folio}`,
     },
     {
       key: 'client',
@@ -183,6 +209,21 @@ export default function AdminPedidosApi() {
     },
     { key: 'total', header: 'Total', strong: true, render: (o) => money(o.total) },
     { key: 'status', header: 'Estado', render: (o) => <OrderBadge status={o.status} /> },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
+      render: (o) => (
+        <RowActions>
+          {o.customerPhone && (o.status === 'pendiente_pago' || o.status === 'pagado') && (
+            <IconAction label={`WhatsApp a ${nameOf(o)} sobre #${o.folio}`} tone="whatsapp" icon={<IconChat size={18} />} href={waLink(o.customerPhone, message(o))} external />
+          )}
+          <IconAction label={`Ver pedido #${o.folio}`} icon={<IconEye size={18} />} onClick={() => open(o, 'ver')} />
+          {actionable(o.status) && <IconAction label={`Gestionar pedido #${o.folio}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(o, 'editar')} />}
+          {o.status === 'pendiente_pago' && <IconAction label={`Cancelar pedido #${o.folio}`} tone="danger" icon={<IconClose size={18} />} onClick={() => void cancelOrder(o)} />}
+        </RowActions>
+      ),
+    },
   ];
 
   const selected = orders.find((o) => o.id === selectedId) ?? null;
@@ -235,16 +276,14 @@ export default function AdminPedidosApi() {
               <TextField label="Buscar pedido" placeholder="Folio, nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} className={styles.search} />
             </div>
 
-            <Split
-              main={
-                <div className={styles.tableCard}>
+                            <div className={styles.tableCard}>
                   <DataTable
                     caption="Pedidos de la tienda"
                     columns={columns}
                     rows={visible}
                     rowKey={(o) => o.id}
-                    onRowClick={select}
-                    selectedKey={selectedId ?? undefined}
+                    onRowClick={(o) => open(o, 'ver')}
+                    selectedKey={mode ? selectedId ?? undefined : undefined}
                     empty={
                       <p className={styles.empty}>
                         {status === 'loading' ? 'Cargando pedidos…' : orders.length === 0 ? 'Aún no hay pedidos.' : 'No hay pedidos con ese estado o búsqueda.'}
@@ -252,22 +291,52 @@ export default function AdminPedidosApi() {
                     }
                   />
                 </div>
+
+            <AdminDrawer
+              open={mode !== null && Boolean(selected)}
+              eyebrow={mode === 'editar' ? 'Gestionar pedido' : `Pedido · ${selected ? when(selected.createdAt) : ''}`}
+              title={selected ? `Pedido #${selected.folio}` : ''}
+              resetKey={`${mode}-${selectedId}`}
+              onClose={close}
+              headerActions={
+                selected?.customerPhone && actionable(selected.status) && (
+                  <RowActions>
+                    <IconAction label="WhatsApp al cliente" tone="whatsapp" icon={<IconChat size={18} />} href={waLink(selected.customerPhone, message(selected))} external />
+                  </RowActions>
+                )
               }
-              aside={
-                selected ? (
-                  <Panel title={`Pedido #${selected.folio}`} id="editor" actions={<span className={styles.muted}>{when(selected.createdAt)}</span>}>
+              footer={
+                selected && (
+                  <>
+                    <Button variant="secondary" onClick={close}>
+                      Cerrar
+                    </Button>
+                    {mode === 'ver' && actionable(selected.status) && (
+                      <Button iconStart={<IconPencil size={16} />} onClick={() => open(selected, 'editar')}>
+                        Gestionar
+                      </Button>
+                    )}
+                    {mode === 'editar' && (
+                      <Button variant="dark" iconStart={<IconEye size={16} />} onClick={() => open(selected, 'ver')}>
+                        Ver pedido
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {selected && (
+                <>
                     <div>
                       <p className={styles.big}>{nameOf(selected)}</p>
                       <p className={styles.muted}>
                         {customer?.phone || 'Sin teléfono'} · Recoger en el club
                       </p>
                     </div>
-
-                    {detailError && <FormAlert>{detailError}</FormAlert>}
-                    {!detail && !detailError && <p className={styles.muted}>Cargando detalle…</p>}
-
-                    {detail && (
-                      <>
+                  {detailError && <FormAlert>{detailError}</FormAlert>}
+                  {!detail && !detailError && <p className={styles.muted}>Cargando detalle…</p>}
+                  {detail && (
+                    <>
                         <div className={styles.box}>
                           <span className={styles.stack}>
                             {detail.lines.map((l) => (
@@ -296,9 +365,9 @@ export default function AdminPedidosApi() {
                             ))}
                           </div>
                         )}
-
-                        {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
-
+                      {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
+                      {mode === 'editar' && (
+                        <>
                         {detail.status === 'pendiente_pago' && (
                           <>
                             {pendingPayment ? (
@@ -316,16 +385,7 @@ export default function AdminPedidosApi() {
                               Confirmar pago de {money(detail.total)}
                             </Button>
                             <p className={styles.muted}>Al confirmar, el pedido pasa a «Pagado» y se descuentan las piezas del inventario.</p>
-                            <Button
-                              variant="secondary"
-                              fullWidth
-                              loading={busy === 'cancel'}
-                              disabled={busy !== null}
-                              onClick={() => {
-                                if (window.confirm(`¿Cancelar el pedido #${detail.folio}?`))
-                                  void run('cancel', () => cancelOrderAdmin(detail.id), 'Pedido cancelado.');
-                              }}
-                            >
+                            <Button variant="secondary" fullWidth loading={busy === 'cancel'} disabled={busy !== null} onClick={() => void cancelOrder(detail)}>
                               Cancelar pedido
                             </Button>
                           </>
@@ -336,7 +396,10 @@ export default function AdminPedidosApi() {
                             Marcar como recogido
                           </Button>
                         )}
-
+                          {!actionable(detail.status) && <p className={styles.muted}>Este pedido ya está {labelOf(detail.status).toLowerCase()}: no hay nada que gestionar.</p>}
+                        </>
+                      )}
+                        {/* Mensaje sugerido para avisar al cliente (en ver y en gestionar). */}
                         {customer?.phone && (detail.status === 'pendiente_pago' || detail.status === 'pagado') && (
                           <div className={styles.waBox}>
                             <strong>Mensaje de WhatsApp</strong>
@@ -346,16 +409,11 @@ export default function AdminPedidosApi() {
                             </ButtonAnchor>
                           </div>
                         )}
-                      </>
-                    )}
-                  </Panel>
-                ) : (
-                  <Panel title="Pedido" id="editor">
-                    <p className={styles.muted}>{status === 'loading' ? 'Cargando…' : 'Elige un pedido de la lista.'}</p>
-                  </Panel>
-                )
-              }
-            />
+                    </>
+                  )}
+                </>
+              )}
+            </AdminDrawer>
           </>
         )}
       </AdminBody>

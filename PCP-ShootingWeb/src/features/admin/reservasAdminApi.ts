@@ -17,6 +17,8 @@ export type AdminReservation = {
   clientId: string;
   clientName: string;
   clientPhone: string | null;
+  /** Correo del cliente: undefined = la API aún no lo envía en la reserva (pedido a Kevin); null = sin correo. */
+  clientEmail?: string | null;
   packageName: string;
   date: string;
   time: string;
@@ -26,6 +28,8 @@ export type AdminReservation = {
   people: number;
   /** R06.1: asistencia (undefined = API anterior). */
   attendance?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
+  /** F32.3.5: reserva gratis por canje de premio (total 0, sin pago). */
+  freeReward?: boolean;
 };
 
 export type AdminReservationDetail = AdminReservation & {
@@ -43,6 +47,8 @@ type ApiSummary = {
   clienteId: string;
   nombreCliente: string;
   telefonoCliente: string | null;
+  /** Solicitado a backend (14 dic): correo de Supabase Auth del cliente. */
+  correoCliente?: string | null;
   nombrePaquete: string;
   fecha: string;
   hora: string;
@@ -51,6 +57,7 @@ type ApiSummary = {
   estado: ReservationState;
   cantidadParticipantes: number;
   estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
+  esCanjePremio?: boolean;
 };
 
 type ApiDetail = Omit<ApiSummary, 'cantidadParticipantes'> & {
@@ -67,6 +74,7 @@ const toSummary = (r: ApiSummary): AdminReservation => ({
   clientId: r.clienteId,
   clientName: r.nombreCliente,
   clientPhone: r.telefonoCliente,
+  clientEmail: r.correoCliente,
   packageName: r.nombrePaquete,
   date: r.fecha,
   time: r.hora.slice(0, 5),
@@ -75,6 +83,7 @@ const toSummary = (r: ApiSummary): AdminReservation => ({
   state: r.estado,
   people: r.cantidadParticipantes,
   attendance: r.estadoAsistencia,
+  freeReward: Boolean(r.esCanjePremio),
 });
 
 /** Todas las reservas de una fecha local del club (recorre las páginas). */

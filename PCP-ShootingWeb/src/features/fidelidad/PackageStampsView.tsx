@@ -1,22 +1,41 @@
-import { Pagination, StatusBadge } from '@/components/ui';
+import { ListPager, StatusBadge } from '@/components/ui';
 import { usePaged } from '@/lib/usePaged';
 import { LoyaltyCard } from './LoyaltyCard';
 import { EXPIRING_DAYS, REWARD_NAME, STAMPS_FOR_REWARD, expiringSoon, stampDay, type PackageStamps } from './paquetesApi';
+import type { Reward } from './premiosApi';
 import styles from './PackageStampsView.module.css';
 
 /**
  * F32.3.4 · Tarjeta por paquetes pagados: casillas con los sellos vigentes, conteos y compras con su vencimiento.
- * Sin premios todavía en la API: con 10 o más sellos solo se avisa que el canje llega pronto (no se inventa un premio disponible).
+ * F32.3.5: los premios los genera el servidor (10 sellos vigentes → 1 premio, consume los sellos). Aquí solo se anuncia:
+ * `rewards` = lista del beneficiario (null = ruta no publicada). No se infiere un premio a partir del saldo.
  */
-export function PackageStampsView({ b, holder, compact }: { b: PackageStamps; holder?: string; compact?: boolean }) {
+export function PackageStampsView({
+  b,
+  holder,
+  compact,
+  rewards,
+  pageSize = 4,
+}: {
+  b: PackageStamps;
+  holder?: string;
+  compact?: boolean;
+  rewards?: Reward[] | null;
+  /** Compras por página (ficha del cliente: 3). */
+  pageSize?: number;
+}) {
   const soon = expiringSoon(b);
-  const paged = usePaged(b.lots, 4);
+  const paged = usePaged(b.lots, pageSize);
   const full = b.valid >= STAMPS_FOR_REWARD;
-  const status = !b.enabled
-    ? 'La tarjeta aún no está activa. Los sellos registrados se conservan.'
-    : full
-      ? `Tienes ${b.valid} sellos vigentes. El canje del premio llega muy pronto: te avisaremos.`
-      : undefined;
+  const ready = rewards?.filter((r) => !r.reservationId).length ?? 0;
+  const status =
+    ready > 0
+      ? `¡${ready === 1 ? 'Tienes 1 premio' : `Tienes ${ready} premios`} por canjear! Elige tu turno gratis abajo.`
+      : !b.enabled
+        ? 'La tarjeta aún no está activa. Los sellos registrados se conservan.'
+        : full
+          ? 'Completaste la tarjeta. Tu premio aparecerá aquí en cuanto el club active los premios.'
+          : undefined;
 
   return (
     <div className={styles.view}>
@@ -81,12 +100,7 @@ export function PackageStampsView({ b, holder, compact }: { b: PackageStamps; ho
               ))}
             </ul>
           )}
-          {paged.totalPages > 1 && (
-            <div className={styles.pager}>
-              <span className={styles.muted}>{paged.range}</span>
-              <Pagination page={paged.page} totalPages={paged.totalPages} onChange={paged.setPage} label="Páginas de compras de la tarjeta" />
-            </div>
-          )}
+          <ListPager {...paged} onChange={paged.setPage} label="Páginas de compras de la tarjeta" />
           {b.lotsTotal > b.lots.length && <p className={styles.muted}>Se muestran las {b.lots.length} compras más recientes de {b.lotsTotal}.</p>}
         </>
       )}

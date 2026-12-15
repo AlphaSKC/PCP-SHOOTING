@@ -9,13 +9,17 @@ import {
   FormAlert,
   KpiCard,
   KpiGrid,
+  ListPager,
   SelectField,
   StatusBadge,
   Switch,
   TextField,
   type Column,
 } from '@/components/ui';
-import { IconDownload, IconPlus } from '@/components/icons/icons';
+import { IconDownload, IconEye, IconPencil, IconPlus, IconTrash } from '@/components/icons/icons';
+import { deleteProductFlow } from '@/features/admin/DeleteProductButton';
+import { usePaged } from '@/lib/usePaged';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { when } from '@/features/admin/format';
 import {
@@ -33,9 +37,8 @@ import {
 } from '@/features/admin/inventarioApi';
 import { createConsumable } from '@/features/admin/paquetesApi';
 import { setProductActive } from '@/features/admin/productosApi';
-import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv } from '@/features/admin/store';
-import { AdminBody, Panel, SegmentedTabs, Section, Split } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, IconAction, RowActions, SegmentedTabs } from '@/features/admin/ui';
 import { AdminMovimientos } from './AdminMovimientos';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
@@ -86,6 +89,10 @@ export default function AdminInventarioApi() {
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<'move' | 'min' | 'active' | 'create' | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
+  /** Panel lateral: «ver» (existencias e historial), «editar» (movimientos, mínimo, activo) o «nuevo» consumible. */
+  const [mode, setMode] = useState<'ver' | 'editar' | 'nuevo' | null>(null);
+  // Historial dentro del panel: 8 por página.
+  const historyPaged = usePaged(history ?? [], 8);
 
   const load = useCallback(async () => {
     try {
@@ -115,15 +122,8 @@ export default function AdminInventarioApi() {
   }, []);
 
   useEffect(() => {
-    void load().then((list) => {
-      const first = list?.[0];
-      if (first) {
-        setSelectedId(first.id);
-        setMin(first.min != null ? String(first.min) : '');
-        void loadHistory(first.id, first.usesSizes, first.category);
-      }
-    });
-  }, [load, loadHistory]);
+    void load();
+  }, [load]);
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const visible = useMemo(() => {
@@ -132,16 +132,41 @@ export default function AdminInventarioApi() {
     return items.filter((i) => match(i) && (!onlyLow || (i.active && (i.low || i.stock === 0))) && (!t || `${i.name} ${i.sku}`.toLowerCase().includes(t)));
   }, [items, filter, onlyLow, q]);
   const alerts = items.filter((i) => i.active && (i.low || i.stock === 0));
+  // Lista: 25 por página; cualquier filtro o búsqueda regresa a la primera.
+  const listPaged = usePaged(visible, 25);
+  useEffect(() => {
+    listPaged.setPage(1);
+    // Solo al cambiar filtros o búsqueda.
+  }, [filter, onlyLow, q]);
 
-  function select(i: StockItem) {
-    setSelectedId(i.id);
+  /** Abre el artículo en «ver» o «editar». Si es el mismo, solo cambia de modo (sin recargar). */
+  function select(i: StockItem, next: 'ver' | 'editar' = 'ver') {
+    setMode(next);
     setCreating(null);
+    setMsg(null);
+    if (i.id === selectedId && history) return;
+    setSelectedId(i.id);
     setMin(i.min != null ? String(i.min) : '');
     setMove({ kind: '0', qty: '', reason: '', size: 'M', op: crypto.randomUUID() });
     setOptionId('');
-    setMsg(null);
+    historyPaged.setPage(1);
     void loadHistory(i.id, i.usesSizes, i.category);
-    revealEditor();
+  }
+
+  const close = () => {
+    setMode(null);
+    setCreating(null);
+    setMsg(null);
+  };
+
+  /** Solo consumibles (los demás se borran en Productos/Alimentos) y solo sin historial: lo decide la API. */
+  async function removeConsumable(i: StockItem) {
+    const r = await deleteProductFlow(i.id, i.name, 'desactívalo con el interruptor «Activo»');
+    if (r === true) {
+      toast.success(`«${i.name}» se borró.`);
+      if (selectedId === i.id) close();
+      await load();
+    } else if (typeof r === 'string') toast.error(r);
   }
 
   async function act(kind: NonNullable<typeof busy>, action: () => Promise<unknown>, ok: string) {
@@ -198,6 +223,18 @@ export default function AdminInventarioApi() {
     { key: 'stock', header: 'Existencia', strong: true, render: (i) => `${i.stock}` },
     { key: 'min', header: 'Mínimo', render: (i) => (i.min != null ? String(i.min) : '—') },
     { key: 'alert', header: 'Estado', render: alertBadge },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
+      render: (i) => (
+        <RowActions>
+          <IconAction label={`Ver ${i.name}`} icon={<IconEye size={18} />} onClick={() => select(i, 'ver')} />
+          <IconAction label={`Registrar movimiento de ${i.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => select(i, 'editar')} />
+          {isAdmin && i.category === 4 && <IconAction label={`Borrar ${i.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void removeConsumable(i)} />}
+        </RowActions>
+      ),
+    },
   ];
 
   const movCols: Column<Movement>[] = [
@@ -239,7 +276,7 @@ export default function AdminInventarioApi() {
               Exportar
             </Button>
             {isAdmin && (
-              <Button iconStart={<IconPlus size={16} />} onClick={() => { setCreating(''); setMsg(null); revealEditor(); }}>
+              <Button iconStart={<IconPlus size={16} />} onClick={() => { setCreating(''); setMsg(null); setMode('nuevo'); }}>
                 Nuevo consumible
               </Button>
             )}
@@ -271,8 +308,6 @@ export default function AdminInventarioApi() {
               <KpiCard label="Inactivos" value={String(items.filter((i) => !i.active).length)} hint="Ocultos o pausados" />
             </KpiGrid>
 
-            <Split
-              main={
                 <>
                   <div className={styles.toolbar}>
                     <ChipGroup label="Categoría">
@@ -291,29 +326,32 @@ export default function AdminInventarioApi() {
                     <DataTable
                       caption="Existencias"
                       columns={cols}
-                      rows={visible}
+                      rows={listPaged.rows}
                       rowKey={(i) => i.id}
-                      onRowClick={select}
-                      selectedKey={selectedId ?? undefined}
+                      onRowClick={(i) => select(i, 'ver')}
+                      selectedKey={mode === 'ver' || mode === 'editar' ? selectedId ?? undefined : undefined}
                       empty={<p className={styles.empty}>{status === 'loading' ? 'Cargando inventario…' : 'No hay artículos con este filtro.'}</p>}
                     />
+                    <div className={styles.pager}>
+                      <ListPager {...listPaged} onChange={(n) => { listPaged.setPage(n); window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }} label="Páginas del inventario" />
+                    </div>
                   </div>
-                  {selected && (
-                    <Section title={`Historial · ${selected.name}`}>
-                      <DataTable
-                        caption="Movimientos"
-                        columns={movCols}
-                        rows={(history ?? []).slice(0, 30)}
-                        rowKey={(m) => m.id}
-                        empty={<p className={styles.muted}>{history ? 'Sin movimientos todavía.' : 'Cargando historial…'}</p>}
-                      />
-                    </Section>
-                  )}
                 </>
+
+            <AdminDrawer
+              open={mode === 'nuevo' && creating !== null}
+              eyebrow="Inventario"
+              title="Nuevo consumible"
+              resetKey="nuevo"
+              onClose={close}
+              footer={
+                <Button variant="secondary" onClick={close}>
+                  Cancelar
+                </Button>
               }
-              aside={
-                creating !== null ? (
-                  <Panel title="Nuevo consumible" id="editor">
+            >
+              {creating !== null && (
+                <>
                     <p className={styles.muted}>
                       Material interno que se usa en los paquetes (diábolos, blancos…). No se vende. Para productos de la tienda usa Productos.
                     </p>
@@ -332,7 +370,7 @@ export default function AdminInventarioApi() {
                           const list = await load();
                           const item = list?.find((i) => i.id === id);
                           setCreating(null);
-                          if (item) select(item);
+                          if (item) select(item, 'editar');
                           setMsg({ tone: 'success', text: 'Consumible creado. Registra su entrada inicial.' });
                         } catch (e) {
                           setMsg({ tone: 'error', text: errorText(e, 'No pudimos crear el consumible.') });
@@ -343,12 +381,45 @@ export default function AdminInventarioApi() {
                     >
                       Crear consumible
                     </Button>
-                    <Button variant="secondary" fullWidth onClick={() => setCreating(null)}>
-                      Cancelar
+                </>
+              )}
+            </AdminDrawer>
+
+            <AdminDrawer
+              open={(mode === 'ver' || mode === 'editar') && Boolean(selected)}
+              eyebrow={mode === 'editar' ? 'Registrar movimiento' : selected ? `${CATEGORY_LABEL[selected.category]} · ${selected.sku}` : ''}
+              title={selected?.name ?? ''}
+              resetKey={`${mode}-${selectedId}`}
+              onClose={close}
+              headerActions={
+                selected && isAdmin && selected.category === 4 && (
+                  <RowActions>
+                    <IconAction label={`Borrar ${selected.name}`} tone="danger" icon={<IconTrash size={18} />} onClick={() => void removeConsumable(selected)} />
+                  </RowActions>
+                )
+              }
+              footer={
+                selected && (
+                  <>
+                    <Button variant="secondary" onClick={close}>
+                      Cerrar
                     </Button>
-                  </Panel>
-                ) : selected ? (
-                  <Panel title={selected.name} id="editor" actions={alertBadge(selected)}>
+                    {mode === 'ver' ? (
+                      <Button iconStart={<IconPencil size={16} />} onClick={() => select(selected, 'editar')}>
+                        Registrar movimiento
+                      </Button>
+                    ) : (
+                      <Button variant="dark" iconStart={<IconEye size={16} />} onClick={() => select(selected, 'ver')}>
+                        Ver historial
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {selected && (
+                <>
+                  <div className={styles.drawerHeadRow}>{alertBadge(selected)}</div>
                     <div className={styles.box}>
                       <span>Existencia actual{selected.usesSizes ? ' (todas las tallas)' : options?.length ? ' (todas las opciones)' : ''}</span>
                       <strong>{selected.stock}</strong>
@@ -374,6 +445,33 @@ export default function AdminInventarioApi() {
                         ))}
                       </div>
                     )}
+                  {mode === 'ver' && (
+                    <>
+                      <dl className={styles.facts}>
+                        <div>
+                          <dt>Mínimo (alerta)</dt>
+                          <dd>{selected.min != null ? selected.min : 'Sin mínimo'}</dd>
+                        </div>
+                        <div>
+                          <dt>Activo</dt>
+                          <dd>{selected.active ? 'Sí' : 'No'}</dd>
+                        </div>
+                      </dl>
+                      <div className={styles.subsection}>
+                        <h3 className={styles.subTitle}>Historial de movimientos</h3>
+                        <DataTable
+                          caption="Movimientos"
+                          columns={movCols}
+                          rows={historyPaged.rows}
+                          rowKey={(m) => m.id}
+                          empty={<p className={styles.muted}>{history ? 'Sin movimientos todavía.' : 'Cargando historial…'}</p>}
+                        />
+                        <ListPager {...historyPaged} onChange={historyPaged.setPage} label="Páginas del historial" />
+                      </div>
+                    </>
+                  )}
+                  {mode === 'editar' && (
+                    <>
                     {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
                     <SelectField label="Movimiento" value={move.kind} onChange={(e) => setMove({ ...move, kind: e.target.value })} options={MOVES} />
                     {options && options.length > 0 && (
@@ -427,14 +525,11 @@ export default function AdminInventarioApi() {
                     <p className={styles.muted}>
                       Las ventas pagadas de la tienda descuentan solas. Los consumibles se descontarán al registrar llegadas (pendiente en backend).
                     </p>
-                  </Panel>
-                ) : (
-                  <Panel title="Artículo" id="editor">
-                    <p className={styles.muted}>{status === 'loading' ? 'Cargando…' : 'Elige un artículo.'}</p>
-                  </Panel>
-                )
-              }
-            />
+                    </>
+                  )}
+                </>
+              )}
+            </AdminDrawer>
           </>
         )}
       </AdminBody>

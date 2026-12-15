@@ -88,6 +88,8 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['PUT', /^\/api\/clientes\/yo$/, 'Fecha de nacimiento guardada.'],
   ['POST', /^\/api\/clientes\/(yo|administracion\/tutores\/[^/]+)\/menores$/, 'Menor registrado.'],
   ['PUT', /^\/api\/clientes\/(yo|administracion)\/menores\/[^/]+$/, 'Datos del menor guardados.'],
+  ['POST', /^\/api\/(administracion\/)?fidelidad\/paquetes\/premios\/[^/]+\/canje$/, 'Premio canjeado: la reserva gratis quedó confirmada.'],
+  ['POST', /^\/api\/administracion\/fidelidad\/paquetes\/clientes\/[^/]+\/premios\/generacion$/, false], // el panel muestra cuántos se generaron
   ['POST', /^\/api\/reservas\/administracion\/leer-qr$/, false], // leer no registra nada
   ['POST', /^\/api\/reservas\/administracion\/[^/]+\/llegada\/no-asistio$/, 'Ausencia registrada (el cobro se conserva).'],
   ['POST', /^\/api\/reservas\/administracion\/[^/]+\/llegada$/, 'Llegada registrada.'],

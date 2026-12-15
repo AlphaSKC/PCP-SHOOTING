@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, FormAlert, StatusBadge, Switch, TextField } from '@/components/ui';
+import { Button, FormAlert, ListPager, StatusBadge, Switch, TextField } from '@/components/ui';
+import { usePaged } from '@/lib/usePaged';
 import { ApiError } from '@/lib/api';
 import { NAME_MAX, ageToday, birthLabel, formatNumber, minorProblem, todayClub, type MinorInput, type MinorUpdate, type Person } from './api';
 import styles from './Clientes.module.css';
@@ -20,6 +21,7 @@ export function MinorsManager({
   onCreate,
   onUpdate,
   reload,
+  readOnly = false,
 }: {
   minors: Person[];
   canAdd: boolean;
@@ -28,11 +30,15 @@ export function MinorsManager({
   onCreate: (m: MinorInput) => Promise<unknown>;
   onUpdate: (id: string, m: MinorUpdate) => Promise<unknown>;
   reload: () => Promise<void>;
+  /** Solo consulta (ficha en modo «Ver»): sin Editar ni Agregar. */
+  readOnly?: boolean;
 }) {
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [draft, setDraft] = useState<Draft>(blank);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
+  // 3 por página para no saturar (perfil y ficha del cliente).
+  const paged = usePaged(minors, 3);
 
   function startNew() {
     setDraft(blank());
@@ -92,7 +98,7 @@ export function MinorsManager({
       {minors.length === 0 && editing !== 'new' && <p className={styles.muted}>Aún no hay menores registrados.</p>}
       {minors.length > 0 && (
         <ul className={styles.list}>
-          {minors.map((m) => (
+          {paged.rows.map((m) => (
             <li key={m.id} className={styles.item}>
               {editing === m.id ? (
                 form
@@ -107,9 +113,11 @@ export function MinorsManager({
                   </span>
                   <span className={styles.itemEnd}>
                     {!m.active && <StatusBadge status="pausado" />}
-                    <Button variant="secondary" disabled={busy || editing !== null} onClick={() => startEdit(m)}>
-                      Editar
-                    </Button>
+                    {!readOnly && (
+                      <Button variant="secondary" disabled={busy || editing !== null} onClick={() => startEdit(m)}>
+                        Editar
+                      </Button>
+                    )}
                   </span>
                 </>
               )}
@@ -117,7 +125,8 @@ export function MinorsManager({
           ))}
         </ul>
       )}
-      {editing === 'new' ? (
+      <ListPager {...paged} onChange={paged.setPage} label="Páginas de menores" />
+      {readOnly ? null : editing === 'new' ? (
         form
       ) : canAdd ? (
         <Button variant="secondary" fullWidth disabled={editing !== null} onClick={startNew}>

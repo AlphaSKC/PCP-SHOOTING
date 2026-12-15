@@ -20,8 +20,11 @@ type Props = {
 /**
  * Mapa de las 15 líneas de tiro. El cliente elige sus líneas disponibles
  * (no hay asignación automática; la API valida la disponibilidad).
+ * Siempre en UNA fila (petición del cliente, 14 dic): casillas verticales tipo carril; se adaptan al ancho del mapa.
  */
 export function LineMap({ lines, selected, onSelect, title = 'Línea de tiro' }: Props) {
+  const chosen = Array.isArray(selected) ? selected : selected == null ? [] : [selected];
+  const picked = lines.filter((l) => l.status !== 'occupied' && chosen.includes(l.number)).map((l) => l.number).sort((a, b) => a - b);
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
@@ -46,7 +49,7 @@ export function LineMap({ lines, selected, onSelect, title = 'Línea de tiro' }:
         <div className={styles.targets} aria-hidden="true">
           Zona de blancos
         </div>
-        <div role="group" aria-label={title} className={styles.grid}>
+        <div role="group" aria-label={title} className={styles.grid} style={{ ['--lines' as string]: Math.max(1, lines.length) }}>
           {lines.map(({ number, status, label }) => {
             const busy = status === 'occupied';
             const reason = label ?? 'Ocupada';
@@ -71,6 +74,16 @@ export function LineMap({ lines, selected, onSelect, title = 'Línea de tiro' }:
             );
           })}
         </div>
+        <p className={styles.picked} aria-live="polite">
+          {picked.length === 0 ? (
+            'Toca una línea disponible para elegirla.'
+          ) : (
+            <>
+              {picked.length === 1 ? 'Línea elegida: ' : 'Líneas elegidas: '}
+              <strong>{picked.join(', ')}</strong>
+            </>
+          )}
+        </p>
       </div>
     </div>
   );

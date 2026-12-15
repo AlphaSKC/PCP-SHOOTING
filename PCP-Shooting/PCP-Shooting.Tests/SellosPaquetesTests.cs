@@ -16,6 +16,27 @@ namespace PCP_Shooting.Tests;
 public sealed class SellosPaquetesTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ConsultasExponenBanderasDePremiosYCanjesSinAlterarSaldo(bool premios, bool canjes)
+    {
+        using var app=App(true);var (_,persona)=Reserva(app,1);var menor=Guid.NewGuid();
+        app.Leer(db=>{db.Set<ClientePersona>().Add(new ClientePersona {Id=menor,NumeroCliente="695184237",TutorUsuarioId=PerfilesFactory.ClienteId,NombreMenor="Menor",Nacimiento=new(2014,1,1),CreadoEnUtc=DateTime.UtcNow});return db.SaveChanges();});
+        var cfg=app.Services.GetRequiredService<IOptions<SellosPaquetesOptions>>().Value;cfg.PremiosHabilitados=premios;cfg.CanjesHabilitados=canjes;
+        using var cliente=app.Cliente("cliente");using var recepcion=app.Cliente("recepcion");
+        foreach(var (http,ruta) in new[] {(cliente,"/api/fidelidad/paquetes/yo"),(cliente,$"/api/fidelidad/paquetes/menores/{menor}"),(recepcion,$"/api/administracion/fidelidad/paquetes/clientes/{persona}")}) {
+            var body=await http.GetFromJsonAsync<JsonElement>(ruta);
+            Assert.Equal(premios,body.GetProperty("premiosHabilitados").GetBoolean());Assert.Equal(canjes,body.GetProperty("canjesHabilitados").GetBoolean());Assert.Equal(0,body.GetProperty("vigentes").GetInt64());
+        }
+        Assert.Empty(app.Leer(db=>db.Set<PremioPaquete>().ToList()));
+        cfg.ModoPaquetes=false;
+        var pausado=await cliente.GetFromJsonAsync<JsonElement>("/api/fidelidad/paquetes/yo");
+        Assert.False(pausado.GetProperty("premiosHabilitados").GetBoolean());Assert.False(pausado.GetProperty("canjesHabilitados").GetBoolean());
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ActivarProgramaNoBloqueaConfirmacionDeUnPagoIniciadoSinBeneficiarios(bool rechazado)

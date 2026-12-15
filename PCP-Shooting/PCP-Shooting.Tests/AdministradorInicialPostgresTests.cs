@@ -71,6 +71,7 @@ public sealed class AdministradorInicialPostgresTests
 
     private sealed class CuentaConfirmada(Guid? id) : ISupabaseUsuariosPersistence
     {
+        public Task<IReadOnlyDictionary<Guid,string>> ConsultarCorreosAsync(IReadOnlyCollection<Guid> ids,CancellationToken ct)=>Task.FromResult<IReadOnlyDictionary<Guid,string>>(new Dictionary<Guid,string>());
         public Task<Guid?> BuscarCuentaConfirmadaAsync(string correo, CancellationToken ct) => Task.FromResult(id);
         public Task<string?> ConsultarCorreoAsync(Guid id, CancellationToken ct) => Task.FromResult<string?>(null);
     }

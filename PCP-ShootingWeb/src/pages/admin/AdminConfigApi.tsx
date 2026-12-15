@@ -46,6 +46,7 @@ import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
 import shared from './AdminShared.module.css';
 import styles from './AdminConfigPage.module.css';
+import { confirmDialog } from '@/lib/confirm';
 
 type Msg = { tone: 'error' | 'success'; text: string } | null;
 const errorText = (e: unknown, fallback: string) =>
@@ -303,7 +304,8 @@ function BlocksSection({ lanes }: { lanes: Lane[] }) {
   }
 
   async function onCancel(b: Block) {
-    if (!window.confirm(`¿Quitar el bloqueo "${b.motivo}"?`)) return;
+    const ok = await confirmDialog({ title: '¿Quitar este bloqueo?', message: `«${b.motivo}»: la línea vuelve a estar disponible para reservar en ese horario.`, confirmLabel: 'Quitar bloqueo', tone: 'danger' });
+    if (!ok) return;
     setMsg(null);
     try {
       await cancelBlock(b);
@@ -451,9 +453,14 @@ function StaffSection() {
               type="button"
               className={shared.linkBtn}
               disabled={busyId === p.id}
-              onClick={() => {
-                if (window.confirm(`¿Quitar el acceso al panel a ${p.nombre}? Su cuenta queda como cliente.`))
-                  void change(p, 'Cliente', `${p.nombre} ya no tiene acceso al panel.`);
+              onClick={async () => {
+                const ok = await confirmDialog({
+                  title: `¿Quitar el acceso al panel a ${p.nombre}?`,
+                  message: 'Su cuenta queda como cliente: ya no podrá entrar al panel. Puedes volver a darle acceso cuando quieras.',
+                  confirmLabel: 'Quitar acceso',
+                  tone: 'danger',
+                });
+                if (ok) void change(p, 'Cliente', `${p.nombre} ya no tiene acceso al panel.`);
               }}
             >
               Quitar acceso

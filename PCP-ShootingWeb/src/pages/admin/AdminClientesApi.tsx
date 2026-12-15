@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { Button, ButtonAnchor, Chip, ChipGroup, DataTable, EmptyState, FormAlert, KpiCard, KpiGrid, SelectField, StatusBadge, Switch, TextField, type Column } from '@/components/ui';
-import { IconDownload } from '@/components/icons/icons';
+import { Button, Chip, ChipGroup, DataTable, EmptyState, FormAlert, KpiCard, KpiGrid, ListPager, SelectField, StatusBadge, Switch, TextField, type Column } from '@/components/ui';
+import { IconChat, IconDownload, IconEye, IconPencil, IconPhone } from '@/components/icons/icons';
 import { money, shortDayYear, when } from '@/features/admin/format';
 import {
-  RESERVATIONS_PAGE,
   addMonths,
   clubDate,
   clubWhen,
@@ -21,15 +20,19 @@ import {
   type ClientHistory,
 } from '@/features/admin/clientesApi';
 import { STATE_VIEW } from '@/features/admin/reservasAdminApi';
-import { revealEditor } from '@/features/admin/scroll';
 import { downloadCsv, waLink } from '@/features/admin/store';
-import { AdminBody, DemoNote, Panel, Split } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, DemoNote, IconAction, RowActions } from '@/features/admin/ui';
 import { ClientPackageLoyalty } from '@/features/fidelidad/ClientPackageLoyalty';
 import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
 import { formatNumber } from '@/features/clientes/api';
 import { ClientMinors } from '@/features/clientes/ClientMinors';
 import { ApiError } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
+import { usePaged } from '@/lib/usePaged';
 import styles from './AdminShared.module.css';
+
+/** Elementos por página en cada lista de la ficha del cliente. */
+const FICHA_PAGE = 3;
 
 type Filter = 'todos' | 'activos' | 'inactivos';
 type Msg = { tone: 'error' | 'success'; text: string } | null;
@@ -46,11 +49,27 @@ export default function AdminClientesApi() {
   const [q, setQ] = useState('');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Panel lateral: «ver» (solo consulta) o «editar» (membresía, menores, premios, cuenta). Cerrado = lista a todo el ancho. */
+  const [mode, setMode] = useState<'ver' | 'editar' | null>(null);
   const [history, setHistory] = useState<ClientHistory | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<'active' | 'renew' | 'more' | null>(null);
   const [renew, setRenew] = useState({ paymentId: '', from: todayClub(), months: '12', op: crypto.randomUUID() });
+
+  // Ficha: cada lista muestra 3 y el resto en páginas, para no saturar.
+  const membershipsPaged = usePaged(history?.memberships ?? [], FICHA_PAGE);
+  const ordersPaged = usePaged(history?.orders ?? [], FICHA_PAGE);
+  const paymentsPaged = usePaged(history?.payments ?? [], FICHA_PAGE);
+  const [resPage, setResPage] = useState(1);
+  const historyId = history?.profile.id;
+  useEffect(() => {
+    membershipsPaged.setPage(1);
+    ordersPaged.setPage(1);
+    paymentsPaged.setPage(1);
+    setResPage(1);
+    // Solo al cambiar de cliente: cada lista vuelve a la página 1.
+  }, [historyId]);
 
   const load = useCallback(async () => {
     try {
@@ -84,21 +103,43 @@ export default function AdminClientesApi() {
     );
   }, [clients, filter, q]);
 
-  function pick(c: Client) {
-    setSelectedId(c.id);
+  /** Abre la ficha en «ver» o «editar». Si es el mismo cliente, solo cambia de modo (sin recargar). */
+  function open(c: Client, next: 'ver' | 'editar') {
+    setMode(next);
     setMsg(null);
+    if (c.id === selectedId && history) return;
+    setSelectedId(c.id);
     setRenew({ paymentId: '', from: todayClub(), months: '12', op: crypto.randomUUID() });
     void openHistory(c.id);
-    revealEditor();
   }
 
-  async function onMoreReservations() {
+  function close() {
+    setMode(null);
+    setMsg(null);
+  }
+
+  /**
+   * Reservas: la API las da en páginas de 50; la ficha muestra 3 por página.
+   * Al ir a una página que aún no está cargada, se piden las siguientes páginas de la API.
+   */
+  async function goToReservationsPage(page: number) {
     if (!history) return;
+    const needed = Math.min(page * FICHA_PAGE, history.reservationsTotal);
+    if (needed <= history.reservations.length) return setResPage(page);
     setBusy('more');
     try {
-      const next = history.reservationsPage + 1;
-      const { items, total } = await getMoreReservations(history.profile.id, next);
-      setHistory((h) => (h ? { ...h, reservations: [...h.reservations, ...items], reservationsTotal: total, reservationsPage: next } : h));
+      let loaded = history.reservations;
+      let apiPage = history.reservationsPage;
+      let total = history.reservationsTotal;
+      while (loaded.length < needed && loaded.length < total) {
+        apiPage += 1;
+        const more = await getMoreReservations(history.profile.id, apiPage);
+        if (more.items.length === 0) break;
+        loaded = [...loaded, ...more.items];
+        total = more.total;
+      }
+      setHistory((h) => (h ? { ...h, reservations: loaded, reservationsTotal: total, reservationsPage: apiPage } : h));
+      setResPage(Math.min(page, Math.max(1, Math.ceil(loaded.length / FICHA_PAGE))));
     } catch (e) {
       setMsg({ tone: 'error', text: errorText(e, 'No pudimos cargar más reservas.') });
     } finally {
@@ -113,7 +154,16 @@ export default function AdminClientesApi() {
 
   async function onToggle(active: boolean) {
     if (!selected) return;
-    if (!active && !window.confirm(`¿Desactivar la cuenta de ${selected.name}? No podrá iniciar sesión ni comprar.`)) return;
+    if (
+      !active &&
+      !(await confirmDialog({
+        title: `¿Desactivar la cuenta de ${selected.name}?`,
+        message: 'No podrá iniciar sesión ni comprar hasta que la vuelvas a activar. Su historial se conserva.',
+        confirmLabel: 'Desactivar',
+        tone: 'danger',
+      }))
+    )
+      return;
     setBusy('active');
     setMsg(null);
     try {
@@ -148,29 +198,20 @@ export default function AdminClientesApi() {
   }
 
   const cols: Column<Client>[] = [
-    {
-      key: 'name',
-      header: 'Cliente',
-      primary: true,
-      render: (c) => (
-        <span className={styles.stack}>
-          <strong>{c.name}</strong>
-          <span>
-            {c.phone ?? 'Sin teléfono'}
-            {c.number ? ` · N.º ${formatNumber(c.number)}` : ''}
-          </span>
-        </span>
-      ),
-    },
+    { key: 'name', header: 'Cliente', primary: true, strong: true, render: (c) => c.name },
+    { key: 'phone', header: 'Celular', render: (c) => c.phone ?? <span className={styles.muted}>Sin teléfono</span> },
+    { key: 'number', header: 'N.º de cliente', render: (c) => (c.number ? formatNumber(c.number) : <span className={styles.muted}>—</span>) },
     { key: 'status', header: 'Cuenta', render: (c) => <StatusBadge status={c.active ? 'activo' : 'pausado'} /> },
     {
-      key: 'ficha',
-      header: 'Acción',
-      hideOnMobile: true,
+      key: 'actions',
+      header: 'Acciones',
+      align: 'end',
       render: (c) => (
-        <button type="button" className={styles.linkBtn} onClick={() => pick(c)}>
-          Ver ficha
-        </button>
+        <RowActions>
+          {c.phone && <IconAction label={`WhatsApp a ${c.name}`} tone="whatsapp" icon={<IconChat size={18} />} href={waLink(c.phone, `Hola ${c.name.split(' ')[0]}, te escribimos de PCP Shooting.`)} external />}
+          <IconAction label={`Ver ficha de ${c.name}`} icon={<IconEye size={18} />} onClick={() => open(c, 'ver')} />
+          <IconAction label={`Editar ${c.name}`} tone="primary" icon={<IconPencil size={18} />} onClick={() => open(c, 'editar')} />
+        </RowActions>
       ),
     },
   ];
@@ -186,7 +227,7 @@ export default function AdminClientesApi() {
             variant="secondary"
             iconStart={<IconDownload size={16} />}
             disabled={clients.length === 0}
-            onClick={() => downloadCsv('clientes.csv', [['Cliente', 'Teléfono', 'Cuenta'], ...clients.map((c) => [c.name, c.phone ?? '', c.active ? 'Activa' : 'Desactivada'])])}
+            onClick={() => downloadCsv('clientes.csv', [['Cliente', 'Celular', 'N.º de cliente', 'Cuenta'], ...clients.map((c) => [c.name, c.phone ?? '', c.number ?? '', c.active ? 'Activa' : 'Desactivada'])])}
           >
             Exportar
           </Button>
@@ -204,9 +245,7 @@ export default function AdminClientesApi() {
             </KpiGrid>
             <DemoNote>Pendiente en la API: cartas responsivas y última visita (llegan con el registro de llegadas, R06). Una reserva pagada no significa que el cliente asistió.</DemoNote>
 
-            <Split
-              main={
-                <>
+                            <>
                   <div className={styles.toolbar}>
                     <ChipGroup label="Filtrar">
                       <Chip selected={filter === 'todos'} onClick={() => setFilter('todos')}>Todos ({clients.length})</Chip>
@@ -221,16 +260,51 @@ export default function AdminClientesApi() {
                       columns={cols}
                       rows={visible}
                       rowKey={(c) => c.id}
-                      onRowClick={pick}
-                      selectedKey={selectedId ?? undefined}
+                      onRowClick={(c) => open(c, 'ver')}
+                      selectedKey={mode ? selectedId ?? undefined : undefined}
                       empty={<p className={styles.empty}>{status === 'loading' ? 'Cargando clientes…' : 'No hay clientes con este filtro.'}</p>}
                     />
                   </div>
                 </>
+
+            <AdminDrawer
+              open={mode !== null && Boolean(selected)}
+              eyebrow={mode === 'editar' ? 'Editar cliente' : 'Ficha del cliente'}
+              title={selected?.name ?? ''}
+              resetKey={`${mode}-${selectedId}`}
+              onClose={close}
+              headerActions={
+                selected?.phone && (
+                  <RowActions>
+                    <IconAction label={`WhatsApp a ${selected.name}`} tone="whatsapp" icon={<IconChat size={18} />} href={waLink(selected.phone, `Hola ${selected.name.split(' ')[0]}, te escribimos de PCP Shooting.`)} external />
+                    <IconAction label={`Llamar a ${selected.name}`} icon={<IconPhone size={18} />} href={`tel:${selected.phone.replace(/[^\d+]/g, '')}`} />
+                  </RowActions>
+                )
               }
-              aside={
-                selected ? (
-                  <Panel title={selected.name} id="editor" actions={<StatusBadge status={selected.active ? 'activo' : 'pausado'} />}>
+              footer={
+                selected && (
+                  <>
+                    <Button variant="secondary" onClick={close}>
+                      Cerrar
+                    </Button>
+                    {mode === 'ver' ? (
+                      <Button iconStart={<IconPencil size={16} />} onClick={() => open(selected, 'editar')}>
+                        Editar
+                      </Button>
+                    ) : (
+                      <Button variant="dark" iconStart={<IconEye size={16} />} onClick={() => open(selected, 'ver')}>
+                        Ver ficha
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {selected && (
+                <>
+                  <div className={styles.drawerHeadRow}>
+                    <StatusBadge status={selected.active ? 'activo' : 'pausado'} />
+                  </div>
                     <p className={styles.stack}>
                       {selected.number && <strong>N.º de cliente {formatNumber(selected.number)}</strong>}
                       <span>{selected.phone ?? 'Sin teléfono'}</span>
@@ -248,19 +322,14 @@ export default function AdminClientesApi() {
                         </span>
                       )}
                     </p>
-                    {selected.phone && (
-                      <ButtonAnchor href={waLink(selected.phone, `Hola ${selected.name.split(' ')[0]}, te escribimos de PCP Shooting.`)} target="_blank" rel="noreferrer" variant="dark" fullWidth>
-                        Escribir por WhatsApp
-                      </ButtonAnchor>
-                    )}
-                    {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
-                    {historyError && <FormAlert>{historyError}</FormAlert>}
-                    {!history && !historyError && <p className={styles.muted}>Cargando ficha…</p>}
+                  {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
+                  {historyError && <FormAlert>{historyError}</FormAlert>}
+                  {!history && !historyError && <p className={styles.muted}>Cargando ficha…</p>}
 
-                    {history && (
-                      <>
-                        <div className={styles.subsection}>
-                          <h3 className={styles.subTitle}>Membresía CARTAQ</h3>
+                  {history && mode === 'ver' && (
+                    <>
+                      <div className={styles.subsection}>
+                        <h3 className={styles.subTitle}>Membresía CARTAQ</h3>
                           {membership ? (
                             <p>
                               <StatusBadge status="activo" /> Vigente hasta el <strong>{shortDayYear(lastDay(membership.untilExclusive))}</strong>
@@ -270,13 +339,114 @@ export default function AdminClientesApi() {
                           )}
                           {history.memberships.length > 0 && (
                             <ul className={styles.list}>
-                              {history.memberships.map((m) => (
+                              {membershipsPaged.rows.map((m) => (
                                 <li key={m.id} className={styles.muted}>
                                   {shortDayYear(m.from)} → {shortDayYear(lastDay(m.untilExclusive))}
                                 </li>
                               ))}
                             </ul>
                           )}
+                          <ListPager {...membershipsPaged} onChange={membershipsPaged.setPage} label="Páginas de membresías" />
+                      </div>
+                      <ClientMinors userId={selected.id} readOnly />
+                      <ClientPackageLoyalty personId={selected.personId ?? history.profile.personId} userId={selected.id} name={selected.name} readOnly />
+                        <div className={styles.subsection}>
+                          <h3 className={styles.subTitle}>{`Reservas (${history.reservationsTotal})`}</h3>
+                          {history.reservations.length === 0 ? (
+                            <p className={styles.muted}>Sin reservas.</p>
+                          ) : (
+                            <ul className={styles.list}>
+                              {history.reservations.slice((resPage - 1) * FICHA_PAGE, resPage * FICHA_PAGE).map((r) => (
+                                <li key={r.id} className={styles.row}>
+                                  <span className={styles.stack}>
+                                    <Link to={`/admin/reservas?fecha=${clubDate(r.startUtc)}&reserva=${r.id}`}>
+                                      <strong>{r.packageName}</strong>
+                                    </Link>
+                                    <span>{clubWhen(r.startUtc)}</span>
+                                    <span>
+                                      {r.people} {r.people === 1 ? 'persona' : 'personas'} · {r.origin === 'web' ? 'Web' : 'Mostrador'}
+                                    </span>
+                                  </span>
+                                  <span className={styles.stack}>
+                                    <strong>{money(r.total)}</strong>
+                                    <StatusBadge status={STATE_VIEW[r.state]?.status ?? 'pendiente_pago'} />
+                                    {r.attendance && r.attendance !== 'Pendiente' && <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} />}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <ListPager
+                            page={resPage}
+                            totalPages={Math.ceil(history.reservationsTotal / FICHA_PAGE)}
+                            range={
+                              history.reservationsTotal
+                                ? `${(resPage - 1) * FICHA_PAGE + 1}–${Math.min(resPage * FICHA_PAGE, history.reservationsTotal)} de ${history.reservationsTotal}`
+                                : ''
+                            }
+                            onChange={(p) => void goToReservationsPage(p)}
+                            label="Páginas de reservas"
+                          />
+                          {busy === 'more' && <p className={styles.muted}>Cargando reservas…</p>}
+                        </div>
+
+                        <div className={styles.subsection}>
+                          <h3 className={styles.subTitle}>{`Pedidos (${history.ordersTotal})`}</h3>
+                          {history.orders.length === 0 ? (
+                            <p className={styles.muted}>Sin pedidos.</p>
+                          ) : (
+                            <ul className={styles.list}>
+                              {ordersPaged.rows.map((o) => (
+                                <li key={o.id} className={styles.row}>
+                                  <span className={styles.stack}>
+                                    <strong>#{o.folio}</strong>
+                                    <span>{when(o.createdAt)}</span>
+                                  </span>
+                                  <span className={styles.stack}>
+                                    <strong>{money(o.total)}</strong>
+                                    <span>{ORDER_LABEL[o.status] ?? o.status}</span>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <ListPager {...ordersPaged} onChange={ordersPaged.setPage} label="Páginas de pedidos" />
+                          {history.orders.length < history.ordersTotal && (
+                            <p className={styles.muted}>
+                              Se muestran los {history.orders.length} pedidos más recientes de {history.ordersTotal}. Consulta todos en <Link to="/admin/pedidos">Pedidos</Link>.
+                            </p>
+                          )}
+                        </div>
+
+                        <div className={styles.subsection}>
+                          <h3 className={styles.subTitle}>{`Pagos (${history.payments.length})`}</h3>
+                          {history.payments.length === 0 ? (
+                            <p className={styles.muted}>Sin pagos.</p>
+                          ) : (
+                            <ul className={styles.list}>
+                              {paymentsPaged.rows.map((p) => (
+                                <li key={p.id} className={styles.muted}>
+                                  {money(p.amount)} · {p.reference ?? 'sin referencia'} · {PAYMENT_LABEL[p.status] ?? p.status}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <ListPager {...paymentsPaged} onChange={paymentsPaged.setPage} label="Páginas de pagos" />
+                        </div>
+                    </>
+                  )}
+
+                  {history && mode === 'editar' && (
+                    <>
+                      <div className={styles.subsection}>
+                        <h3 className={styles.subTitle}>Membresía CARTAQ</h3>
+                        {membership ? (
+                          <p>
+                            <StatusBadge status="activo" /> Vigente hasta el <strong>{shortDayYear(lastDay(membership.untilExclusive))}</strong>
+                          </p>
+                        ) : (
+                          <p className={styles.muted}>Sin membresía vigente.</p>
+                        )}
                           <p className={styles.muted}>
                             Para registrar o renovar, el cliente debe tener un <strong>pago confirmado</strong> (de un pedido) que cubra la membresía. Renovación manual, sin cargos automáticos.
                           </p>
@@ -305,98 +475,23 @@ export default function AdminClientesApi() {
                               </Button>
                             </>
                           )}
-                        </div>
+                      </div>
 
-                        <ClientMinors userId={selected.id} />
+                      <ClientMinors userId={selected.id} />
 
-                        {/* F32: Clientes es solo de Administrador, que puede ajustar y canjear. */}
-                        <ClientPackageLoyalty
-                          personId={selected.personId ?? history.profile.personId}
-                          userId={selected.id}
-                          name={selected.name}
-                        />
+                      {/* F32: Clientes es solo de Administrador, que puede canjear y generar premios. */}
+                      <ClientPackageLoyalty personId={selected.personId ?? history.profile.personId} userId={selected.id} name={selected.name} />
 
-                        <div className={styles.subsection}>
-                          <h3 className={styles.subTitle}>{`Reservas (${history.reservationsTotal})`}</h3>
-                          {history.reservations.length === 0 ? (
-                            <p className={styles.muted}>Sin reservas.</p>
-                          ) : (
-                            <ul className={styles.list}>
-                              {history.reservations.map((r) => (
-                                <li key={r.id} className={styles.row}>
-                                  <span className={styles.stack}>
-                                    <Link to={`/admin/reservas?fecha=${clubDate(r.startUtc)}&reserva=${r.id}`}>
-                                      <strong>{r.packageName}</strong>
-                                    </Link>
-                                    <span>{clubWhen(r.startUtc)}</span>
-                                    <span>
-                                      {r.people} {r.people === 1 ? 'persona' : 'personas'} · {r.origin === 'web' ? 'Web' : 'Mostrador'}
-                                    </span>
-                                  </span>
-                                  <span className={styles.stack}>
-                                    <strong>{money(r.total)}</strong>
-                                    <StatusBadge status={STATE_VIEW[r.state]?.status ?? 'pendiente_pago'} />
-                                    {r.attendance && r.attendance !== 'Pendiente' && <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} />}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          {history.reservations.length < history.reservationsTotal && history.reservations.length >= RESERVATIONS_PAGE && (
-                            <Button variant="secondary" fullWidth loading={busy === 'more'} disabled={busy !== null} onClick={() => void onMoreReservations()}>
-                              Ver más reservas
-                            </Button>
-                          )}
-                        </div>
-
-                        <div className={styles.subsection}>
-                          <h3 className={styles.subTitle}>{`Pedidos (${history.ordersTotal})`}</h3>
-                          {history.orders.length === 0 ? (
-                            <p className={styles.muted}>Sin pedidos.</p>
-                          ) : (
-                            <ul className={styles.list}>
-                              {history.orders.slice(0, 10).map((o) => (
-                                <li key={o.id} className={styles.row}>
-                                  <span className={styles.stack}>
-                                    <strong>#{o.folio}</strong>
-                                    <span>{when(o.createdAt)}</span>
-                                  </span>
-                                  <span className={styles.stack}>
-                                    <strong>{money(o.total)}</strong>
-                                    <span>{ORDER_LABEL[o.status] ?? o.status}</span>
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-
-                        <div className={styles.subsection}>
-                          <h3 className={styles.subTitle}>Pagos</h3>
-                          {history.payments.length === 0 ? (
-                            <p className={styles.muted}>Sin pagos.</p>
-                          ) : (
-                            <ul className={styles.list}>
-                              {history.payments.slice(0, 10).map((p) => (
-                                <li key={p.id} className={styles.muted}>
-                                  {money(p.amount)} · {p.reference ?? 'sin referencia'} · {PAYMENT_LABEL[p.status] ?? p.status}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-
+                      <div className={styles.subsection}>
+                        <h3 className={styles.subTitle}>Cuenta</h3>
                         <Switch label="Cuenta activa" showLabel checked={selected.active} disabled={busy !== null} onChange={(a) => void onToggle(a)} />
-                      </>
-                    )}
-                  </Panel>
-                ) : (
-                  <Panel title="Ficha del cliente" id="editor">
-                    <p className={styles.muted}>Elige un cliente de la lista.</p>
-                  </Panel>
-                )
-              }
-            />
+                        <p className={styles.muted}>Las cuentas no se borran (se conserva su historial): desactívala para que no pueda iniciar sesión.</p>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </AdminDrawer>
           </>
         )}
       </AdminBody>

@@ -33,7 +33,7 @@ public sealed class ClipSandboxOptions
     }
 }
 
-public sealed record ConsultaClipSandbox(Guid Id, decimal Importe, string Moneda, string Estado, string Codigo, bool Aprobado, string? AutenticacionUrl, string? ReferenciaExterna = null);
+public sealed record ConsultaClipSandbox(Guid Id, decimal Importe, string Moneda, string Estado, string Codigo, bool Aprobado, string? AutenticacionUrl, string? ReferenciaExterna = null, DateTime? AprobadoEnUtc = null);
 
 /// <summary>Consulta verificada a Clip. Conserva la entrada de diagnóstico solo para Sandbox; nunca aplica pagos al negocio.</summary>
 public sealed class ClipSandboxService(IHttpClientFactory clients, IOptions<ClipSandboxOptions> options)
@@ -81,7 +81,8 @@ public sealed class ClipSandboxService(IHttpClientFactory clients, IOptions<Clip
                 url = uri.AbsoluteUri;
             return new(id, root.GetProperty("amount").GetDecimal(), "MXN", estado, codigo,
                 estado == "approved" && codigo == "AP-PAI01", url,
-                root.TryGetProperty("external_reference", out var reference) ? reference.GetString() : null);
+                root.TryGetProperty("external_reference", out var reference) ? reference.GetString() : null,
+                root.TryGetProperty("approved_at", out var fecha) && fecha.ValueKind==JsonValueKind.String && fecha.TryGetDateTimeOffset(out var fechaAprobada) ? fechaAprobada.UtcDateTime : null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new OperacionException(504, "Clip tardó demasiado en responder."); }
         catch (HttpRequestException) { throw new OperacionException(502, "No se pudo conectar con Clip."); }

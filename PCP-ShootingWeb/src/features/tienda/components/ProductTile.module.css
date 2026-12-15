@@ -90,12 +90,20 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Computadora: caben tantas tarjetas como permita el ancho (mín. ~240 px cada una). */
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: 32px 16px;
 }
 
+/* Filtros ocultos: misma regla (el ancho extra suma columnas solo). */
 .gridWide {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+}
+
+@media (min-width: 1800px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  }
 }
 
 @media (max-width: 1023px) {

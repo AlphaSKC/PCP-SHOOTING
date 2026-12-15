@@ -6,6 +6,7 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { CartProvider } from '@/features/tienda/CartProvider';
 import { ContenidoProvider } from '@/features/contenido/ContenidoProvider';
 import { Toaster } from '@/components/ui/Toaster';
+import { ConfirmHost } from '@/components/ui/ConfirmHost';
 import '@/styles/tokens.css';
 import '@/styles/base.css';
 
@@ -21,6 +22,7 @@ createRoot(root).render(
       <CartProvider>
         <ContenidoProvider><RouterProvider router={router} /></ContenidoProvider>
         <Toaster />
+        <ConfirmHost />
       </CartProvider>
     </AuthProvider>
   </StrictMode>,

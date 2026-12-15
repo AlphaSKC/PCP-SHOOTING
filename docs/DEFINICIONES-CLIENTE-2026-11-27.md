@@ -4,6 +4,10 @@ Fuente: preguntas de `Cuestionario_Definiciones_PCP_Shooting_Parte2.pdf` (cinco 
 
 ## CARTAQ · OQ-02 / F12
 
+**Propuestas del equipo autorizadas por Kevin · 15 dic:** [CARTAQ V1](CARTAQ-V1.md) completa revisión presencial, activación al pago y renovación vencida, con regularización y tarifa opcional. Son decisiones de implementación de primera versión, no respuestas nuevas del cliente. Sustituyen los bloqueos indicados en las actualizaciones históricas siguientes; cualquier cambio del cliente se registrará después.
+
+**Implementación del 11 dic:** [contratación/pago Sandbox](CARTAQ-CONTRATACION.md) con los importes definidos; no activa beneficios hasta resolver revisión documental. La frase histórica «sin implementación» de la actualización del 10 dic describe el momento de recepción del PDF, no el estado actual. OQ-02 del roadmap enumera exclusivamente las respuestas restantes.
+
 ### Actualización · CARTAQ INTRO.pdf recibido el 10 dic 2026
 
 Revisión visual de la guía de cuatro páginas compartida por Kevin. Página 2, «Cuotas de membresía»: **inscripción $3,000 MXN, pago único; anualidad $9,000 MXN, pago anual**. La suma de ambos conceptos para el alta inicial es $12,000 MXN; una renovación ordinaria solo contempla la anualidad de $9,000. No se implementaron plan, cobro ni activación por recibir el documento. Los importes y el documento intro dejan de ser información faltante.
@@ -38,6 +42,8 @@ Puede diseñarse el plan único y su compra/renovación con precios configurable
 Puede prepararse documento versionado, aceptación, firma, relación con reserva/participante/tutor y revisión de Recepción. No habilitar admisión sin el texto oficial y evidencia válida. Retención y acceso del organizador de grupos quedan por precisar. La captura de firmas del frontend pertenece a Thiago.
 
 ## Eventos · OQ-04
+
+**Propuestas del equipo autorizadas por Kevin · 15 dic:** [Eventos V1](EVENTOS-V1.md) implementa parámetros por evento, inscripción/pago, presencia QR y cambios administrativos limitados. No son nuevas respuestas del cliente; sustituyen los bloqueos históricos de debajo para esta primera versión. Diferencias de precio y reembolsos automáticos quedan fuera; el cliente puede pedir ajustes al revisar.
 
 - 3.1: competencias, tiradas, eventos y similares; taxonomía concreta configurable, no inventar categorías comerciales como definitivas.
 - 3.2: mostrar toda la información preguntada: nombre, fechas/horario, descripción, foto, precio, cupo disponible, requisitos y categorías.

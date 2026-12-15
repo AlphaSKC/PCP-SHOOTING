@@ -1,5 +1,26 @@
 # Ampliaciones para frontend
 
+## Eventos V1 · inscripciones y pagos · 15 dic 2026
+
+Backend implementado, pendiente publicación/integración por Thiago. [Contrato completo](EVENTOS-V1.md): configurar operación por evento → consultar cupo/condiciones → apartar grupo por matrículas y confirmar importe/versión → checkout Clip con `versionInscripcion` → pases QR por participante. Recepción/Administrador registra presencia, distinta de admisión de tiro R06.3. Administrador cancela/reprograma o traslada pagados a evento equivalente con versiones, motivo e idempotencia; nunca reembolso automático. Ocultar ingresos/datos de terceros: las rutas públicas y de comprador ya están separadas de las administrativas. Sin variables nuevas; eventos anteriores siguen informativos hasta configurar y abrir ventas.
+
+## CARTAQ V1 · revisión y activación · 15 dic 2026
+
+Kevin autorizó las reglas propuestas de primera versión. [Contrato vigente](CARTAQ-V1.md): crear contrato → revisión presencial por personal → usar nueva `version` en checkout → pago verificado → `Activada`. Se admite renovación vencida desde el nuevo pago; admin regulariza inscripción/vigencia anterior y configura tarifa/unidad opcional de recarga al 50%. Rutas nuevas de revisión, regularización, vigencia por beneficiario y configuración descritas en la guía. Sandbox/Production soportados sin cambiar variables reales. No presentar activación futura como vigencia actual ni membresía del menor como membresía del tutor. Pendientes publicación e integración por Thiago; sin frontend nuevo en este bloque.
+
+## Solicitudes de Thiago · fidelidad y correo en reservas · 15 dic 2026
+
+Backend implementado, pendiente publicar y validar con frontend:
+
+- Las consultas `GET /api/fidelidad/paquetes/yo`, `/api/fidelidad/paquetes/menores/{id}` y `/api/administracion/fidelidad/paquetes/clientes/{id}` agregan `premiosHabilitados` y `canjesHabilitados`. Booleanos efectivos (`ModoPaquetes` y bandera específica); al pausar solo acreditaciones siguen disponibles premios/canjes si sus propias banderas continúan activas. [Detalle](SELLOS-PAQUETES.md#contrato-api-para-thiago).
+- `GET /api/reservas/administracion` (cada elemento) y `GET /api/reservas/administracion/{id}` agregan `correoCliente`, string o `null`. Correo actual del titular de la reserva en Supabase Auth, no del empleado ni de cada participante. Disponible para Administrador y Recepción; no se amplía el acceso al historial administrativo de usuarios. Cuenta inexistente/eliminada o sin correo devuelve `null`. La lista consulta solo los titulares de la página, en un lote; el detalle inexistente conserva 404 sin consultar Auth.
+
+Sin migraciones, nuevas variables ni cambios de frontend en esta entrega. Mantener los campos anteriores; mostrar «Sin correo registrado» para `null` y retirar el respaldo administrativo de correos cuando se publique la API.
+
+## CARTAQ · contratación y pago · 11 dic 2026
+
+Backend preparado; [rutas, ejemplos, estados y configuración](CARTAQ-CONTRATACION.md). Plan anual $9,000 más inscripción única $3,000 en el alta. Cotizar beneficiario, crear contratación y reutilizar checkout Clip con `versionCartaq`; Recepción puede preparar, titular/tutor paga. Solo Sandbox. Cobro aplicado no equivale a socio activo: mostrar `PagadaPendienteActivacion` y periodo propuesto; mantener membresía vigente existente como fuente de beneficios. `Cartaq__Habilitada` solo en API, sin variables nuevas de Vercel. Integración de frontend pendiente de Thiago; documentación/activación y renovación vencida en OQ-02.
+
 ## Clip · Webhook de pagos · 10 dic 2026
 
 Backend implementado en `dev`: recepción persistente de notificaciones del checkout transparente y verificación asíncrona del pago desde servidor. [Contrato/configuración/prueba de entrega](CLIP-WEBHOOK.md). Sin cambios de frontend o variables de Vercel: conservar la consulta automática como respaldo. Nunca acreditar por el body de un webhook. Activación de WebhookEnabled/WebhookUrl en la sección efectiva de Clip, después de publicar API; intentos anteriores siguen con polling. No automatiza reembolsos o contracargos posteriores.
