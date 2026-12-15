@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## R06.3 · base de responsivas · 15 dic 2026
+
+[Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. Cliente debe entregar texto oficial y conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.
+
 ## Eventos V1 · inscripciones y pagos · 15 dic 2026
 
 Backend implementado, pendiente publicación/integración por Thiago. [Contrato completo](EVENTOS-V1.md): configurar operación por evento → consultar cupo/condiciones → apartar grupo por matrículas y confirmar importe/versión → checkout Clip con `versionInscripcion` → pases QR por participante. Recepción/Administrador registra presencia, distinta de admisión de tiro R06.3. Administrador cancela/reprograma o traslada pagados a evento equivalente con versiones, motivo e idempotencia; nunca reembolso automático. Ocultar ingresos/datos de terceros: las rutas públicas y de comprador ya están separadas de las administrativas. Sin variables nuevas; eventos anteriores siguen informativos hasta configurar y abrir ventas.

@@ -8,6 +8,7 @@ Reservaciones web/mostrador disponibles; Mercado Pago en pruebas y solicitudes d
 
 | Documento | Contenido |
 | --- | --- |
+| [Responsivas · base y texto oficial pendiente](RESPONSIVAS-BASE.md) | Versiones, firmas por adulto/tutor, revisión, descarga privada y control de llegada R06.3. |
 | [Eventos · primera versión](EVENTOS-V1.md) | Cupo/precio/edades configurables, inscripciones grupales, Clip, QR, líneas y cancelación/reprogramación/traslado administrativos. |
 | [CARTAQ · primera versión](CARTAQ-V1.md) | Reglas autorizadas por Kevin: revisión presencial, activación al pagar, renovación vencida, regularización y recargas configurables. |
 | [Contratación y pago CARTAQ](CARTAQ-CONTRATACION.md) | Alta y renovación anticipada, checkout Clip Sandbox, historial y pendientes de activación documental. |

@@ -87,6 +87,13 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<PagoEvento>(inscripcionesEventos);
         modelBuilder.ApplyConfiguration<BloqueoEvento>(inscripcionesEventos);
         modelBuilder.ApplyConfiguration<MovimientoEvento>(inscripcionesEventos);
+        var responsivas=new ResponsivasConfiguration();
+        modelBuilder.ApplyConfiguration<DocumentoResponsiva>(responsivas);
+        modelBuilder.ApplyConfiguration<ConfiguracionResponsivas>(responsivas);
+        modelBuilder.ApplyConfiguration<ExpedienteResponsiva>(responsivas);
+        modelBuilder.ApplyConfiguration<ResponsivaFirmada>(responsivas);
+        modelBuilder.ApplyConfiguration<RevisionResponsiva>(responsivas);
+        modelBuilder.ApplyConfiguration<CambioDocumentoResponsiva>(responsivas);
         modelBuilder.Entity<IntentoPagoClip>().Property(i => i.WebhookTokenHash).HasMaxLength(64);
         modelBuilder.Entity<IntentoPagoClip>().HasIndex(i => new { i.Entorno, i.WebhookProximaConsultaEnUtc, i.Id })
             .HasFilter("\"WebhookPendiente\"");

@@ -8,11 +8,12 @@ public interface ILlegadasService
     Task<LlegadaConsulta> RegistrarAsync(Guid actor,Guid reserva,RegistrarAsistencia datos,bool ausencia,CancellationToken ct);
 }
 
-// El módulo de responsivas sustituirá este adaptador consultando las firmas de TODOS los participantes.
-// No existe parámetro del cliente ni bandera de configuración que lo omita.
+// La implementación de producción valida documento oficial y firmas revisadas de TODOS los participantes.
+// No existe parámetro del cliente ni bandera de configuración que omita esa comprobación.
 public interface IResponsivasReserva
 {
     bool Disponible => false;
+    Task<bool> DisponibleAsync(CancellationToken ct)=>Task.FromResult(Disponible);
     Task<bool> CompletasAsync(Guid reserva,CancellationToken ct);
 }
 public sealed class ResponsivasReservaPendientes : IResponsivasReserva

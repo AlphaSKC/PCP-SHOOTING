@@ -1,0 +1,118 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PCP_Shooting.Persistence.Models;
+using PCP_Shooting.Domain.Models;
+using PCP_Shooting.Domain.Interfaces;
+using Xunit;
+namespace PCP_Shooting.Tests;
+
+public sealed class ResponsivasTests
+{
+    [Fact]
+    public async Task CambiarDatosDelParticipanteInvalidaLaFirmaParaLaLlegadaSinBorrarEvidencia()
+    {
+        using var app=App();var (reserva,p)=Reserva(app);var doc=await Documento(app,true);var f=await Firmar(app,reserva,p,doc);await Revisar(app,f.Id,true);
+        app.Leer(db=>{db.ParticipantesReserva.Single(p=>p.ReservaId==reserva).CantidadPaquetes=2;return db.SaveChanges();});using var cliente=app.Cliente("cliente");
+        var estado=await cliente.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas");Assert.False(estado!.Completas);Assert.Equal("DatosCambiados",estado.Participantes.Single().Estado);
+        Assert.Equal(HttpStatusCode.OK,(await cliente.GetAsync($"/api/responsivas/firmas/{f.Id}/descarga")).StatusCode);
+    }
+    [Fact]
+    public async Task PasarDeDemoAOficialConservaEvidenciasYExigeFirmarYRevisarDeNuevo()
+    {
+        using var app=App();var (reserva,p)=Reserva(app);var demo=await Documento(app,false);var anterior=await Firmar(app,reserva,p,demo);await Revisar(app,anterior.Id,true);
+        var oficial=await Documento(app,true,"oficial-v1");using var admin=app.Cliente("admin");using var cliente=app.Cliente("cliente");
+        var datos=new {idOperacion=Guid.NewGuid(),documentoId=oficial};var ruta=$"/api/administracion/responsivas/reservas/{reserva}/documento-oficial";
+        Assert.Equal(HttpStatusCode.Forbidden,(await cliente.PostAsJsonAsync(ruta,datos)).StatusCode);
+        var r=await admin.PostAsJsonAsync(ruta,datos);r.EnsureSuccessStatusCode();(await admin.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();Assert.False((await r.Content.ReadFromJsonAsync<EstadoResponsivasReserva>())!.Completas);
+        var nueva=await Firmar(app,reserva,p,oficial);await Revisar(app,nueva.Id,true);Assert.True((await cliente.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
+        var historica=await cliente.GetFromJsonAsync<ResponsivaFirmadaConsulta>($"/api/responsivas/firmas/{anterior.Id}");Assert.Equal(demo,historica!.Documento.Id);Assert.False(historica.Documento.EsOficial);
+        Assert.Equal(2,app.Leer(db=>db.Set<ResponsivaFirmada>().Count()));Assert.Single(app.Leer(db=>db.Set<CambioDocumentoResponsiva>().ToList()));
+        var siguiente=await Documento(app,true,"oficial-v2");Assert.Equal(HttpStatusCode.Conflict,(await admin.PostAsJsonAsync(ruta,new {idOperacion=Guid.NewGuid(),documentoId=siguiente})).StatusCode);
+    }
+    [Fact]
+    public async Task OficialFirmadaRevisadaPermiteLlegadaYNoReutilizaFirmaEnOtraReserva()
+    {
+        using var app=App();var (reserva,participante)=Reserva(app);var doc=await Documento(app,true);var f=await Firmar(app,reserva,participante,doc);using var personal=app.Cliente("recepcion");
+        var reloj=(RelojDisponibilidad)app.Services.GetRequiredService<TimeProvider>();reloj.Ahora=DateTimeOffset.Parse("2026-12-15T16:00:00Z");
+        var estado=await personal.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas");Assert.False(estado!.Completas);
+        var datos=new {idOperacion=Guid.NewGuid(),version=app.Leer(db=>db.ReservasWeb.Single(r=>r.Id==reserva).VersionAsistencia)};
+        Assert.Equal(HttpStatusCode.Conflict,(await personal.PostAsJsonAsync($"/api/reservas/administracion/{reserva}/llegada",datos)).StatusCode);
+        await Revisar(app,f.Id,true);estado=await personal.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas");Assert.True(estado!.Completas);
+        (await personal.PostAsJsonAsync($"/api/reservas/administracion/{reserva}/llegada",datos)).EnsureSuccessStatusCode();
+        Assert.Equal(EstadoAsistenciaReserva.Utilizada,app.Leer(db=>db.ReservasWeb.Single(r=>r.Id==reserva).EstadoAsistencia));
+        var otra=app.Reserva(false);using var scope=app.Services.CreateScope();Assert.False(await scope.ServiceProvider.GetRequiredService<IResponsivasReserva>().CompletasAsync(otra,default));
+    }
+
+    [Fact]
+    public async Task OrganizadorNoFirmaNiDescargaLaResponsivaDeOtroAdulto()
+    {
+        using var app=App();var (reserva,_)=Reserva(app);var otro=app.Leer(db=>{db.PerfilesUsuario.Single(u=>u.Id==PerfilesFactory.RecepcionId).Rol=RolUsuario.Cliente;var c=new ClientePersona {Id=Guid.NewGuid(),UsuarioId=PerfilesFactory.RecepcionId,NumeroCliente="695184237",Nacimiento=new(1980,1,1),CreadoEnUtc=DateTime.UtcNow};db.Add(c);var p=new ParticipanteReserva {Id=Guid.NewGuid(),ReservaId=reserva,LineaId=db.LineasTiro.Skip(1).First().Id,Nombre="Recepcion",Nacimiento=c.Nacimiento.Value,ClientePersonaId=c.Id,NumeroCliente=c.NumeroCliente};db.Add(p);db.SaveChanges();return p.Id;});
+        var doc=await Documento(app,true);using var comprador=app.Cliente("cliente");using var adulto=app.Cliente("recepcion");
+        var datos=new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo()};var ruta=$"/api/reservas/{reserva}/responsivas/{otro}/firmas";
+        Assert.Equal(HttpStatusCode.NotFound,(await comprador.PostAsJsonAsync(ruta,datos)).StatusCode);var r=await adulto.PostAsJsonAsync(ruta,datos);r.EnsureSuccessStatusCode();var f=(await r.Content.ReadFromJsonAsync<ResponsivaFirmadaConsulta>())!;
+        Assert.Equal(HttpStatusCode.NotFound,(await comprador.GetAsync($"/api/responsivas/firmas/{f.Id}")).StatusCode);Assert.Equal(HttpStatusCode.NotFound,(await comprador.GetAsync($"/api/responsivas/firmas/{f.Id}/descarga")).StatusCode);
+        var estado=await comprador.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas");Assert.Null(estado!.Participantes.Single(p=>p.ParticipanteId==otro).FirmaId);Assert.False(estado.Participantes.Single(p=>p.ParticipanteId==otro).PuedeConsultar);
+        var pendientes=await adulto.GetFromJsonAsync<PaginaConsulta<PendienteResponsivaConsulta>>("/api/responsivas/pendientes");Assert.Equal(otro,Assert.Single(pendientes!.Elementos).ParticipanteId);
+    }
+
+    [Fact]
+    public async Task TutorFirmaPorMenorYSeNecesitanLasFirmasDeTodosLosParticipantes()
+    {
+        using var app=App();var (reserva,adulto)=Reserva(app);var menor=app.Leer(db=>{var c=new ClientePersona {Id=Guid.NewGuid(),TutorUsuarioId=PerfilesFactory.ClienteId,NombreMenor="Hijo",NumeroCliente="695184237",Nacimiento=new(2014,1,1),CreadoEnUtc=DateTime.UtcNow};db.Add(c);var p=new ParticipanteReserva {Id=Guid.NewGuid(),ReservaId=reserva,LineaId=db.LineasTiro.Skip(1).First().Id,Nombre="Hijo",Nacimiento=c.Nacimiento.Value,ClientePersonaId=c.Id,NumeroCliente=c.NumeroCliente,TutorNombre="Cliente de prueba",TutorNacimiento=new(2000,1,1)};db.Add(p);db.SaveChanges();return p.Id;});
+        var doc=await Documento(app,true);var f=await Firmar(app,reserva,menor,doc);Assert.True(f.EsTutor);Assert.Equal(12,f.EdadParticipante);Assert.Equal("Cliente de prueba",f.NombreFirmante);await Revisar(app,f.Id,true);
+        using var recepcion=app.Cliente("recepcion");Assert.False((await recepcion.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
+        var propia=await Firmar(app,reserva,adulto,doc);await Revisar(app,propia.Id,true);Assert.True((await recepcion.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
+    }
+
+    [Fact]
+    public async Task RechazoPermiteNuevaFirmaSinSobrescribirLaEvidenciaYConservaVersionDelTexto()
+    {
+        using var app=App();var (reserva,participante)=Reserva(app);var doc=await Documento(app,true);var primera=await Firmar(app,reserva,participante,doc);await Revisar(app,primera.Id,false,"Firma ilegible");
+        await Documento(app,true,"v2");using var cliente=app.Cliente("cliente");var estado=await cliente.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas");Assert.Equal(doc,estado!.Documento!.Id);
+        var nueva=await Firmar(app,reserva,participante,doc);Assert.Equal(2,nueva.Secuencia);Assert.NotEqual(primera.Id,nueva.Id);await Revisar(app,nueva.Id,true);Assert.True((await cliente.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
+        var antigua=await cliente.GetFromJsonAsync<ResponsivaFirmadaConsulta>($"/api/responsivas/firmas/{primera.Id}");Assert.False(antigua!.Revision!.Aprobada);Assert.Equal(2,app.Leer(db=>db.Set<ResponsivaFirmada>().Count()));
+        var historial=await cliente.GetFromJsonAsync<PaginaConsulta<HistorialFirmaResponsivaConsulta>>($"/api/reservas/{reserva}/responsivas/firmas");Assert.Equal(2,historial!.Total);Assert.Equal(nueva.Id,historial.Elementos[0].Id);
+    }
+
+    [Fact]
+    public async Task DescargaPrivadaIncluyeFirmaTextoExactoYEscapaHtml()
+    {
+        using var app=App();var (reserva,participante)=Reserva(app);var doc=await Documento(app,false,texto:"Documento de prueba con acentos: aceptación. <script>alert('x')</script>");var f=await Firmar(app,reserva,participante,doc);using var cliente=app.Cliente("cliente");using var publico=app.Cliente(null);
+        var r=await cliente.GetAsync($"/api/responsivas/firmas/{f.Id}/descarga");r.EnsureSuccessStatusCode();Assert.Equal("text/html",r.Content.Headers.ContentType!.MediaType);Assert.Equal("attachment",r.Content.Headers.ContentDisposition!.DispositionType);var texto=await r.Content.ReadAsStringAsync();Assert.Contains("<svg",texto);Assert.Contains("&lt;script&gt;",texto);Assert.DoesNotContain("<script>",texto);Assert.Contains(f.EvidenciaHash,texto);Assert.Contains("DOCUMENTO DE PRUEBA",texto);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await publico.GetAsync($"/api/responsivas/firmas/{f.Id}/descarga")).StatusCode);
+    }
+
+    [Fact]
+    public async Task FirmaEsIdempotenteExigeAceptacionYTrazoYNoAdmiteDocumentosOficialesSinReferencia()
+    {
+        using var app=App();var (reserva,p)=Reserva(app);var doc=await Documento(app,false);using var cliente=app.Cliente("cliente");var ruta=$"/api/reservas/{reserva}/responsivas/{p}/firmas";
+        Assert.Equal(HttpStatusCode.BadRequest,(await cliente.PostAsJsonAsync(ruta,new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=false,trazos=Trazo()})).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await cliente.PostAsJsonAsync(ruta,new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Array.Empty<object>()})).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await cliente.PostAsJsonAsync(ruta,new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=new[]{new[]{new{x=0,y=0},new{x=601,y=50}}}})).StatusCode);
+        var datos=new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo()};(await cliente.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();(await cliente.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();Assert.Single(app.Leer(db=>db.Set<ResponsivaFirmada>().ToList()));
+        using var admin=app.Cliente("admin");Assert.Equal(HttpStatusCode.BadRequest,(await admin.PostAsJsonAsync("/api/administracion/responsivas/documentos",new {idOperacion=Guid.NewGuid(),codigoVersion="oficial-sin-referencia",titulo="Responsiva",textoMarkdown="Este texto todavía no tiene aprobación del cliente.",esOficial=true})).StatusCode);
+    }
+    [Fact]
+    public async Task DocumentoDePruebaFirmadoYRevisadoNoHabilitaLlegada()
+    {
+        using var app=App();var (reserva,participante)=Reserva(app);using var admin=app.Cliente("admin");using var cliente=app.Cliente("cliente");using var recepcion=app.Cliente("recepcion");
+        var r=await admin.PostAsJsonAsync("/api/administracion/responsivas/documentos",new {idOperacion=Guid.NewGuid(),codigoVersion="demo-1",titulo="Documento de prueba",textoMarkdown="Texto de demostración, pendiente de aprobación del cliente.",esOficial=false});r.EnsureSuccessStatusCode();
+        var doc=(await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        (await admin.PutAsJsonAsync("/api/administracion/responsivas/documento-activo",new {version=Guid.Empty,documentoId=doc})).EnsureSuccessStatusCode();
+        var firma=await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/responsivas/{participante}/firmas",new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo()});firma.EnsureSuccessStatusCode();var id=(await firma.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        (await recepcion.PostAsJsonAsync($"/api/administracion/responsivas/firmas/{id}/revision",new {idOperacion=Guid.NewGuid(),aprobada=true})).EnsureSuccessStatusCode();
+        var estado=await recepcion.GetFromJsonAsync<JsonElement>($"/api/reservas/{reserva}/responsivas");Assert.False(estado.GetProperty("completas").GetBoolean());
+    }
+    private static MercadoPagoApiTests.AppPago App()=>new(s=>{s.RemoveAll<TimeProvider>();s.AddSingleton<TimeProvider>(new RelojDisponibilidad(DateTimeOffset.Parse("2026-12-15T15:00:00Z")));});
+    private static object Trazo()=>new[]{new[]{new{x=10,y=10},new{x=70,y=80},new{x=100,y=20}}};
+    private static async Task<Guid> Documento(MercadoPagoApiTests.AppPago app,bool oficial,string codigo="v1",string? texto=null){using var admin=app.Cliente("admin");var r=await admin.PostAsJsonAsync("/api/administracion/responsivas/documentos",new {idOperacion=Guid.NewGuid(),codigoVersion=codigo,titulo="Responsiva de prueba",textoMarkdown=texto??"Texto usado solamente en las pruebas automatizadas.",esOficial=oficial,referenciaAprobacionCliente=oficial?"Referencia ficticia en prueba aislada":null});r.EnsureSuccessStatusCode();var id=(await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();var activa=(await admin.GetFromJsonAsync<DocumentoActivoResponsivaConsulta>("/api/responsivas/documento-activo"))!;(await admin.PutAsJsonAsync("/api/administracion/responsivas/documento-activo",new {version=activa.Version,documentoId=id})).EnsureSuccessStatusCode();return id;}
+    private static async Task<ResponsivaFirmadaConsulta> Firmar(MercadoPagoApiTests.AppPago app,Guid reserva,Guid participante,Guid doc){using var cliente=app.Cliente("cliente");var r=await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/responsivas/{participante}/firmas",new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo()});r.EnsureSuccessStatusCode();return (await r.Content.ReadFromJsonAsync<ResponsivaFirmadaConsulta>())!;}
+    private static async Task Revisar(MercadoPagoApiTests.AppPago app,Guid firma,bool aprobada,string? motivo=null){using var admin=app.Cliente("admin");var datos=new {idOperacion=Guid.NewGuid(),aprobada,motivo};var ruta=$"/api/administracion/responsivas/firmas/{firma}/revision";(await admin.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();(await admin.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();}
+    private static (Guid Reserva,Guid Participante) Reserva(MercadoPagoApiTests.AppPago app)
+    {
+        var id=app.Reserva(false);return app.Leer(db=>{var persona=new ClientePersona {Id=Guid.NewGuid(),NumeroCliente="824716953",UsuarioId=PerfilesFactory.ClienteId,Nacimiento=new(2000,1,1),CreadoEnUtc=DateTime.UtcNow};db.Add(persona);var r=db.ReservasWeb.Single(x=>x.Id==id);r.Fecha=new(2026,12,15);r.Hora=new(11,0);r.InicioUtc=DateTime.Parse("2026-12-15T16:00:00Z").ToUniversalTime();r.FinActividadUtc=r.InicioUtc.AddMinutes(10);r.FinOcupacionUtc=r.InicioUtc.AddMinutes(15);r.PagoConfirmadoEnUtc=DateTime.Parse("2026-12-15T15:00:00Z").ToUniversalTime();var p=db.ParticipantesReserva.Single(p=>p.ReservaId==id);p.Nombre="Cliente de prueba";p.ClientePersonaId=persona.Id;p.NumeroCliente=persona.NumeroCliente;db.PagosReserva.Add(new PagoReserva {Id=Guid.NewGuid(),ReservaId=id,Importe=100,Estado=EstadoPago.Confirmado,ConfirmadoEnUtc=r.PagoConfirmadoEnUtc,CreadoEnUtc=r.PagoConfirmadoEnUtc.Value});db.SaveChanges();return(id,p.Id);});
+    }
+}

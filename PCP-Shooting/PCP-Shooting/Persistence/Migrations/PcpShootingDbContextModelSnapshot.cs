@@ -390,6 +390,45 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CambioDocumentoResponsiva", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentoAnteriorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentoNuevoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RegistradoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReservaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("DocumentoAnteriorId");
+
+                    b.HasIndex("DocumentoNuevoId");
+
+                    b.HasIndex("ReservaId")
+                        .IsUnique();
+
+                    b.ToTable("CambiosDocumentoResponsiva", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.CanjePremioPaquete", b =>
                 {
                     b.Property<Guid>("Id")
@@ -950,6 +989,36 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConfiguracionResponsivas", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ActualizadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ActualizadoPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DocumentoActivoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActualizadoPorId");
+
+                    b.HasIndex("DocumentoActivoId");
+
+                    b.ToTable("ConfiguracionResponsivas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConfiguracionResponsivas_Id", "\"Id\"='145d61dc-d138-413d-89e1-0fc6d41b4976'::uuid");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConsumiblePaquete", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1266,6 +1335,62 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.DocumentoResponsiva", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodigoVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreadoPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("EsOficial")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ReferenciaAprobacionCliente")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TextoHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TextoMarkdown")
+                        .IsRequired()
+                        .HasMaxLength(60000)
+                        .HasColumnType("character varying(60000)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodigoVersion")
+                        .IsUnique();
+
+                    b.HasIndex("CreadoPorId");
+
+                    b.ToTable("DocumentosResponsiva", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentoResponsiva_Oficial", "NOT \"EsOficial\" OR (\"ReferenciaAprobacionCliente\" IS NOT NULL AND length(trim(\"ReferenciaAprobacionCliente\"))>0)");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.EliminacionProducto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1403,6 +1528,25 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasIndex("EntidadId", "FechaUtc");
 
                     b.ToTable("EventosAuditoria");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentoId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentoId");
+
+                    b.ToTable("ExpedientesResponsiva", (string)null);
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.FotoGaleria", b =>
@@ -3735,6 +3879,156 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ResponsivaFirmada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientePersonaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EdadParticipante")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("EsTutor")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("EvidenciaHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("ExpedienteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("FechaReserva")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FirmaHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("FirmadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FirmanteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("HoraReserva")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateOnly>("NacimientoFirmante")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("NacimientoParticipante")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NombreFirmante")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NombrePaquete")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NombreParticipante")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NumeroCliente")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<Guid>("ParticipanteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Secuencia")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<JsonElement>("Trazos")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("VinculoHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientePersonaId");
+
+                    b.HasIndex("DocumentoId");
+
+                    b.HasIndex("ExpedienteId");
+
+                    b.HasIndex("ParticipanteId", "Secuencia")
+                        .IsUnique();
+
+                    b.HasIndex("FirmanteId", "FirmadoEnUtc", "Id");
+
+                    b.ToTable("ResponsivasFirmadas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ResponsivaFirmada_Datos", "\"Secuencia\">0 AND \"EdadParticipante\">=0 AND jsonb_typeof(\"Trazos\")='array'");
+                        });
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionResponsiva", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Aprobada")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("FirmaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RevisadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("FirmaId")
+                        .IsUnique();
+
+                    b.ToTable("RevisionesResponsiva", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RevisionResponsiva_Motivo", "\"Aprobada\" OR (\"Motivo\" IS NOT NULL AND length(trim(\"Motivo\"))>0)");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.SolicitudContacto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3913,6 +4207,33 @@ namespace PCP_Shooting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CambioDocumentoResponsiva", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoAnteriorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoNuevoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("ReservaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.CanjePremioPaquete", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
@@ -4022,6 +4343,20 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
                         .WithMany()
                         .HasForeignKey("ActualizadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConfiguracionResponsivas", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActualizadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoActivoId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -4152,6 +4487,30 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("Pedido");
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.DocumentoResponsiva", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("CreadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", null)
+                        .WithOne()
+                        .HasForeignKey("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.FotoGaleria", b =>
@@ -4666,6 +5025,54 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Navigation("CreadoPor");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.ResponsivaFirmada", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.ClientePersona", null)
+                        .WithMany()
+                        .HasForeignKey("ClientePersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("ExpedienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("FirmanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ParticipanteReserva", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionResponsiva", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ResponsivaFirmada", null)
+                        .WithOne()
+                        .HasForeignKey("PCP_Shooting.Persistence.Models.RevisionResponsiva", "FirmaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.TarjetaFidelidad", b =>

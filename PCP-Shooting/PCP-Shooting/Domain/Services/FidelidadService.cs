@@ -142,7 +142,7 @@ public sealed class FidelidadService(PcpShootingDbContext db,ITransaccionesPersi
         var t=await db.Set<TarjetaFidelidad>().AsNoTracking().SingleOrDefaultAsync(t=>t.Id==usuario,ct);
         var historial=await db.Set<MovimientoFidelidad>().AsNoTracking().Where(m=>m.UsuarioId==usuario).OrderByDescending(m=>m.Secuencia).Take(20)
             .Select(m=>new MovimientoFidelidadConsulta(m.Id,m.Tipo,m.FechaUtc,m.ReservaId,null,m.Cambio,m.Motivo,operativa?(Guid?)m.ActorId:null)).ToListAsync(ct);
-        return new(cfg.Activa && !ModoPaquetes,cfg.VisitasRequeridas,cfg.Recompensa,t?.Sellos??0,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null,ct),t?.TotalVisitas??0,historial,responsivas.Disponible && !ModoPaquetes,ModoPaquetes ? 0 : await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId!=null,ct));
+        return new(cfg.Activa && !ModoPaquetes,cfg.VisitasRequeridas,cfg.Recompensa,t?.Sellos??0,await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null,ct),t?.TotalVisitas??0,historial,await responsivas.DisponibleAsync(ct) && !ModoPaquetes,ModoPaquetes ? 0 : await db.Set<RecompensaFidelidad>().CountAsync(r=>r.UsuarioId==usuario && r.EntregadaEnUtc==null && r.HabilitadaEnReservaId!=null,ct));
     }
     private Task<ConfiguracionFidelidad> Config(CancellationToken ct)=>db.Set<ConfiguracionFidelidad>().SingleAsync(ct);
     private async Task Autorizar(Guid actor,bool recepcion,CancellationToken ct)
