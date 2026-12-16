@@ -7,9 +7,20 @@
  *   tableta   768–1023  → header sin navegación central (menú lateral)
  *   escritorio ≥ 1024px → header completo / sidebar del panel
  */
+/* Respaldo de Montserrat (Arial ajustada a sus medidas) mientras carga la fuente de Google:
+   el texto ocupa casi lo mismo y no «salta» al cambiar de fuente. */
+@font-face {
+  font-family: 'Montserrat Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans');
+  ascent-override: 85.79%;
+  descent-override: 22.25%;
+  line-gap-override: 0%;
+  size-adjust: 112.83%;
+}
+
 :root {
   /* Tipografía */
-  --font-sans: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Montserrat', 'Montserrat Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Base */
   --color-black: #000000;
