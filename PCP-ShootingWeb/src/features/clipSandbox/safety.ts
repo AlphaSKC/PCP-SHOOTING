@@ -52,7 +52,7 @@ export function threeDsUrl(value: string): string | null {
 
 /** La CSP se recibe con el documento, no al cambiar de ruta con React Router. */
 export function checkoutDocumentAllowsClip(documentUrl: string): boolean {
-  try { return /^\/(?:reservar\/confirmacion|tienda\/pedido)\/[^/]+\/?$/.test(new URL(documentUrl).pathname); }
+  try { return /^\/(?:reservar\/confirmacion|tienda\/pedido|eventos\/inscripcion|membresias\/contratacion)\/[^/]+\/?$/.test(new URL(documentUrl).pathname); }
   catch { return false; }
 }
 

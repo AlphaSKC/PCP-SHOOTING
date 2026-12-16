@@ -96,7 +96,7 @@ function PackagesBody({ data, holder, onChanged }: { data: Extract<Loaded, { kin
   return (
     <div className={styles.loyaltyStack}>
       <PackageStampsView b={me} holder={holder} rewards={myRewards} />
-      {myRewards && <RewardsPanel rewards={myRewards} holder={{ name: holder ?? 'Titular', kind: 'Adulto', birth: myBirth }} onChanged={onChanged} />}
+      {myRewards && <RewardsPanel rewards={myRewards} holder={{ name: holder ?? 'Titular', kind: 'Adulto', birth: myBirth }} redeemEnabled={me.redeemEnabled !== false} onChanged={onChanged} />}
       {minors.length > 0 && (
         <div className={styles.loyaltyMinors}>
           <h3 className={styles.subTitle}>Tarjetas de mis menores</h3>
@@ -111,7 +111,7 @@ function PackagesBody({ data, holder, onChanged }: { data: Extract<Loaded, { kin
               </summary>
               <PackageStampsView b={stamps} holder={person.name} rewards={rewards} />
               {rewards && (
-                <RewardsPanel rewards={rewards} holder={{ name: person.name, kind: 'Menor', birth: person.birth, tutorBirth: myBirth }} onChanged={onChanged} />
+                <RewardsPanel rewards={rewards} holder={{ name: person.name, kind: 'Menor', birth: person.birth, tutorBirth: myBirth }} redeemEnabled={stamps.redeemEnabled !== false} onChanged={onChanged} />
               )}
             </details>
           ))}

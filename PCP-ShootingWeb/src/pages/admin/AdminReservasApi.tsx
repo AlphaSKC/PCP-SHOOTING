@@ -22,10 +22,10 @@ import { IconPlus } from '@/components/icons/icons';
 import { QrScanner } from '@/features/admin/QrScanner';
 import { ATTENDANCE_BADGE, readArrivalQr } from '@/features/llegadas/api';
 import { ArrivalPanel } from '@/features/llegadas/ArrivalPanel';
+import { AdminReservationWaivers } from '@/features/responsivas/AdminReservationWaivers';
 import { listTutorMinors, formatNumber, type Person } from '@/features/clientes/api';
 import { BeneficiaryPicker, lockedName } from '@/features/reservas/components/BeneficiaryPicker';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { getClientEmail } from '@/features/admin/clientesApi';
 import { money, when } from '@/features/admin/format';
 import { DAY_NAMES, getConfig, todayInClub, type OperatingConfig } from '@/features/admin/operacionApi';
 import {
@@ -484,6 +484,8 @@ export default function AdminReservasApi() {
   // Recordatorio por WhatsApp (F10/F20): plantilla guardada en Configuración, legible por Recepción y Administrador.
   const { user: staff } = useAuth();
   const reminder = useWhatsAppTemplates(staff?.role === 'admin').reminder;
+  /** Al revisar una responsiva se vuelve a consultar la llegada (R06.3 decide si ya puede llegar). */
+  const [waiverTick, setWaiverTick] = useState(0);
   // Enlace desde la ficha del cliente: ?fecha=AAAA-MM-DD&reserva=<id>
   const [params] = useSearchParams();
   const linkedDate = params.get('fecha');
@@ -545,23 +547,8 @@ export default function AdminReservasApi() {
   const visible = useMemo(() => list.filter((r) => filter === 'todas' || r.state === filter), [list, filter]);
   const active = list.filter((r) => r.state !== 'Vencida');
 
-  // Correo del cliente: de la reserva si la API ya lo envía (`correoCliente`); si no, el Administrador lo lee del historial.
-  const isAdmin = staff?.role === 'admin';
-  const [emails, setEmails] = useState<Record<string, string | null>>({});
-  useEffect(() => {
-    if (!isAdmin) return;
-    const ids = [...new Set([...list, ...(selected ? [selected] : [])].filter((r) => r.clientEmail === undefined).map((r) => r.clientId))];
-    if (ids.length === 0) return;
-    let alive = true;
-    void Promise.all(ids.map(async (id) => [id, await getClientEmail(id)] as const)).then((pairs) => {
-      if (alive) setEmails((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [isAdmin, list, selected]);
-  /** undefined = no disponible para este rol (pendiente en la API). */
-  const emailOf = (r: AdminReservation): string | null | undefined => (r.clientEmail !== undefined ? r.clientEmail : emails[r.clientId]);
+  // Correo del titular: `correoCliente` de la reserva (15 dic; Administrador y Recepción). null = sin correo.
+  const emailOf = (r: AdminReservation): string | null | undefined => r.clientEmail;
 
   async function open(id: string) {
     setCounter(false);
@@ -758,8 +745,6 @@ export default function AdminReservasApi() {
                       </p>
                     ) : emailOf(selected) === null ? (
                       <p className={shared.muted}>Sin correo registrado</p>
-                    ) : !isAdmin && selected.clientEmail === undefined ? (
-                      <p className={shared.muted}>Correo: pendiente (la API aún no lo envía a Recepción)</p>
                     ) : null}
                   </div>
                   <div className={shared.box}>
@@ -787,7 +772,11 @@ export default function AdminReservasApi() {
                     <FormAlert inline>Pendiente de pago: vence a las {clubTime(selected.payDeadlineUtc)}. El cliente la paga con tarjeta (Clip) desde «Mis reservas» en su cuenta; el personal no captura tarjetas.</FormAlert>
                   )}
                   <p className={shared.muted}>Creada {when(selected.createdUtc)}.</p>
+                  {selected.state === 'Pagada' && (
+                    <AdminReservationWaivers reservationId={selected.id} isAdmin={staff?.role === 'admin'} onChanged={() => setWaiverTick((n) => n + 1)} />
+                  )}
                   <ArrivalPanel
+                    key={`${selected.id}-${waiverTick}`}
                     reservationId={selected.id}
                     qr={scannedQr?.id === selected.id ? scannedQr.qr : null}
                     onChanged={() => void load()}

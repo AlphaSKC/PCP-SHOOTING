@@ -5,13 +5,14 @@ import { ButtonAnchor, ButtonLink, EmptyState, PageHero, Photo } from '@/compone
 import { IconArrowLeft, IconCalendar, IconPin } from '@/components/icons/icons';
 import { Markdown } from '@/features/blog/Markdown';
 import { eventWhen, getPublicEvent } from '@/features/eventos/eventosApi';
+import { EventSignup } from '@/features/eventos/EventSignup';
 import { useAsync } from '@/features/reservas/useAsync';
 import { LoadingScreen } from '@/pages/LoadingScreen';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import read from '../blog/BlogPostPage.module.css';
 import styles from './EventoPage.module.css';
 
-/** Detalle de un evento informativo (GET /api/eventos/{slug}). Sin inscripción en línea (OQ-04). */
+/** Detalle de un evento (GET /api/eventos/{slug}). Eventos V1: si tiene venta configurada, inscripción con pago; si no, contacto. */
 export default function EventoPage() {
   const { slug = '' } = useParams();
   const { data: event, loading, error } = useAsync(() => getPublicEvent(slug), [slug]);
@@ -69,17 +70,23 @@ export default function EventoPage() {
           <Markdown className={read.body}>{event.markdown}</Markdown>
 
           {!finished && (
-            <>
-              <p className={styles.note}>La inscripción en línea aún no está disponible. Escríbenos para apartar tu lugar o resolver dudas.</p>
-              <div className={styles.actions}>
-                <ButtonAnchor href={club.whatsappHref} target="_blank" rel="noreferrer" size="lg">
-                  Preguntar por WhatsApp
-                </ButtonAnchor>
-                <ButtonLink to="/contacto" variant="secondary" size="lg">
-                  Contacto
-                </ButtonLink>
-              </div>
-            </>
+            <EventSignup
+              eventId={event.id}
+              slug={event.slug}
+              fallback={
+                <>
+                  <p className={styles.note}>La inscripción en línea aún no está disponible para este evento. Escríbenos para apartar tu lugar o resolver dudas.</p>
+                  <div className={styles.actions}>
+                    <ButtonAnchor href={club.whatsappHref} target="_blank" rel="noreferrer" size="lg">
+                      Preguntar por WhatsApp
+                    </ButtonAnchor>
+                    <ButtonLink to="/contacto" variant="secondary" size="lg">
+                      Contacto
+                    </ButtonLink>
+                  </div>
+                </>
+              }
+            />
           )}
         </article>
       </div>

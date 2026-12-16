@@ -43,6 +43,7 @@ export function RewardsPanel({
   staff,
   onChanged,
   readOnly = false,
+  redeemEnabled = true,
 }: {
   rewards: Reward[];
   holder: RewardHolder;
@@ -50,6 +51,8 @@ export function RewardsPanel({
   onChanged: () => void;
   /** Solo consulta: sin «Canjear». */
   readOnly?: boolean;
+  /** 15 dic: `canjesHabilitados` del servidor; false = canje pausado (se ocultan los botones). */
+  redeemEnabled?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [done, setDone] = useState<ApiReservation | null>(null);
@@ -66,6 +69,7 @@ export function RewardsPanel({
         <IconStar size={18} aria-hidden="true" /> {pending.length > 0 ? `Premios disponibles (${pending.length})` : 'Premios'}
       </h4>
       {done && <RedeemDone reservation={done} staff={staff} onClose={() => setDone(null)} />}
+      {pending.length > 0 && !redeemEnabled && !readOnly && <p className={styles.muted}>El canje de premios está pausado por el club por ahora. Tus premios se conservan.</p>}
       {pending.length > 0 && (
         <ul className={styles.list}>
           {pendingPaged.rows.map((r) => (
@@ -77,7 +81,7 @@ export function RewardsPanel({
                     Ganado el {stampDay(r.generatedUtc)} con {r.required} sellos{r.test ? ' · prueba (Sandbox)' : ''}
                   </span>
                 </span>
-                {!readOnly && open !== r.id && (
+                {!readOnly && redeemEnabled && open !== r.id && (
                   <Button onClick={() => setOpen(r.id)}>
                     Canjear
                   </Button>

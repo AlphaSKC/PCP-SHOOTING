@@ -82,6 +82,7 @@ type Options = { query?: Query; body?: unknown; signal?: AbortSignal; auth?: boo
 const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['PUT', /^\/api\/perfiles\/yo$/, false], // sincroniza el perfil al iniciar sesión
   ['*', /^\/api\/apartados/, false], // apartado de líneas: el asistente de reserva muestra su contador
+  ['POST', /^\/api\/administracion\/eventos\/[^/]+\/imagen$/, false], // imagen del evento: la pantalla da su propio aviso (ruta solicitada)
   ['POST', /^\/api\/administracion\/galeria\/albums\/[^/]+\/fotos$/, false], // ficha previa a la subida de la foto
   ['POST', /^\/api\/pedidos\/[^/]+\/pagos$/, false], // va seguido de la confirmación del pago
   ['POST', /^\/api\/pagos\/[^/]+\/confirmacion$/, 'Pago registrado.'],

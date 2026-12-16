@@ -11,6 +11,9 @@ import { MyFoodOrdersSection } from './MyFoodOrdersSection';
 import { MyLoyaltySection } from './MyLoyaltySection';
 import { MyFamilySection } from './MyFamilySection';
 import { MyReservationsApi } from './MyReservationsApi';
+import { MyEventsApi } from './MyEventsApi';
+import { MyCartaqApi } from './MyCartaqApi';
+import { MyPendingWaivers } from '@/features/responsivas/MyPendingWaivers';
 import { DATA_SOURCE } from '@/lib/api';
 import { PasswordForm, PersonalDataForm } from './ProfileForms';
 import { ProfileSection } from './ProfileSection';
@@ -23,6 +26,7 @@ const NAV = [
   ...(DATA_SOURCE === 'api' ? [{ hash: '#fidelidad', label: 'Mi tarjeta PCP' }, { hash: '#familia', label: 'Mi número y familia' }] : []),
   { hash: '#membresia', label: 'Membresía' },
   { hash: '#eventos', label: 'Mis eventos' },
+  ...(DATA_SOURCE === 'api' ? [{ hash: '#cartaq', label: 'Solicitudes CARTAQ' }] : []),
   { hash: '#pedidos', label: 'Pedidos de la tienda' },
   // Solo con la API (en demo no hay pedidos de alimentos en el perfil).
   ...(DATA_SOURCE === 'api' ? [{ hash: '#alimentos', label: 'Pedidos de alimentos' }] : []),
@@ -136,7 +140,8 @@ export default function PerfilPage() {
               <h2 id="carta-titulo" className={styles.sectionTitle}>
                 Carta responsiva
               </h2>
-              <p className={styles.muted}>Pendiente: la firma de la carta responsiva en línea llegará pronto. Por ahora se firma en el club.</p>
+              <p className={styles.muted}>Antes de llegar, cada adulto firma la suya y tú firmas por tus menores. Recepción revisa cada firma.</p>
+              <MyPendingWaivers />
             </section>
           ) : (
             <section id="carta" className={cx(styles.card, styles.waiver)} aria-labelledby="carta-titulo">
@@ -188,9 +193,14 @@ export default function PerfilPage() {
 
           <div className={styles.list}>
             {DATA_SOURCE === 'api' ? (
-              <ProfileSection id="eventos" title="Mis eventos" className={styles.events}>
-                <p className={styles.muted}>Pendiente: las inscripciones a eventos en línea llegarán pronto.</p>
-              </ProfileSection>
+              <>
+                <ProfileSection id="eventos" title="Mis eventos" className={styles.events}>
+                  <MyEventsApi />
+                </ProfileSection>
+                <ProfileSection id="cartaq" title="Membresía CARTAQ" className={styles.events}>
+                  <MyCartaqApi />
+                </ProfileSection>
+              </>
             ) : (
               <ProfileSection
                 id="eventos"
@@ -223,7 +233,7 @@ export default function PerfilPage() {
 
             {DATA_SOURCE === 'api' ? (
               <ProfileSection id="carta-movil" title="Carta responsiva" mobileOnly>
-                <p className={styles.muted}>Pendiente: por ahora se firma en el club.</p>
+                <MyPendingWaivers />
               </ProfileSection>
             ) : (
               <ProfileSection

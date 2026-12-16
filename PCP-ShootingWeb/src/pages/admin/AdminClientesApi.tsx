@@ -440,6 +440,12 @@ export default function AdminClientesApi() {
                     <>
                       <div className={styles.subsection}>
                         <h3 className={styles.subTitle}>Membresía CARTAQ</h3>
+                        {selected.number && (
+                          <p className={styles.muted}>
+                            Solicitudes, revisión de documentos y pago en línea (CARTAQ V1):{' '}
+                            <Link to={`/admin/socios?matricula=${selected.number}`}>abrir en Socios CARTAQ</Link>. Lo de abajo es el registro anterior con pagos de la tienda.
+                          </p>
+                        )}
                         {membership ? (
                           <p>
                             <StatusBadge status="activo" /> Vigente hasta el <strong>{shortDayYear(lastDay(membership.untilExclusive))}</strong>

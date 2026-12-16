@@ -47,6 +47,8 @@ import { cx } from '@/lib/format';
 import shared from './AdminShared.module.css';
 import styles from './AdminConfigPage.module.css';
 import { confirmDialog } from '@/lib/confirm';
+import { AdminWaiverDocs } from '@/features/responsivas/AdminWaiverDocs';
+import { AdminCartaqRecharge } from '@/features/cartaq/AdminCartaqRecharge';
 
 type Msg = { tone: 'error' | 'success'; text: string } | null;
 const errorText = (e: unknown, fallback: string) =>
@@ -728,6 +730,10 @@ export default function AdminConfigApi() {
             </Section>
 
             <TemplatesSection />
+
+            <AdminWaiverDocs />
+
+            <AdminCartaqRecharge />
 
             <LoyaltyProgramSection />
           </div>
