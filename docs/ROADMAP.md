@@ -2,6 +2,8 @@
 
 Última actualización: **16 de diciembre de 2026**.
 
+**B03 · Facturación fuera de V1.** Kevin descartó el módulo de solicitud de factura por ahora. Su incorporación se evaluará como adicional si el club la solicita y aprueba la cotización. El equipo continúa con B05, avisos.
+
 **B04 · Historial y reporte CARTAQ implementados.** La cuenta consulta altas y renovaciones V1 junto con sus membresías anteriores. El reporte administrativo JSON/CSV distingue origen, beneficiario, entorno y vínculo con el pago, y agrega solo cobros V1 confirmados en totales separados para Production y Sandbox. Pendiente integración con Thiago. El CSV comercial de eventos se pospone. B03 queda en pausa hasta que Kevin y Thiago confirmen su alcance comercial. [Contrato](REPORTES-CARTAQ.md).
 
 **B02 · Registro y revisión de equipo propio CARTAQ implementados en backend.** Recepción y Administración registran equipo por beneficiario y dejan evidencia de la revisión en cada visita. Si hay equipo declarado, una revisión pendiente o rechazada bloquea la llegada manual o por QR. Pendientes aplicar `20261217032853_EquipoPropioCartaq` e integrar el [contrato](EQUIPO-PROPIO-CARTAQ.md) con Thiago. El siguiente bloque propuesto es B03.
@@ -139,7 +141,7 @@ Los IDs R01–R08 son estables para usarlos en mensajes y tareas. No son los nú
 | R04 | Reservaciones web y de mostrador | **Parcial - R04.1 y R04.2 terminados en backend; integracion de `/admin/reservas` pendiente** | R04.2 agrega mostrador y consultas administrativas; migracion aplicada en Supabase. Confirmacion y ocupacion pagada dependen de R05. El wizard `/reservar` esta conectado a R04.1. **Frontend (24 nov):** `/admin/reservas` conectado a R04.2 (lista, mapa, detalle y mostrador); ver F18/F19. |
 | R05 | Mercado Pago en entorno de pruebas | **En curso — checkout, webhook y conciliación manual/programada implementados** | Progreso persistente, lotes y reintentos; tarea deshabilitada por defecto. Migración de conciliación aplicada en Supabase el 24 nov. Pendientes credenciales, HTTPS, frontend y sandbox. Ver [MERCADO-PAGO.md](MERCADO-PAGO.md). |
 | R06 | Responsivas, llegadas y ausencias | **R06.1/R06.2 y base R06.3 implementados en backend, 15 dic** | [Llegadas](LLEGADAS.md) y [responsivas](RESPONSIVAS-BASE.md): firma por adulto/tutor y revisión reales conectadas a admisión. Texto oficial/retención pendientes del cliente; demos no habilitan llegada. Publicar API e integrar pantallas por Thiago. |
-| R07 | Avisos y solicitud de factura | **Pendiente** | R05/R06, correo correcto, proveedor de correo/WhatsApp y datos fiscales acordados. QR en perfil y avisos. Captura fiscal para facturación del club, sin emitir CFDI automáticamente. |
+| R07 | Avisos operativos | **Pendiente** | R05/R06, correo remitente y proveedor de envío. La solicitud de factura queda fuera de V1 según B03. |
 | R08 | Historial y reportes de reservas | **Terminado en backend, 2 dic; por publicar e integrar** | [Contrato](REPORTES-RESERVAS.md): historial con asistencia/última visita (R06.1), reporte con filtro y campos de asistencia, indicadores globales y CSV ampliado. Sin migración ni frontend. Admisión real sigue condicionada a responsivas R06.3; consultar reportes no la habilita. |
 
 R03.2 ya crea apartados reales y libera su capacidad lógica al vencer, sin esperar a borrar registros. **Todavía no existen reservas confirmadas ni integración de pagos en ese flujo**. Eso corresponde a R04/R05.
@@ -218,7 +220,7 @@ Estas reglas se recopilaron del cuestionario del cliente y las aclaraciones del 
 | Responsivas | Texto oficial aprobado y conservación. Firma por adulto/tutor, revisión y privacidad ya implementadas en la base R06.3. | R06 |
 | Correo de avisos | El recibido tiene dos arrobas: confirmar dirección correcta y configurar el envío. | R07 |
 | WhatsApp | Proveedor, acceso, plantillas y automatización acordada; el número de contacto no basta para enviar mensajes automáticamente. | R07 |
-| Facturación | Datos fiscales que capturará el sitio y procedimiento de entrega al club. Sin CFDI automático. | R07 |
+| Facturación | Fuera de V1. Sujeta a solicitud del club y cotización adicional. | B03 |
 | Alimentos | Confirmar pago en línea o en el club y completar el flujo específico de preparación/entrega. | Pedidos de alimentos |
 | CARTAQ | Planes, precios, beneficios, vigencia y condiciones de renovación/cancelación. | Membresías y tarifas R02 |
 | Contenido real | Imágenes, textos, precios y datos del negocio definitivos. | Catálogo, blog, galería y publicación |
