@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## B06 · Faltantes de alimentos
+
+Mostrar `tieneFaltantesAbiertos` en la ficha operativa. Barra puede reportar una partida. Recepción o Administración puede confirmar la reposición o cerrar una orden sin cobrar. El mapeo de estados y el reporte deben incorporar `CerradaPorFaltante`. [Rutas, permisos y distribución de unidades](FALTANTES-ALIMENTOS.md)
+
 ## B05 · Correo de reserva pagada
 
 El backend prepara el correo tras confirmar el pago real. Usa el campo `notifyEmail` de configuración y el enlace existente `/reservar/confirmacion/{id}`. El frontend muestra la confirmación de pago según la API de reservas. La entrega del correo se comprueba por separado en el proveedor. [Contrato y configuración](CORREO-RESERVA-PAGADA.md).

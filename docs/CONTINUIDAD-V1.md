@@ -116,7 +116,7 @@ Los IDs **B01–B07** identifican el orden de trabajo de esta guía. La tabla in
 | **B03** | Solicitud de factura descartada para la V1 por decisión de Kevin. | Se podrá retomar como módulo adicional si el club solicita y aprueba la cotización. |
 | **B04** | Backend de [historial y reporte CARTAQ](REPORTES-CARTAQ.md) implementado. CSV comercial de eventos pospuesto por acuerdo con Kevin. | Historial de la cuenta y reporte administrativo JSON/CSV, con origen y totales V1 separados por entorno. Pendiente integración. |
 | **B05** | Primer aviso implementado y migración aplicada en Supabase. | Pendiente configurar Resend y validar con Thiago el [correo de reserva pagada](CORREO-RESERVA-PAGADA.md). WhatsApp sigue manual. |
-| **B06** | Ampliaciones de alimentos: cobro en línea propio, faltantes después de aceptar, horarios/subcategorías operativas. | Propuesta: conservar cobro al entregar para V1; resolver faltantes por revisión del personal y mantener sustituciones/diferencias de importe fuera de esa versión. No rehacer apartados, merma/reintegro, Barra o reportes ya terminados. Concretar horario si se exige restricción; no anunciar soporte que no existe. |
+| **B06** | Backend de [faltantes de alimentos](FALTANTES-ALIMENTOS.md) implementado. | Pendientes la migración y la integración. Se conserva cobro local al entregar. Horarios y cobro en línea quedan como ampliaciones separadas. |
 | **B07 / F06** | Abandonar apartado antes del pago, distinto de cancelar reserva. OQ-01 espera aclaración de Thiago. | Puede quedar vencimiento automático en V1. Si se desarrolla liberación anticipada: solo antes de checkout, sin intento/pago pendiente o ambiguo. Pagada se conserva. Aclarar pantallas/estados del botón; no inventar cancelación/reembolso. |
 
 ### Verificación e integración de B01
@@ -146,7 +146,7 @@ Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip 
 
 ## 6. Alcance propuesto y lo que no debe colarse en V1
 
-**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas, tarifa CARTAQ por beneficiario B01, revisión de equipo propio B02, historial y reportes CARTAQ B04 y el primer aviso por correo B05. B03 queda fuera de V1. B06/B07 requieren concretar su alcance.
+**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas, B01, B02, B04, el primer aviso por correo B05 y el manejo de faltantes B06. B03 queda fuera de V1. B07 requiere concretar su alcance.
 
 No prometer como entregado: emisión CFDI automática, débito recurrente CARTAQ, recargas vendidas en línea, almacenamiento de documentos sensibles de ingreso, diferencias/saldos/reembolsos de eventos, PDF binario de responsiva, envíos automáticos sin proveedor ni integración o excepciones comerciales aún no implementadas.
 

@@ -145,6 +145,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<OrdenAlimentos>(alimentos);
         modelBuilder.ApplyConfiguration<DetalleOrdenAlimentos>(alimentos);
         modelBuilder.ApplyConfiguration<OperacionOrdenAlimentos>(alimentos);
+        modelBuilder.ApplyConfiguration<FaltanteOrdenAlimentos>(alimentos);
         modelBuilder.Entity<MovimientoInventario>().HasOne<DetalleOrdenAlimentos>().WithMany().HasForeignKey(m=>m.DetalleOrdenAlimentosId);
         modelBuilder.Entity<MovimientoInventario>().HasIndex(m=>m.DetalleOrdenAlimentosId).IsUnique().HasFilter("\"DetalleOrdenAlimentosId\" IS NOT NULL");
         modelBuilder.Entity<FotoProducto>().ToTable("FotosProducto", t => t.HasCheckConstraint("CK_FotoProducto_Orden", "\"Orden\" BETWEEN 0 AND 7"));

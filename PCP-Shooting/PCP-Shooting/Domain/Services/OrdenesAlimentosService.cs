@@ -81,6 +81,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         return Mutar(actor,id,datos,datos.Estado.ToString(),Hash(new{datos.Version,datos.Estado}),async orden=>
         {
             Exigir((int)datos.Estado==(int)orden.Estado+1,409,"El estado debe avanzar de Recibido a EnPreparacion y después a Listo.");
+            if (datos.Estado == EstadoOrdenAlimentos.Listo) SinFaltantesAbiertos(orden);
             await AsegurarApartado(orden,ct);
             orden.Estado=datos.Estado;
             if(datos.Estado==EstadoOrdenAlimentos.EnPreparacion) orden.EnPreparacionEnUtc=Ahora();
@@ -96,6 +97,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         return Mutar(actor,id,datos,"Cobro",Hash(new{datos.Version,datos.Metodo,referencia=datos.Referencia.Trim(),datos.Importe}),async orden=>
         {
             Exigir(orden.Estado==EstadoOrdenAlimentos.Listo && orden.PagoConfirmadoEnUtc is null,409,"El cobro local se registra cuando está Listo y no tiene pago confirmado.");
+            SinFaltantesAbiertos(orden);
             Exigir(datos.Importe==orden.Total,400,"El cobro debe cubrir exactamente el total de la orden.");
             await AsegurarApartado(orden,ct);
             orden.MetodoCobro=datos.Metodo; orden.ReferenciaCobro=datos.Referencia.Trim();
@@ -109,6 +111,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         {
             Exigir(orden.Estado==EstadoOrdenAlimentos.Listo && orden.PagoConfirmadoEnUtc.HasValue && orden.ImporteConfirmado==orden.Total,
                 409,"Para entregar, la orden debe estar Lista y tener el pago completo confirmado.");
+            SinFaltantesAbiertos(orden);
             await AsegurarApartado(orden,ct);
             var ahora=Ahora();
             foreach(var partida in orden.Detalles)
@@ -128,7 +131,7 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         {
             return await tx.EjecutarAsync(async ()=>
             {
-                var perfil=await Autorizar(actor,true,ct,tipo is "EnPreparacion" or "Listo" or "Entrega" or "NoRecogido"); Habilitada(); Id(datos.IdOperacion); Id(datos.Version);
+                var perfil=await Autorizar(actor,true,ct,tipo is "EnPreparacion" or "Listo" or "Entrega" or "NoRecogido" or "ReportarFaltante"); Habilitada(); Id(datos.IdOperacion); Id(datos.Version);
                 var anterior=await db.Set<OperacionOrdenAlimentos>().AsNoTracking().SingleOrDefaultAsync(o=>o.Id==datos.IdOperacion,ct);
                 if(anterior is not null)
                     Exigir(anterior.OrdenId==id && anterior.ActorId==actor && anterior.Tipo==tipo && anterior.SolicitudHash==hash,409,"El IdOperacion corresponde a otra operación.");
@@ -144,7 +147,114 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         catch(DbUpdateConcurrencyException) { throw new OperacionException(409,"La orden cambió; recarga antes de continuar."); }
     }
 
-    private IQueryable<OrdenAlimentos> Consulta()=>db.Set<OrdenAlimentos>().Include(o=>o.Detalles);
+    private IQueryable<OrdenAlimentos> Consulta()=>db.Set<OrdenAlimentos>().Include(o=>o.Detalles).Include(o=>o.Faltantes).AsSplitQuery();
+
+    public Task<OrdenAlimentosConsulta> ReportarFaltanteAsync(Guid actor, Guid id, ReportarFaltanteAlimentos datos, CancellationToken ct)
+    {
+        Validar(datos); Id(datos.DetalleId);
+        var motivo = MotivoValido(datos.Motivo);
+        return Mutar(actor, id, datos, "ReportarFaltante", Hash(new { datos.Version, datos.DetalleId, datos.Cantidad, motivo }), orden =>
+        {
+            Exigir(OrdenAbierta(orden), 409, "Solo se permite reportar faltantes en órdenes abiertas.");
+            var detalle = orden.Detalles.SingleOrDefault(d => d.Id == datos.DetalleId);
+            Exigir(detalle is not null && datos.Cantidad <= detalle.Cantidad, 400, "La partida o cantidad faltante no corresponde a esta orden.");
+            Exigir(!orden.Faltantes.Any(f => f.DetalleId == datos.DetalleId && f.ResueltoEnUtc is null), 409, "La partida ya tiene un faltante abierto.");
+            db.Add(new FaltanteOrdenAlimentos
+            {
+                Id = datos.IdOperacion, OrdenId = id, DetalleId = datos.DetalleId, Cantidad = datos.Cantidad,
+                ReportadoPorId = actor, ReportadoEnUtc = Ahora(), Motivo = motivo
+            });
+            return Task.CompletedTask;
+        }, ct);
+    }
+
+    public Task<OrdenAlimentosConsulta> ResolverFaltanteAsync(Guid actor, Guid id, Guid faltanteId, ResolverFaltanteAlimentos datos, CancellationToken ct)
+    {
+        Validar(datos); Id(faltanteId);
+        var motivo = MotivoValido(datos.Motivo);
+        return Mutar(actor, id, datos, "ResolverFaltante", Hash(new { datos.Version, faltanteId, motivo }), async orden =>
+        {
+            Exigir(OrdenAbierta(orden), 409, "Solo se permite resolver faltantes en órdenes abiertas.");
+            var faltante = orden.Faltantes.SingleOrDefault(f => f.Id == faltanteId)
+                ?? throw new OperacionException(404, "Faltante inexistente en esta orden.");
+            Exigir(faltante.ResueltoEnUtc is null, 409, "El faltante ya fue resuelto.");
+            var detalle = orden.Detalles.Single(d => d.Id == faltante.DetalleId);
+            Exigir(await Stock(detalle.ProductoId, ct, orden.Id) >= detalle.Cantidad, 409, "La reposición todavía no cubre la partida.");
+            detalle.CantidadApartada = detalle.Cantidad;
+            Resolver(faltante, actor, Ahora(), motivo, false);
+        }, ct);
+    }
+
+    public Task<OrdenAlimentosConsulta> CerrarPorFaltanteAsync(Guid actor, Guid id, CerrarPorFaltanteAlimentos datos, CancellationToken ct)
+    {
+        Validar(datos);
+        var motivo = MotivoValido(datos.Motivo);
+        Exigir(datos.Partidas.All(p => p is not null && p.DetalleId != Guid.Empty && p.CantidadMerma is >= 0 and <= 100
+            && p.CantidadReintegrada is >= 0 and <= 100 && p.CantidadSinExistencia is >= 0 and <= 100), 400, "Indica cantidades válidas para cada partida.");
+        var partidas = datos.Partidas.OrderBy(p => p.DetalleId).ToArray();
+        Exigir(partidas.Select(p => p.DetalleId).Distinct().Count() == partidas.Length, 400, "No repitas partidas.");
+        return Mutar(actor, id, datos, "CierrePorFaltante", Hash(new { datos.Version, motivo, partidas }), async orden =>
+        {
+            Exigir(OrdenAbierta(orden) && orden.PagoConfirmadoEnUtc is null && orden.ImporteConfirmado == 0,
+                409, "Solo se cierra por faltante una orden abierta sin cobro confirmado.");
+            var abiertos = orden.Faltantes.Where(f => f.ResueltoEnUtc is null).ToArray();
+            Exigir(abiertos.Length > 0, 409, "Reporta el faltante antes de cerrar la orden.");
+            Exigir(partidas.Length == orden.Detalles.Count && orden.Detalles.All(d => partidas.Any(p => p.DetalleId == d.Id
+                && p.CantidadMerma + p.CantidadReintegrada + p.CantidadSinExistencia == d.Cantidad)), 400,
+                "Incluye todas las partidas y distribuye exactamente cada cantidad.");
+            var detallesConFaltantes = abiertos.Select(f => f.DetalleId).ToHashSet();
+            Exigir(partidas.Any(p => detallesConFaltantes.Contains(p.DetalleId) && p.CantidadMerma + p.CantidadSinExistencia > 0),
+                409, "Si se recuperaron todas las unidades reportadas, resuelve los faltantes para continuar.");
+            foreach (var p in partidas)
+            {
+                var d = orden.Detalles.Single(d => d.Id == p.DetalleId);
+                var stock = Math.Max(0, await Stock(d.ProductoId, ct, orden.Id));
+                Exigir(p.CantidadSinExistencia == Math.Max(0, d.Cantidad - stock), 409,
+                    "La cantidad sin existencia debe coincidir con el faltante registrado en inventario; no se cerró la orden.");
+            }
+            var ahora = Ahora();
+            foreach (var p in partidas)
+                LiberarPartida(orden.Detalles.Single(d => d.Id == p.DetalleId), p.CantidadMerma, p.CantidadReintegrada,
+                    p.CantidadSinExistencia, ahora, $"Merma por cierre de orden con faltante {orden.Id}");
+            foreach (var faltante in abiertos) Resolver(faltante, actor, ahora, motivo, true);
+            orden.Estado = EstadoOrdenAlimentos.CerradaPorFaltante;
+            orden.CerradaPorFaltanteEnUtc = ahora;
+            orden.ResueltoPorId = actor;
+            orden.MotivoCierreFaltante = motivo;
+        }, ct);
+    }
+
+    private static bool OrdenAbierta(OrdenAlimentos orden) =>
+        orden.Estado is EstadoOrdenAlimentos.Recibido or EstadoOrdenAlimentos.EnPreparacion or EstadoOrdenAlimentos.Listo;
+
+    private static void SinFaltantesAbiertos(OrdenAlimentos orden) =>
+        Exigir(!orden.Faltantes.Any(f => f.ResueltoEnUtc is null), 409, "La orden tiene faltantes abiertos.");
+
+    private static string MotivoValido(string motivo)
+    {
+        Exigir(!string.IsNullOrWhiteSpace(motivo), 400, "Indica el motivo.");
+        return motivo.Trim();
+    }
+
+    private static void Resolver(FaltanteOrdenAlimentos faltante, Guid actor, DateTime ahora, string motivo, bool cerradoConOrden)
+    {
+        faltante.ResueltoEnUtc = ahora;
+        faltante.ResueltoPorId = actor;
+        faltante.MotivoResolucion = motivo;
+        faltante.CerradoConOrden = cerradoConOrden;
+    }
+
+    private void LiberarPartida(DetalleOrdenAlimentos detalle, int merma, int reintegrada, int sinExistencia, DateTime ahora, string motivo)
+    {
+        detalle.CantidadApartada = 0;
+        detalle.CantidadMerma = merma;
+        detalle.CantidadReintegrada = reintegrada;
+        detalle.CantidadSinExistencia = sinExistencia;
+        if (merma > 0)
+            db.Add(new MovimientoInventario { Id = Guid.NewGuid(), ProductoId = detalle.ProductoId, DetalleOrdenAlimentosId = detalle.Id,
+                Tipo = TipoMovimientoInventario.Salida, VariacionCantidad = -merma, RegistradoEnUtc = ahora, Motivo = motivo });
+    }
+
     public Task<OrdenAlimentosConsulta> ResolverNoRecogidoAsync(Guid actor,Guid id,ResolverNoRecogidoAlimentos datos,CancellationToken ct)
     {
         Validar(datos);
@@ -154,7 +264,8 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
         var hash=Hash(new{datos.Version,motivo=datos.Motivo.Trim(),partidas=datos.Partidas.OrderBy(p=>p.DetalleId).ToArray()});
         return Mutar(actor,id,datos,"NoRecogido",hash,async orden=>
         {
-            Exigir(orden.Estado is EstadoOrdenAlimentos.Recibido or EstadoOrdenAlimentos.EnPreparacion or EstadoOrdenAlimentos.Listo,409,"Solo se resuelven como no recogidas órdenes abiertas.");
+            Exigir(OrdenAbierta(orden),409,"Solo se resuelven como no recogidas órdenes abiertas.");
+            SinFaltantesAbiertos(orden);
             Exigir(datos.Partidas.Count==orden.Detalles.Count && orden.Detalles.All(d=>datos.Partidas.Any(p=>p.DetalleId==d.Id && p.CantidadMerma+p.CantidadReintegrada==d.Cantidad)),400,"Incluye todas las partidas de esta orden y distribuye exactamente cada cantidad entre merma y reintegración.");
             foreach(var p in datos.Partidas.Where(p=>p.CantidadMerma>0))
             {
@@ -163,12 +274,8 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
             }
             var ahora=Ahora();
             foreach(var p in datos.Partidas)
-            {
-                var d=orden.Detalles.Single(d=>d.Id==p.DetalleId);
-                d.CantidadApartada=0;d.CantidadMerma=p.CantidadMerma;d.CantidadReintegrada=p.CantidadReintegrada;
-                if(p.CantidadMerma>0) db.Add(new MovimientoInventario{Id=Guid.NewGuid(),ProductoId=d.ProductoId,DetalleOrdenAlimentosId=d.Id,
-                    Tipo=TipoMovimientoInventario.Salida,VariacionCantidad=-p.CantidadMerma,RegistradoEnUtc=ahora,Motivo=$"Merma por orden no recogida {orden.Id}"});
-            }
+                LiberarPartida(orden.Detalles.Single(d=>d.Id==p.DetalleId), p.CantidadMerma, p.CantidadReintegrada,
+                    0, ahora, $"Merma por orden no recogida {orden.Id}");
             orden.Estado=EstadoOrdenAlimentos.NoRecogido;orden.NoRecogidoEnUtc=ahora;orden.ResueltoPorId=actor;orden.MotivoNoRecogido=datos.Motivo.Trim();
         },ct);
     }
@@ -196,6 +303,10 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     private static OrdenAlimentosConsulta Dto(OrdenAlimentos o,bool operativa=false,bool ocultarReferencia=false)=>new(o.Id,o.ClienteId,o.EsMostrador,o.NombreRecogida,o.Notas,o.Estado.ToString(),o.Total,
         o.PagoConfirmadoEnUtc.HasValue?"Confirmado":"Pendiente",o.ImporteConfirmado,o.MetodoCobro,ocultarReferencia?null:o.ReferenciaCobro,o.CreadaEnUtc,o.ActualizadaEnUtc,
         o.EnPreparacionEnUtc,o.ListaEnUtc,o.PagoConfirmadoEnUtc,o.EntregadaEnUtc,o.Version,
-        o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario,d.CantidadApartada,d.CantidadMerma,d.CantidadReintegrada)).ToArray(),
-        o.NoRecogidoEnUtc,operativa?o.ResueltoPorId:null,operativa?o.MotivoNoRecogido:null);
+        o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario,d.CantidadApartada,d.CantidadMerma,d.CantidadReintegrada,d.CantidadSinExistencia)).ToArray(),
+        o.NoRecogidoEnUtc,operativa?o.ResueltoPorId:null,operativa?o.MotivoNoRecogido:null,
+        o.Faltantes.Any(f=>f.ResueltoEnUtc is null), operativa ? o.Faltantes.OrderByDescending(f=>f.ReportadoEnUtc).ThenBy(f=>f.Id)
+            .Select(f=>new FaltanteOrdenAlimentosConsulta(f.Id,f.DetalleId,f.Cantidad,f.ReportadoPorId,f.ReportadoEnUtc,f.Motivo,
+                f.ResueltoPorId,f.ResueltoEnUtc,f.MotivoResolucion,f.CerradoConOrden)).ToArray() : null,
+        o.CerradaPorFaltanteEnUtc,operativa?o.MotivoCierreFaltante:null);
 }

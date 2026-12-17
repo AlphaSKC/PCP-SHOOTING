@@ -2,6 +2,8 @@
 
 Última actualización: **16 de diciembre de 2026**.
 
+**B06 · Manejo de faltantes de alimentos implementado en backend.** Barra reporta por partida. Recepción o Administración verifica la reposición o cierra una orden sin cobrar, con destino de cada unidad. El cierre se distingue en el reporte y sale del importe pendiente. Queda aplicar `20261217040925_FaltantesOrdenAlimentos` y validar la integración con Thiago. [Contrato](FALTANTES-ALIMENTOS.md)
+
 **B05 · Correo de reserva pagada implementado en backend.** La confirmación de un pago real encola un aviso al titular, con reintentos mediante Resend. La migración `20261217035047_CorreoReservaPagada` está aplicada en Supabase. Pendientes verificar el remitente, configurar la entrega y probarla durante la integración con Thiago. [Contrato](CORREO-RESERVA-PAGADA.md).
 
 **B03 · Facturación fuera de V1.** Kevin descartó el módulo de solicitud de factura por ahora. Su incorporación se evaluará como adicional si el club la solicita y aprueba la cotización. El equipo continúa con B05, avisos.

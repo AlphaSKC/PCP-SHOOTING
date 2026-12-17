@@ -62,3 +62,7 @@ Exporta todas las partidas filtradas ignorando la página solicitada, hasta **10
 ## Estado y alcance
 
 Sin migración, nuevas claves ni cambios en Azure. A01 permanece desactivado. Pendiente publicar API y conectar el reporte por Thiago, mostrando claramente el origen y las métricas sin duplicar ingresos. El reporte anterior continúa operativo. No se crean órdenes, cobros, entregas ni movimientos reales para esta entrega.
+
+## Cierre por faltante · B06
+
+El reporte admite `estado=CerradaPorFaltante` y `fecha=CierrePorFaltante`. JSON y CSV incluyen `cerradaPorFaltanteEnUtc` y `cantidadSinExistencia` por partida. Las órdenes cerradas por faltante quedan fuera del importe pendiente. Las unidades que ya no figuran en inventario se registran aparte de la merma, que sí genera una salida. [Contrato de faltantes](FALTANTES-ALIMENTOS.md)

@@ -9,7 +9,7 @@ public sealed class FiltroReporteEventos : FiltroFechas
 }
 public sealed record EventoReporte(Guid Id,string Titulo,string Slug,DateTime InicioUtc,DateTime FinUtc,EstadoEvento Estado,int? Cupo=null);
 
-public enum FechaReporteAlimentos { Creacion=0,Cobro=1,Entrega=2,NoRecogido=3 }
+public enum FechaReporteAlimentos { Creacion=0,Cobro=1,Entrega=2,NoRecogido=3,CierrePorFaltante=4 }
 public sealed class FiltroReporteOrdenesAlimentos : FiltroFechas
 {
     public Guid? UsuarioId { get; init; }
@@ -23,7 +23,8 @@ public sealed class FiltroReporteOrdenesAlimentos : FiltroFechas
 public sealed record OrdenAlimentosReporte(Guid Id,Guid OrdenId,Guid? ClienteId,string NombreRecogida,bool EsMostrador,
     Guid ProductoId,string Sku,string NombreProducto,DateTime CreadaEnUtc,EstadoOrdenAlimentos Estado,
     bool Pagada,MetodoCobroAlimentos? MetodoCobro,DateTime? PagoConfirmadoEnUtc,DateTime? EntregadaEnUtc,
-    int Cantidad,decimal PrecioUnitario,decimal Total,DateTime? NoRecogidoEnUtc=null,int CantidadMerma=0,int CantidadReintegrada=0)
+    int Cantidad,decimal PrecioUnitario,decimal Total,DateTime? NoRecogidoEnUtc=null,int CantidadMerma=0,int CantidadReintegrada=0,
+    DateTime? CerradaPorFaltanteEnUtc=null,int CantidadSinExistencia=0)
 {
     public string FolioOrden => "ALI-"+OrdenId.ToString("N")[..8].ToUpperInvariant();
 }

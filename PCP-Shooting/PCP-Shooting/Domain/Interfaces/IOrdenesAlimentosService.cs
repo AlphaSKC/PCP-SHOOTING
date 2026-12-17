@@ -11,4 +11,7 @@ public interface IOrdenesAlimentosService
     Task<OrdenAlimentosConsulta> CobrarAsync(Guid actor,Guid id,RegistrarCobroAlimentos datos,CancellationToken ct);
     Task<OrdenAlimentosConsulta> EntregarAsync(Guid actor,Guid id,MutacionOrdenAlimentos datos,CancellationToken ct);
     Task<OrdenAlimentosConsulta> ResolverNoRecogidoAsync(Guid actor,Guid id,ResolverNoRecogidoAlimentos datos,CancellationToken ct);
+    Task<OrdenAlimentosConsulta> ReportarFaltanteAsync(Guid actor,Guid id,ReportarFaltanteAlimentos datos,CancellationToken ct);
+    Task<OrdenAlimentosConsulta> ResolverFaltanteAsync(Guid actor,Guid id,Guid faltanteId,ResolverFaltanteAlimentos datos,CancellationToken ct);
+    Task<OrdenAlimentosConsulta> CerrarPorFaltanteAsync(Guid actor,Guid id,CerrarPorFaltanteAlimentos datos,CancellationToken ct);
 }

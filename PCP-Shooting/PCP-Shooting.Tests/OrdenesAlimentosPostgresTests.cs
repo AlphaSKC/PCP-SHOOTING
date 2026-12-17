@@ -36,16 +36,18 @@ public sealed class OrdenesAlimentosPostgresTests(PostgresEscriturasFixture fixt
         await using(var db=fixture.CrearContext())
         {
             Assert.Matches("^pcp_test_[a-f0-9]{32}$",await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync());
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosInventario\" DROP COLUMN \"DetalleOrdenAlimentosId\"; DROP TABLE \"OperacionesOrdenAlimentos\",\"DetallesOrdenAlimentos\",\"OrdenesAlimentos\"");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"MovimientosInventario\" DROP COLUMN \"DetalleOrdenAlimentosId\"; DROP TABLE \"FaltantesOrdenAlimentos\",\"OperacionesOrdenAlimentos\",\"DetallesOrdenAlimentos\",\"OrdenesAlimentos\"");
             foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new BaseOrdenesAlimentos().UpOperations,db.Model))
                 await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
             foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new ApartadosInventarioAlimentos().UpOperations,db.Model))
                 await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
             foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new NoRecogidosAlimentos().UpOperations,db.Model))
                 await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
-            Assert.Equal(3,await db.Database.SqlQueryRaw<int>("""
+            foreach(var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new FaltantesOrdenAlimentos().UpOperations,db.Model))
+                await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+            Assert.Equal(4,await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-                WHERE n.nspname=current_schema() AND c.relname IN ('OrdenesAlimentos','DetallesOrdenAlimentos','OperacionesOrdenAlimentos')
+                WHERE n.nspname=current_schema() AND c.relname IN ('OrdenesAlimentos','DetallesOrdenAlimentos','OperacionesOrdenAlimentos','FaltantesOrdenAlimentos')
                     AND c.relrowsecurity AND NOT has_table_privilege('anon',c.oid,'SELECT') AND NOT has_table_privilege('authenticated',c.oid,'SELECT')
                 """).SingleAsync());
         }
