@@ -30,6 +30,6 @@ El detalle y listado operativos agregan `tieneFaltantesAbiertos`, `faltantes`, `
 
 Agregar `CerradaPorFaltante` a los mapeos de órdenes y reportes antes de habilitar la acción de cierre en frontend. El [reporte administrativo](REPORTES-ALIMENTOS.md) admite el estado `CerradaPorFaltante` y el tipo de fecha `CierrePorFaltante`. CSV y JSON incluyen la fecha de cierre y la cantidad sin existencia por partida.
 
-La migración `20261217040925_FaltantesOrdenAlimentos` agrega una tabla privada para las incidencias, el estado de cierre y las columnas de resolución. Los registros B06 deben conservarse al planificar una reversión de esquema.
+La migración `20261217040925_FaltantesOrdenAlimentos` está aplicada en Supabase y figura en el historial de EF. Agrega una tabla privada para las incidencias, el estado de cierre y las columnas de resolución. Los registros B06 deben conservarse al planificar una reversión de esquema.
 
 Validación local. Pasaron 87 pruebas de alimentos y rol Barra. EF confirmó el modelo y generó el SQL. Las pruebas de concurrencia y las pruebas opt-in de PostgreSQL quedaron fuera.
