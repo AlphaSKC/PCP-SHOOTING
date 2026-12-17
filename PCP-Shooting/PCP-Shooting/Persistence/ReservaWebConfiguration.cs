@@ -39,6 +39,7 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
     }
     public void Configure(EntityTypeBuilder<ParticipanteReserva> e)
     {
+        e.Property(p => p.PrecioUnitarioCartaq).HasPrecision(12, 2);
         e.Property(p => p.CantidadPaquetes).HasDefaultValue(1);
         e.ToTable(t => t.HasCheckConstraint("CK_Participante_Unidades", "\"CantidadPaquetes\" >= 1"));
         e.HasKey(p => p.Id);

@@ -43,7 +43,7 @@ public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccione
             && reserva.Participantes.Count > 0 && reserva.Participantes.All(p => p.ClientePersonaId.HasValue && p.NumeroCliente != null),
             409, "El pago o las asignaciones no permiten acreditar paquetes.");
         var unidades = UnidadesReserva.Contar(reserva.Participantes.Select(p => p.CantidadPaquetes));
-        Exigir(UnidadesReserva.Importe(reserva.PrecioPorPersona, unidades) == pago.Importe, 409, "Las unidades no coinciden con el pago completo.");
+        Exigir(UnidadesReserva.ImporteCotizado(reserva) == pago.Importe, 409, "Las unidades no coinciden con el pago completo.");
         var ids = reserva.Participantes.Select(p => p.ClientePersonaId!.Value).Distinct().ToArray();
         var personas = await db.Set<ClientePersona>().AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct);
         Exigir(reserva.Participantes.All(p => personas.Any(c => c.Id == p.ClientePersonaId && c.NumeroCliente == p.NumeroCliente

@@ -23,6 +23,8 @@ Las rutas propias no permiten consultar/modificar reservas ajenas por tener rol 
 
 Consultar devuelve las asignaciones actuales sin crearlas. PUT reemplaza el **lote completo** de beneficiarios; no hay altas parciales ni un endpoint para transferir sellos.
 
+En B01 el PUT vuelve a cotizar la reserva y devuelve una nueva `version` y el `total`. Tanto el GET como el PUT incluyen `precioUnitario`, `subtotal` y `aplicaTarifaCartaq` por asignación. Tras un PUT exitoso, enviar la versión y el importe de la cotización que confirmó el comprador al checkout de Clip. [Reglas de tarifa y reintentos](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario).
+
 ```json
 {
   "idOperacion": "UUID-nuevo-para-esta-seleccion",

@@ -3339,6 +3339,10 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasMaxLength(9)
                         .HasColumnType("character varying(9)");
 
+                    b.Property<decimal?>("PrecioUnitarioCartaq")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<Guid>("ReservaId")
                         .HasColumnType("uuid");
 
@@ -3760,6 +3764,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<string>("DescripcionPaquete")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<int?>("EntornoTarifaCartaq")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("EsCanjePremio")
                         .HasColumnType("boolean");

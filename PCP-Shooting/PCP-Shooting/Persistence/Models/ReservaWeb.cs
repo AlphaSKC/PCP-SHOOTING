@@ -14,6 +14,7 @@ public sealed class ReservaWeb
     public Guid CreadoPorId { get; set; }
     public bool EsMostrador { get; set; }
     public bool EsCanjePremio { get; set; }
+    public EntornoClip? EntornoTarifaCartaq { get; set; }
     public PerfilUsuario Usuario { get; set; } = null!;
     public PerfilUsuario CreadoPor { get; set; } = null!;
     public Guid PaqueteId { get; set; }
@@ -75,6 +76,7 @@ public sealed class PagoReserva
 
 public sealed class ParticipanteReserva
 {
+    public decimal? PrecioUnitarioCartaq { get; set; }
     public int CantidadPaquetes { get; set; } = 1;
     public Guid? ClientePersonaId { get; set; }
     public string? NumeroCliente { get; set; }

@@ -107,11 +107,11 @@ Esta guía necesita su propio commit/push para estar disponible desde casa. No s
 
 ## 4. Trabajo pendiente de desarrollo — proyecto completo
 
-Los siguientes IDs **B01–B07 son nuevos de esta guía**, no reemplazan ni renumeran R/F/OQ. Son una propuesta de orden de continuación, no funcionalidades ya hechas. Revisar alcance con Kevin antes de implementar el bloque elegido; no pedir otra vez definiciones que ya autorizó.
+Los IDs **B01–B07** identifican el orden de trabajo de esta guía. La tabla indica el estado de cada bloque. Acordar con Kevin el alcance de los bloques pendientes y conservar las definiciones ya autorizadas.
 
 | ID | Pendiente real | Propuesta para primera entrega / límites |
 | --- | --- | --- |
-| **B01** | Aplicar automáticamente tarifa CARTAQ a paquetes/reservas por beneficiario. Hoy `PrecioSocioInformativo` no determina el total. | Usar `PrecioSocioCartaq` del paquete para socio con vigencia aplicable; si no hay tarifa, conservar general. Precisar como regla de V1 evaluar vigencia para fecha de actividad. Grupos mixtos requieren cálculo por participante/unidades; nunca aplicar 50% de aire a tiradas. |
+| **B01** | Backend implementado. Pendientes aplicar migración, publicar e integrar el desglose. | La asignación en web y mostrador fija la tarifa por beneficiario y unidades según la fecha local de actividad. [Contrato](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario). |
 | **B02** | Registro de equipo propio CARTAQ y revisión por visita. | Registro básico ligado al beneficiario y comprobación manual de Recepción de correspondencia/equipo y condición de menos de 140 julios indicada por cliente. Proponer campos mínimos/identificador y evidencia de operador/fecha; no venta, medición automática ni habilitación por un dato declarado sin revisión. |
 | **B03** | Solicitud de factura. No hay módulo/API de solicitudes. | Captura de datos fiscales, vínculo a operación pagada, bandeja y seguimiento administrativo; el club emite por fuera. Propuesta de campos a validar: RFC, razón social, CP/régimen/uso fiscal y correo. No implementar emisión CFDI/PAC ni inventar requerimientos fiscales como reglas confirmadas. |
 | **B04** | Unificación de reportes/historiales CARTAQ nuevos y anteriores; ampliación comercial de eventos. | Distinguir origen, beneficiario, entorno y pago. No presentar un pago CARTAQ como pago de tienda ni duplicar ingresos. Eventos ya tiene indicadores/listado; un CSV comercial adicional puede posponerse si se acuerda. |
@@ -119,18 +119,12 @@ Los siguientes IDs **B01–B07 son nuevos de esta guía**, no reemplazan ni renu
 | **B06** | Ampliaciones de alimentos: cobro en línea propio, faltantes después de aceptar, horarios/subcategorías operativas. | Propuesta: conservar cobro al entregar para V1; resolver faltantes por revisión del personal y mantener sustituciones/diferencias de importe fuera de esa versión. No rehacer apartados, merma/reintegro, Barra o reportes ya terminados. Concretar horario si se exige restricción; no anunciar soporte que no existe. |
 | **B07 / F06** | Abandonar apartado antes del pago, distinto de cancelar reserva. OQ-01 espera aclaración de Thiago. | Puede quedar vencimiento automático en V1. Si se desarrolla liberación anticipada: solo antes de checkout, sin intento/pago pendiente o ambiguo. Pagada se conserva. Aclarar pantallas/estados del botón; no inventar cancelación/reembolso. |
 
-### Advertencias de implementación para B01
+### Verificación e integración de B01
 
-No basta con cambiar un precio en la respuesta pública. `ReservaWeb` mantiene hoy precio global y varios cálculos suponen tarifa uniforme. Revisar al menos:
+`20261217031051_TarifaCartaqBeneficiarios` agrega dos campos nulos a reservas y participantes, sin modificar importes existentes. El flujo web y el de mostrador comparten la asignación versionada. Integrar los campos de cotización con Thiago y validar el checkout Sandbox después de publicar la API. Las membresías históricas necesitan una regularización en el entorno correspondiente para aplicar la tarifa.
 
-- `Domain/Services/ReservasWebService.cs`: creación web/mostrador y snapshots.
-- `Domain/Services/BeneficiariosReservaService.cs` y cantidades por participante.
-- `PCP-Shooting/PCP-Shooting/Domain/Services/UnidadesReserva.cs` y comprobaciones de cotización/versiones.
-- `Domain/Services/ClipCheckoutService.cs` y confirmación de importes.
-- `Domain/Services/SellosPaquetesService.cs`: acredita unidades, no dividir un total mixto por tarifa general.
-- Consultas/reportes, canjes gratuitos, menores y aislamiento de membresía Sandbox/Production.
+Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip y sellos pasaron. EF confirmó que el modelo coincide con la migración y generó el SQL para revisión. Tres pruebas de QR devolvieron HTTP 500 también en el código anterior a B01 en esta computadora. Las pruebas de concurrencia y las de PostgreSQL opt-in quedaron fuera.
 
-El contrato nuevo debe conservar precios acordados, impedir cargos con cotización vieja y no recalcular pagos ya confirmados. El diseño de tarifa mixta todavía es desarrollo pendiente, no algo implementado al crear CARTAQ V1.
 
 ## 5. Qué falta para entregar, aunque ya haya código
 
@@ -152,7 +146,7 @@ El contrato nuevo debe conservar precios acordados, impedir cargos con cotizaci�
 
 ## 6. Alcance propuesto y lo que no debe colarse en V1
 
-**Ya autorizado/implementado:** CARTAQ, eventos y base de responsivas con los límites de sus contratos. **Recomendado para continuar:** B01 → B02 → B03 → B04. B05/B06/B07 requieren elegir el alcance concreto; se pueden mantener alternativas manuales/actuales para una primera revisión.
+**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas y tarifa CARTAQ por beneficiario B01. **Recomendado para continuar:** B02 → B03 → B04. B05/B06/B07 requieren elegir el alcance concreto; se pueden mantener alternativas manuales/actuales para una primera revisión.
 
 No prometer como entregado: emisión CFDI automática, débito recurrente CARTAQ, recargas vendidas en línea, almacenamiento de documentos sensibles de ingreso, diferencias/saldos/reembolsos de eventos, PDF binario de responsiva, envíos automáticos sin proveedor ni integración o excepciones comerciales aún no implementadas.
 
@@ -249,7 +243,7 @@ Estamos continuando PCP Shooting desde otra computadora. Lee primero docs/CONTIN
 
 Trabajamos backend ASP.NET Core/.NET 10 con EF Core y Supabase PostgreSQL; Thiago integra React/TypeScript. No rehagas CARTAQ V1, Eventos V1 ni la base de responsivas: ya están implementados. Texto oficial de responsiva y conservación siguen pendientes del cliente; demos no habilitan llegada. Clip es el proveedor elegido; no cambies credenciales, entornos ni hagas cargos reales.
 
-Confirma el estado actual y retoma el plan de backend completo por B01 (tarifa CARTAQ por beneficiario), con el alcance propuesto en la guía. Antes de modificarlo, comprueba reglas y cálculos compartidos de reservas, cantidades, pagos y sellos. Conserva trazabilidad y no cambies pagos ya confirmados. Las pruebas de concurrencia se omiten por mi instrucción. Cada entrega debe actualizar roadmap/contratos y devolver un mensaje de commit en inglés que empiece con FT:. No hagas commit, push, merge ni despliegue automáticamente.
+Confirma el estado actual de B01 (tarifa CARTAQ por beneficiario), su migración e integración. El siguiente bloque recomendado es B02, con el alcance propuesto en la guía. Las pruebas de concurrencia se omiten por mi instrucción. Cada entrega debe actualizar roadmap/contratos y devolver un mensaje de commit en inglés que empiece con FT:. No hagas commit, push, merge ni despliegue automáticamente.
 ```
 
 ## 10. Mantener esta guía útil

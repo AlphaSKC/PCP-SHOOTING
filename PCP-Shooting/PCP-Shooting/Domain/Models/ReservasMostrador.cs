@@ -25,7 +25,8 @@ public sealed record ReservaAdministrativaConsulta(Guid Id, Guid ClienteId, stri
     string? CorreoCliente=null);
 
 public sealed record ParticipanteAdministrativaConsulta(Guid LineaId, int NumeroLinea, string Nombre, DateOnly Nacimiento,
-    string? TutorNombre, DateOnly? TutorNacimiento, Guid? ClientePersonaId=null, string? NumeroCliente=null, int CantidadPaquetes=1);
+    string? TutorNombre, DateOnly? TutorNacimiento, Guid? ClientePersonaId=null, string? NumeroCliente=null, int CantidadPaquetes=1,
+    decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false);
 
 public sealed class FiltroReservasAdministrativas : FiltroPagina
 {

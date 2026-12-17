@@ -1,6 +1,8 @@
 # Roadmap compartido · PCP Shooting
 
-Última actualización: **15 de diciembre de 2026**.
+Última actualización: **16 de diciembre de 2026**.
+
+**B01 · Tarifa CARTAQ por beneficiario implementada en backend.** La asignación de beneficiarios actualiza el total de reservas web y de mostrador según la vigencia personal en la fecha local de la actividad. Se guarda la tarifa aplicada por persona y se exponen precio unitario, subtotal y total. Clip exige el importe y la versión vigentes, y los sellos se acreditan por unidades. La migración `20261217031051_TarifaCartaqBeneficiarios` queda pendiente de aplicar. Thiago puede integrar el desglose siguiendo el [contrato frontend](FRONTEND-CONTRATOS.md#b01--tarifa-cartaq-por-beneficiario). El siguiente bloque propuesto es B02.
 
 **Continuidad desde casa · 15 dic:** [CONTINUIDAD-V1.md](CONTINUIDAD-V1.md) reúne el estado completo y las reglas para retomar, no solo los últimos módulos. Distingue implementado, autorizado, propuesta y dependencia; registra pendientes B01–B07 (beneficios CARTAQ por participante, equipo propio, solicitud de factura, reportes, avisos, ampliaciones de alimentos y F06), orden recomendado, límites de V1, pasos de clon/configuración y mensaje para otro chat. Los IDs B son de esa guía, no reemplazan R/F/OQ. Las propuestas siguientes no se consideran desarrolladas ni aprobadas por el cliente; las filas históricas de este roadmap no deben usarse para rehacer bloques ya terminados.
 

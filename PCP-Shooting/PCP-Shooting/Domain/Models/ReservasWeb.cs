@@ -22,7 +22,8 @@ public sealed class ParticipanteReservaDatos
 [JsonConverter(typeof(JsonStringEnumConverter<EstadoReservaWeb>))]
 public enum EstadoReservaWeb { PendientePago = 0, Vencida = 1, Pagada = 2 }
 public sealed record ParticipanteReservaConsulta(Guid LineaId, string Nombre, DateOnly Nacimiento, string? TutorNombre, DateOnly? TutorNacimiento,
-    int NumeroLinea, string NombreLinea, Guid? ClientePersonaId = null, string? NumeroCliente = null, int CantidadPaquetes = 1);
+    int NumeroLinea, string NombreLinea, Guid? ClientePersonaId = null, string? NumeroCliente = null, int CantidadPaquetes = 1,
+    decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false);
 public sealed record ConsumoReservaConsulta(Guid ProductoId, string Sku, string Nombre, int CantidadPorPersona, int CantidadTotal);
 public sealed record ReservaWebResumen(Guid Id, Guid? ApartadoId, string NombrePaquete, DateTime InicioUtc, DateTime VencePagoEnUtc, decimal Total, EstadoReservaWeb Estado,
     int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, bool EsCanjePremio=false);

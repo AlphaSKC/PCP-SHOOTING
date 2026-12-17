@@ -90,6 +90,8 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     throw new OperacionException(409, "La reserva ya está pagada, venció o cambió de estado.");
                 total = reserva.Total;
                 UnidadesReserva.ValidarCotizacion(reserva, datos.VersionReserva, datos.ImporteEsperado);
+                if (reserva.EntornoTarifaCartaq is EntornoClip entornoTarifa && entornoTarifa != datos.Entorno)
+                    throw new OperacionException(409, "La tarifa CARTAQ pertenece a otro entorno. Confirma de nuevo los beneficiarios.");
                 var pago = reserva.Pagos.SingleOrDefault();
                 var acreditaSellos = sellos is not null && (pago is null || pago.AcreditaSellosPaquetes)
                     && await sellos.ValidarAntesPagoAsync(reserva, options.Value.Environment == EntornoClip.Sandbox, ct);

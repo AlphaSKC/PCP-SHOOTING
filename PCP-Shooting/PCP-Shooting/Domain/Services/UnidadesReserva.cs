@@ -9,6 +9,9 @@ namespace PCP_Shooting.Domain.Services;
 
 internal static class UnidadesReserva
 {
+    public static decimal ImporteCotizado(ReservaWeb reserva) => Importe(
+        reserva.Participantes.Sum(p => Importe(p.PrecioUnitarioCartaq ?? reserva.PrecioPorPersona, p.CantidadPaquetes)), 1);
+
     public static void ValidarCotizacion(ReservaWeb reserva, Guid? version, decimal? importe)
     {
         var requiereConfirmacion = reserva.Participantes.Any(p => p.CantidadPaquetes != 1 || p.ClientePersonaId.HasValue);

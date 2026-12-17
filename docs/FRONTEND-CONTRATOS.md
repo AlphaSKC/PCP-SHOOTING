@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## B01 · Tarifa CARTAQ por beneficiario
+
+Al confirmar beneficiarios, usar `total` y `version` devueltos por el PUT. Cada elemento de `asignaciones` trae `precioUnitario`, `subtotal` y `aplicaTarifaCartaq`. Los detalles web y administrativo devuelven el mismo desglose en `participantes`, junto con `total` y `versionBeneficiarios`. Mostrar el total guardado y bloquear el inicio de checkout hasta que el comprador confirme el importe actualizado. Enviar `importeEsperado` y `versionReserva` al checkout de Clip. Ante un 409 de cotización, recargar el detalle antes de intentar pagar. [Contrato de cantidades, cotización y compatibilidad](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario).
+
 ## R06.3 · base de responsivas · 15 dic 2026
 
 [Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. Cliente debe entregar texto oficial y conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.

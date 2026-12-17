@@ -101,3 +101,13 @@ Verificado: **684 pruebas locales aprobadas**, 90 PostgreSQL omitidas en la suit
 Añadir cantidad en el paso existente de participantes/beneficiarios, tanto web como mostrador; enviar la selección al crear/asignar, esperar confirmación, recargar total/versión y continuar al pago. No duplicar participantes para representar tres paquetes de una persona ni ampliar el tiempo por cantidad. Mostrar unidades y precio por paquete diferenciados de personas y líneas.
 
 Quedan para siguientes bloques: libro individual de sellos con vencimiento de seis meses, crédito desde pago confirmado, premio básico 30 y canje nuevo. El paquete de recompensa, lanzamiento/transición y vigencia de premios requieren sus definiciones antes de habilitar la fidelidad nueva.
+## Tarifa CARTAQ por beneficiario
+
+La creación de reservas web y de mostrador devuelve la cotización inicial con tarifa general. El PUT de beneficiarios vuelve a cotizar todas las unidades con las tarifas que se guardaron al crear la reserva. Para usar la tarifa CARTAQ, el paquete debe tener `precioSocioCartaq` y el titular de las unidades debe contar con una contratación activada o una vigencia histórica regularizada para el entorno de Clip. La fecha local de la actividad debe estar dentro del intervalo de vigencia, con inicio inclusivo y fin exclusivo. La membresía es individual, también para menores.
+
+Ejemplo con una tarifa general de $100 y CARTAQ de $70. Dos unidades de una persona elegible más una unidad de un invitado suman $240 MXN.
+
+- El GET y el PUT de beneficiarios exponen `total` y agregan `precioUnitario`, `subtotal` y `aplicaTarifaCartaq` a cada asignación. Los detalles de reserva web y administración devuelven los mismos campos por participante. `precioPorPersona` sigue identificando la tarifa general y `precioSocioInformativo`, donde se expone, identifica la tarifa CARTAQ del catálogo guardada en la reserva.
+- La asignación devuelve una nueva versión. El checkout de Clip requiere el importe y la versión confirmados para reservas con beneficiarios. Un importe o versión anterior, o un entorno distinto al de la tarifa aplicada, devuelve 409 antes de crear un intento. Un reintento idempotente de asignación devuelve el recibo original. Los recibos previos a B01 pueden devolver campos nuevos nulos.
+- Los cobros con tarifa CARTAQ usan Clip. Mercado Pago conserva el flujo anterior para cotizaciones generales.
+- Los pagos previos se conservan con su importe original y los canjes gratuitos muestran precio y subtotal cero. Los sellos se acreditan por las unidades guardadas.

@@ -121,6 +121,8 @@ public sealed class MercadoPagoService(
         {
             var actual = await db.ReservasWeb.Include(r => r.Participantes).SingleAsync(r => r.Id == reserva.Id, ct);
             UnidadesReserva.ValidarCotizacion(actual, versionReserva, importeEsperado);
+            if (actual.EntornoTarifaCartaq.HasValue)
+                throw new OperacionException(409, "La cotización con tarifa CARTAQ se paga con Clip.");
             var otro = await db.PagosReserva.SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
             var acreditaSellos = sellos is not null && (otro is null || otro.AcreditaSellosPaquetes)
                 && await sellos.ValidarAntesPagoAsync(actual, otro?.EsPrueba ?? config.UsarEntornoPruebas, ct);

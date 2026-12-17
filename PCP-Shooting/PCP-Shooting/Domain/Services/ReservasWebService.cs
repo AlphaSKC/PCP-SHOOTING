@@ -278,7 +278,11 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.PrecioPorPersona, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
             r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteAdministrativaConsulta(p.LineaId,
-                db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio)).SingleOrDefaultAsync(ct);
+                db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
+                p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
+                r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
+                r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
+                p.PrecioUnitarioCartaq.HasValue)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio)).SingleOrDefaultAsync(ct);
         return reserva is null ? null : reserva with { CorreoCliente=await cuentas.ConsultarCorreoAsync(reserva.ClienteId,ct) };
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)
@@ -297,6 +301,9 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                 ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
         r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteReservaConsulta(p.LineaId, p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
-            p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes)).ToArray(),
+            p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
+            r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
+            r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
+            p.PrecioUnitarioCartaq.HasValue)).ToArray(),
         r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio);
 }
