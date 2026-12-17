@@ -110,9 +110,9 @@ public sealed class AdministracionService(PcpShootingDbContext db, IPerfilesServ
             .OrderByDescending(r => r.CreadoEnUtc).ThenBy(r => r.Id)
             .Select(r => new ReservaWebResumen(r.Id, r.ApartadoId, r.NombrePaquete, r.InicioUtc, r.VencePagoEnUtc, r.Total,
                 r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
-                    r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
+                    r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                         ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-                r.Participantes.Count,r.EstadoAsistencia)), new FiltroPagina
+                r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio,r.LiberadoEnUtc)), new FiltroPagina
                 {
                     Pagina = filtro.PaginaReservas, TamanoPagina = filtro.TamanoPagina
                 }, ct);

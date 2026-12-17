@@ -19,6 +19,7 @@ public sealed class ApartadoConfiguration : IEntityTypeConfiguration<Apartado>, 
         {
             tabla.HasCheckConstraint("CK_Apartado_Ocupacion", "\"FinActividadUtc\" > \"InicioUtc\" AND \"FinOcupacionUtc\" >= \"FinActividadUtc\"");
             tabla.HasCheckConstraint("CK_Apartado_Vencimiento", "\"VenceEnUtc\" > \"CreadoEnUtc\"");
+            tabla.HasCheckConstraint("CK_Apartado_Liberacion", "\"LiberadoEnUtc\" IS NULL OR (\"LiberadoEnUtc\" >= \"CreadoEnUtc\" AND \"LiberadoEnUtc\" < \"VenceEnUtc\")");
         });
     }
 

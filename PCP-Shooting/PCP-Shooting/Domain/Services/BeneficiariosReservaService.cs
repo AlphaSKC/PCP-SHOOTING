@@ -53,7 +53,7 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
             Exigir(reserva.VersionBeneficiarios == datos.Version, 409, "La asignación cambió. Recarga la reserva.");
             Exigir(await db.PerfilesUsuario.AnyAsync(p => p.Id == reserva.UsuarioId && p.Activo, ct), 409, "El titular requiere un perfil activo.");
             Exigir(reserva.PagoConfirmadoEnUtc is null && reserva.Pagos.Count == 0 && reserva.EstadoAsistencia == EstadoAsistenciaReserva.Pendiente
-                && reserva.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime && reserva.InicioUtc > reloj.GetUtcNow().UtcDateTime,
+                && reserva.LiberadoEnUtc == null && reserva.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime && reserva.InicioUtc > reloj.GetUtcNow().UtcDateTime,
                 409, "Los beneficiarios solo se pueden asignar antes de iniciar el pago de una reserva vigente.");
             Exigir(reserva.Participantes.Count == datos.Asignaciones.Count && reserva.Participantes.All(p => datos.Asignaciones.Any(a => a.LineaId == p.LineaId)),
                 400, "Asigna un beneficiario a cada participante de la reserva.");

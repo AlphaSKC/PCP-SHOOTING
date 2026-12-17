@@ -57,7 +57,7 @@ public sealed record ReporteReservas(PaginaConsulta<ReservaReporte> Datos,decima
 public sealed record ReservaReporte(Guid Id, Guid UsuarioId, string NombreCliente, string? TelefonoCliente,
     string NombrePaquete, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria, DateTime InicioUtc,
     EstadoReservaWeb Estado, int CantidadParticipantes, decimal Total, DateTime? PagoConfirmadoEnUtc,
-    EstadoAsistenciaReserva EstadoAsistencia,DateTime? AsistenciaRegistradaEnUtc,Guid? AsistenciaRegistradaPorId,bool LlegadaConQr)
+    EstadoAsistenciaReserva EstadoAsistencia,DateTime? AsistenciaRegistradaEnUtc,Guid? AsistenciaRegistradaPorId,bool LlegadaConQr, DateTime? LiberadoEnUtc=null)
 {
     public string Folio => Id.ToString("N")[..8].ToUpperInvariant();
 }

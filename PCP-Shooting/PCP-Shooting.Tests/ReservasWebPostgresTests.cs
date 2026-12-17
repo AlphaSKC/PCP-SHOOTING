@@ -57,6 +57,9 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new PremiosYCanjesPaquetes().UpOperations.Where(o => o.GetType().GetProperty("Table")?.GetValue(o) as string == "ReservasWeb").ToArray(), db.Model)) {
             await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
         }
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new LiberacionAnticipadaApartados().UpOperations.Where(o => o.GetType().GetProperty("Table")?.GetValue(o) as string == "ReservasWeb").ToArray(), db.Model)) {
+            await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
+        }
         await db.Database.CloseConnectionAsync();
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CanjesPremiosPaquetes\" ADD CONSTRAINT \"FK_CanjesPremiosPaquetes_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"IntentosPagoClip\" ADD CONSTRAINT \"FK_IntentosPagoClip_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");

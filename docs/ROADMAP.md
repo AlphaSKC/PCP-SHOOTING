@@ -1,6 +1,8 @@
 # Roadmap compartido · PCP Shooting
 
-Última actualización: **16 de diciembre de 2026**.
+Última actualización: **17 de diciembre de 2026**.
+
+**B07 / F06 · Liberación anticipada implementada en backend.** El titular puede liberar una selección vigente antes de cualquier intento de pago, incluso si ya tiene una reserva vinculada. Pendientes aplicar `20261217224940_LiberacionAnticipadaApartados`, publicar e integrar con Thiago. [Contrato](LIBERACION-APARTADOS.md)
 
 **B06 · Manejo de faltantes de alimentos implementado en backend.** Barra reporta por partida. Recepción o Administración verifica la reposición o cierra una orden sin cobrar, con destino de cada unidad. El cierre se distingue en el reporte y sale del importe pendiente. La migración `20261217040925_FaltantesOrdenAlimentos` está aplicada en Supabase. Queda validar el flujo con Thiago durante la integración. [Contrato](FALTANTES-ALIMENTOS.md)
 
@@ -393,7 +395,7 @@ Lista viva. Frontend ya integró todo lo que la API permite; estas piezas faltan
 | F03 | **R06.1/R06.2 implementados; habilitación pendiente R06.3** | Mostrador y consulta disponibles; QR protegido, llegada, ausencia, consumo único y fidelidad preparados. [Contrato](LLEGADAS.md). Admisión real bloqueada por responsivas pendientes, sin bypass. | Boton Nueva reserva y escaner QR de `/admin/reservas`; QR en confirmacion del cliente. |
 | F04 | **Terminado — backend, 23 nov** | `lineasDetalle` en apartados sin alterar `lineas` UUID; `numeroLinea`/`nombreLinea` por participante y `cantidadParticipantes` en resumen propio. [Contrato](FRONTEND-CONTRATOS.md). | **Frontend conectado y validado por Thiago (paso A5).** Perfil, confirmación y panel muestran las líneas con `numeroLinea` tras recargar. |
 | F05 | **Terminado — backend, 23 nov** | `GET /api/disponibilidad/ventana` público: límites UTC, fechas del club y anticipación configurada. [Contrato](FRONTEND-CONTRATOS.md). | **Frontend conectado y validado por Thiago (paso A5).** El asistente usa la ventana pública y la disponibilidad real por paquete/grupo. |
-| F06 | **Pendiente de aclaración — OQ-01** | Solicitud original: **cancelar un apartado o reserva pendiente** por el cliente (liberar líneas antes del vencimiento). Alcance sin aprobar por conflicto con la regla del cliente sin cancelaciones/reembolsos. | Frontend debe precisar el comportamiento del botón «Cancelar» en el paso de pago y en la confirmación. Ver [OQ-01](#oq-01--f06-abandonar-un-apartado-o-cancelar-una-reserva). |
+| F06 | **Implementado en backend — B07** | Liberación anticipada antes de cualquier intento de pago, incluso de una reserva vinculada. | Pendiente integrar la acción y el indicador `liberadoEnUtc`. [Contrato](LIBERACION-APARTADOS.md) |
 | F07 | **Terminado — backend, 23 nov** | `nombreCliente` y `telefonoCliente` en pedidos administrativos, detalle e historial/reporte JSON. Permisos existentes; directorio de perfiles sigue restringido. [Contrato](FRONTEND-CONTRATOS.md). | **Frontend conectado y validado por Thiago.** `/admin/pedidos` muestra nombre y teléfono del cliente a Recepción. |
 | F08 | **Stock terminado — backend, 23 nov** | Pedidos nuevos validan stock y devuelven 409 sin pedido parcial; pago revalida y descuenta. Preparando/Listo para recoger queda por definir si el cliente lo solicita. | **Frontend conectado y validado por Thiago.** El carrito recalcula existencias y muestra el 409 sin crear pedidos parciales. |
 | F09 | **Terminado — backend, 23 nov** | S/M/L/XL, `usaTallas` explícito, stock por talla, pedidos multitalle y descuento idempotente al pagar. Modelo/color sigue siendo producto independiente y precio común. Migración aplicada sin repartir stock anterior. [Contrato](TALLAS.md). | **Frontend conectado y validado por Thiago.** Tallas en el editor, stock por talla, selección y carrito producto+talla. |
@@ -505,7 +507,7 @@ Kevin confirmó el 24 nov que no había respuestas nuevas. **El 27 nov sí se re
 
 ### OQ-01 · F06: abandonar un apartado o cancelar una reserva
 
-**Estado:** abierta, 24 nov 2026. **Responsable de aclaración:** frontend. **Bloque afectado:** F06; implementación pendiente hasta definir su alcance.
+**Estado:** resuelta para V1 el 17 dic 2026 por Kevin. B07 implementa la liberación antes de checkout. Las notas siguientes conservan el contexto original de OQ-01.
 
 **Origen del inconveniente.** En la lista de solicitudes de frontend, F06 pide «Cancelar un apartado o reserva pendiente» para liberar líneas antes del vencimiento, con un botón «Cancelar» en el paso de pago y en la confirmación. Sin embargo, la regla confirmada con el cliente establece que no habrá cancelaciones ni reembolsos; también está registrada en las reglas de este roadmap y en [RESERVAS-DISENO.md](RESERVAS-DISENO.md). La solicitud mezcla abandonar una selección temporal con cancelar una reserva, por lo que no podemos implementarla como una cancelación general.
 
@@ -519,7 +521,7 @@ Hay tres momentos con consecuencias distintas:
 
 **Respuesta que necesitamos de frontend:** indicar en qué pantallas y estados aparece el botón, qué acción espera el usuario y si «confirmación» significa reserva ya pagada o un resumen previo al pago. Confirmar si F06 puede limitarse a abandonar la selección antes de iniciar checkout; en la confirmación pagada, precisar si basta con navegación sin cambios en backend. Si se pretende cancelar después de iniciar el pago o una reserva pagada, señalarlo expresamente para validarlo con el cliente antes de cambiar su regla.
 
-**Propuesta de backend, todavía no aprobada:** limitar F06 a «Liberar apartado antes de iniciar el pago» y conservar las reservas pagadas, sin cancelación ni devolución. El alcance exacto para una reserva pendiente creada desde ese apartado también requiere aclaración. No se han creado endpoints ni cambiado estados o reglas para F06.
+**Alcance autorizado el 17 dic:** liberar el apartado o su reserva vinculada antes de cualquier intento de pago. [Contrato de backend](LIBERACION-APARTADOS.md)
 
 **Criterio de cierre:** registrar aquí la respuesta de frontend y el alcance acordado; si hay una excepción a la política del cliente, obtener y documentar su definición. Después actualizar F06 y el contrato de API antes de implementar.
 

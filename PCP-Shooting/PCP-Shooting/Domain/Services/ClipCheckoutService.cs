@@ -86,7 +86,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
             } else if(tipo=="reservas") {
                 var reserva = await db.ReservasWeb.Include(r => r.Pagos).Include(r => r.Participantes)
                     .SingleOrDefaultAsync(r => r.Id == destino && r.UsuarioId == usuario, ct) ?? throw new OperacionException(404, "Reserva inexistente.");
-                if (reserva.PagoConfirmadoEnUtc != null || reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime || reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente)
+                if (reserva.LiberadoEnUtc != null || reserva.PagoConfirmadoEnUtc != null || reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime || reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente)
                     throw new OperacionException(409, "La reserva ya está pagada, venció o cambió de estado.");
                 total = reserva.Total;
                 UnidadesReserva.ValidarCotizacion(reserva, datos.VersionReserva, datos.ImporteEsperado);

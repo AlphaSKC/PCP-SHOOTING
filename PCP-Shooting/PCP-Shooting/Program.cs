@@ -36,6 +36,7 @@ builder.Services.AddScoped<IContratacionCartaqService,ContratacionCartaqService>
 builder.Services.AddScoped<OperacionCartaqService>();
 builder.Services.AddScoped<HistorialCartaqService>();
 builder.Services.AddScoped<EquipoCartaqService>();
+builder.Services.AddScoped<LiberacionesReservaService>();
 builder.Services.AddScoped<InscripcionesEventosService>();
 builder.Services.AddScoped<IInscripcionesEventosService>(sp=>sp.GetRequiredService<InscripcionesEventosService>());
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.ContratacionCartaqOptions>().BindConfiguration("Cartaq");

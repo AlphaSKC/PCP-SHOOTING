@@ -135,10 +135,10 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         var lineas = datos.Participantes.Select(p => p.LineaId).ToArray();
         if (await db.BloqueosOperacion.AnyAsync(b => b.Activo && (b.LineaId == null || lineas.Contains(b.LineaId.Value)) &&
                 b.InicioUtc < turno.FinOcupacionUtc && b.FinUtc > turno.InicioUtc, ct) ||
-            await db.LineasApartado.AnyAsync(l => !db.ReservasWeb.Any(r=>r.ApartadoId==l.ApartadoId && r.EstadoAsistencia==EstadoAsistenciaReserva.NoAsistio) && l.Apartado.VenceEnUtc > ahora && lineas.Contains(l.LineaId) &&
+            await db.LineasApartado.AnyAsync(l => !db.ReservasWeb.Any(r=>r.ApartadoId==l.ApartadoId && r.EstadoAsistencia==EstadoAsistenciaReserva.NoAsistio) && l.Apartado.LiberadoEnUtc == null && l.Apartado.VenceEnUtc > ahora && lineas.Contains(l.LineaId) &&
                 l.Apartado.InicioUtc < turno.FinOcupacionUtc && l.Apartado.FinOcupacionUtc > turno.InicioUtc, ct) ||
             await db.ParticipantesReserva.AnyAsync(p => p.Reserva.EstadoAsistencia != EstadoAsistenciaReserva.NoAsistio && lineas.Contains(p.LineaId) && p.Reserva.InicioUtc < turno.FinOcupacionUtc &&
-                p.Reserva.FinOcupacionUtc > turno.InicioUtc && (p.Reserva.PagoConfirmadoEnUtc != null || p.Reserva.VencePagoEnUtc > ahora ||
+                p.Reserva.FinOcupacionUtc > turno.InicioUtc && (p.Reserva.PagoConfirmadoEnUtc != null || p.Reserva.LiberadoEnUtc == null && p.Reserva.VencePagoEnUtc > ahora ||
                     p.Reserva.Pagos.Any(pago => pago.Estado == EstadoPago.Pendiente || pago.ConciliacionEnCurso)), ct))
             throw new OperacionException(409, "La selección ya no está disponible.");
         var paquete = await db.Paquetes.AsNoTracking().Include(p => p.Consumibles).ThenInclude(c => c.Producto).AsSingleQuery()
@@ -187,7 +187,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             ?? throw new OperacionException(404, "Apartado inexistente.");
         if (await db.ReservasWeb.AnyAsync(r => r.ApartadoId == apartado.Id, ct)) throw new OperacionException(409, "El apartado ya tiene una reserva.");
         var ahora = reloj.GetUtcNow().UtcDateTime;
-        if (apartado.VenceEnUtc <= ahora || apartado.InicioUtc <= ahora) throw new OperacionException(409, "El apartado venció o la actividad ya comenzó.");
+        if (apartado.LiberadoEnUtc != null || apartado.VenceEnUtc <= ahora || apartado.InicioUtc <= ahora) throw new OperacionException(409, "El apartado venció o la actividad ya comenzó.");
         var lineas = apartado.Lineas.Select(l => l.LineaId).OrderBy(id => id).ToArray();
         if (!lineas.SequenceEqual(datos.Participantes.Select(p => p.LineaId).OrderBy(id => id)))
             throw new ValidationException("Los participantes deben corresponder exactamente a las líneas apartadas.");
@@ -203,7 +203,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         if (await db.LineasTiro.CountAsync(l => lineas.Contains(l.Id) && l.Activa, ct) != lineas.Length ||
             await db.BloqueosOperacion.AnyAsync(b => b.Activo && (b.LineaId == null || lineas.Contains(b.LineaId.Value)) &&
                 b.InicioUtc < apartado.FinOcupacionUtc && b.FinUtc > apartado.InicioUtc, ct) ||
-            await db.LineasApartado.AnyAsync(l => l.ApartadoId != apartado.Id && lineas.Contains(l.LineaId) && l.Apartado.VenceEnUtc > ahora &&
+            await db.LineasApartado.AnyAsync(l => l.ApartadoId != apartado.Id && lineas.Contains(l.LineaId) && l.Apartado.LiberadoEnUtc == null && l.Apartado.VenceEnUtc > ahora &&
                 l.Apartado.InicioUtc < apartado.FinOcupacionUtc && l.Apartado.FinOcupacionUtc > apartado.InicioUtc, ct))
             throw new OperacionException(409, "La selección ya no está disponible.");
         var paquete = await db.Paquetes.AsNoTracking().Include(p => p.Consumibles).ThenInclude(c => c.Producto).AsSingleQuery()
@@ -245,8 +245,8 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         return PaginacionConsulta.CrearAsync(db.ReservasWeb.AsNoTracking().Where(r => r.UsuarioId == usuarioId)
             .OrderByDescending(r => r.CreadoEnUtc).ThenBy(r => r.Id).Select(r => new ReservaWebResumen(r.Id, r.ApartadoId, r.NombrePaquete,
                 r.InicioUtc, r.VencePagoEnUtc, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
-                    r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-                r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio)), filtro, ct);
+                    r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
+                r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio,r.LiberadoEnUtc)), filtro, ct);
     }
     public async Task<PaginaConsulta<ReservaAdministrativaResumen>> ListarAdministrativasAsync(FiltroReservasAdministrativas filtro, CancellationToken ct)
     {
@@ -255,16 +255,16 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         var consulta = db.ReservasWeb.AsNoTracking().Where(r => filtro.Fecha == null || r.Fecha == filtro.Fecha.Value);
         if(filtro.EstadoAsistencia.HasValue) consulta=consulta.Where(r=>r.EstadoAsistencia==filtro.EstadoAsistencia.Value);
         if (filtro.Estado == EstadoReservaWeb.PendientePago) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc == null &&
-            (r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)));
+            (r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)));
         if (filtro.Estado == EstadoReservaWeb.Vencida) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc == null &&
-            r.VencePagoEnUtc <= ahora && !r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso));
+            (r.LiberadoEnUtc != null || r.VencePagoEnUtc <= ahora) && !r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso));
         if (filtro.Estado == EstadoReservaWeb.Pagada) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc != null);
         var pagina=await PaginacionConsulta.CrearAsync(consulta.OrderBy(r => r.InicioUtc).ThenBy(r => r.Id)
             .Select(r => new ReservaAdministrativaResumen(r.Id, r.UsuarioId, r.Usuario.Nombre, r.Usuario.Telefono,
                 r.NombrePaquete, r.Fecha, r.Hora, r.InicioUtc, r.Total,
                 r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
-                    r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-                r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio)), filtro, ct);
+                    r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
+                r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio,null,r.LiberadoEnUtc)), filtro, ct);
         if(pagina.Elementos.Count==0)return pagina;
         var correos=await cuentas.ConsultarCorreosAsync(pagina.Elementos.Select(r=>r.ClienteId).Distinct().ToArray(),ct);
         return pagina with { Elementos=pagina.Elementos.Select(r=>r with { CorreoCliente=correos.GetValueOrDefault(r.ClienteId) }).ToArray() };
@@ -276,13 +276,13 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             r.Id, r.UsuarioId, r.Usuario.Nombre, r.Usuario.Telefono, r.PaqueteId, r.CodigoPaquete, r.NombrePaquete, r.Fecha, r.Hora,
             r.ZonaHoraria, r.InicioUtc, r.FinActividadUtc, r.FinOcupacionUtc, r.VencePagoEnUtc, r.CreadoEnUtc,
             r.PrecioPorPersona, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
-                r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
+                r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
             r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteAdministrativaConsulta(p.LineaId,
                 db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
                 p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
                 r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
                 r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
-                p.PrecioUnitarioCartaq.HasValue, p.Id)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio)).SingleOrDefaultAsync(ct);
+                p.PrecioUnitarioCartaq.HasValue, p.Id)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,null,r.LiberadoEnUtc)).SingleOrDefaultAsync(ct);
         return reserva is null ? null : reserva with { CorreoCliente=await cuentas.ConsultarCorreoAsync(reserva.ClienteId,ct) };
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)
@@ -298,12 +298,12 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         r.DescripcionPaquete, r.IncluyeMarkdown, r.RequisitosMarkdown, r.Fecha, r.Hora, r.ZonaHoraria, r.InicioUtc, r.FinActividadUtc,
         r.FinOcupacionUtc, r.VencePagoEnUtc, r.CreadoEnUtc, r.PrecioPorPersona, r.PrecioSocioInformativo, r.Total,
         r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
-            r.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
+            r.LiberadoEnUtc == null && r.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                 ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
         r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteReservaConsulta(p.LineaId, p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
             p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
             r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
             r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
             p.PrecioUnitarioCartaq.HasValue)).ToArray(),
-        r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio);
+        r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,r.LiberadoEnUtc);
 }

@@ -35,6 +35,7 @@ public sealed class ReservaWeb
     public DateTime FinActividadUtc { get; set; }
     public DateTime FinOcupacionUtc { get; set; }
     public DateTime VencePagoEnUtc { get; set; }
+    public DateTime? LiberadoEnUtc { get; set; }
     public DateTime CreadoEnUtc { get; set; }
     public DateTime? PagoConfirmadoEnUtc { get; set; }
     public ICollection<PagoReserva> Pagos { get; } = new List<PagoReserva>();

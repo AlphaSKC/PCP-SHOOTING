@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PCP_Shooting.Domain.Interfaces;
 using PCP_Shooting.Domain.Models;
+using PCP_Shooting.Domain.Services;
 using System.Security.Claims;
 namespace PCP_Shooting.Controllers;
 
@@ -9,6 +10,15 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReservasController(IReservasWebService reservas, IUsuariosService usuarios) : ControllerBase
 {
+    [HttpPost("{id:guid}/liberar")]
+    public async Task<ActionResult<LiberacionReservaConsulta>> Liberar(Guid id,
+        [FromServices] LiberacionesReservaService liberaciones, CancellationToken ct)
+    {
+        var usuario = usuarios.ObtenerActual(User);
+        if (usuario is null) return Unauthorized();
+        return Ok(await liberaciones.LiberarReservaAsync(usuario.Id, id, ct));
+    }
+
     [HttpPost]
     public async Task<ActionResult<ReservaWebConsulta>> Crear(CrearReservaWeb datos, CancellationToken ct)
     {

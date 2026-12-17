@@ -103,6 +103,7 @@ public sealed class MercadoPagoService(
 
     private async Task<CheckoutMercadoPago> CrearCheckoutReservaInternoAsync(ReservaWeb reserva, CancellationToken ct, Guid? versionReserva, decimal? importeEsperado)
     {
+        if (reserva.LiberadoEnUtc != null) throw new OperacionException(409, "La reserva fue liberada.");
         if (reserva.PagoConfirmadoEnUtc is not null) throw new OperacionException(409, "La reserva ya está pagada.");
         var existing = await db.PagosReserva.AsNoTracking().SingleOrDefaultAsync(p => p.ReservaId == reserva.Id, ct);
         if (existing is not null)
@@ -120,6 +121,7 @@ public sealed class MercadoPagoService(
         var (intento, crearPreferencia) = await transacciones.EjecutarAsync<(Guid Id, bool CrearPreferencia)>(async () =>
         {
             var actual = await db.ReservasWeb.Include(r => r.Participantes).SingleAsync(r => r.Id == reserva.Id, ct);
+            if (actual.LiberadoEnUtc != null) throw new OperacionException(409, "La reserva fue liberada.");
             UnidadesReserva.ValidarCotizacion(actual, versionReserva, importeEsperado);
             if (actual.EntornoTarifaCartaq.HasValue)
                 throw new OperacionException(409, "La cotización con tarifa CARTAQ se paga con Clip.");

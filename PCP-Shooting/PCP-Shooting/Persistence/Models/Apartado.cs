@@ -16,6 +16,7 @@ public sealed class Apartado
     public DateTime FinOcupacionUtc { get; set; }
     public DateTime CreadoEnUtc { get; set; }
     public DateTime VenceEnUtc { get; set; }
+    public DateTime? LiberadoEnUtc { get; set; }
     public ICollection<LineaApartado> Lineas { get; } = new List<LineaApartado>();
 }
 

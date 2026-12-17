@@ -123,6 +123,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime>("InicioUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LiberadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("PaqueteId")
                         .HasColumnType("uuid");
 
@@ -150,6 +153,8 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("Apartados", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Apartado_Liberacion", "\"LiberadoEnUtc\" IS NULL OR (\"LiberadoEnUtc\" >= \"CreadoEnUtc\" AND \"LiberadoEnUtc\" < \"VenceEnUtc\")");
+
                             t.HasCheckConstraint("CK_Apartado_Ocupacion", "\"FinActividadUtc\" > \"InicioUtc\" AND \"FinOcupacionUtc\" >= \"FinActividadUtc\"");
 
                             t.HasCheckConstraint("CK_Apartado_Vencimiento", "\"VenceEnUtc\" > \"CreadoEnUtc\"");
@@ -3950,6 +3955,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime>("InicioUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LiberadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("LlegadaConQr")
                         .HasColumnType("boolean");
 
@@ -4027,6 +4035,8 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("ReservasWeb", null, t =>
                         {
+                            t.HasCheckConstraint("CK_ReservaWeb_Liberacion", "\"LiberadoEnUtc\" IS NULL OR (\"LiberadoEnUtc\" >= \"CreadoEnUtc\" AND \"LiberadoEnUtc\" < \"VencePagoEnUtc\" AND \"PagoConfirmadoEnUtc\" IS NULL AND NOT \"EsCanjePremio\")");
+
                             t.HasCheckConstraint("CK_ReservaWeb_Precios", "\"PrecioPorPersona\" > 0 AND ((NOT \"EsCanjePremio\" AND \"Total\" > 0) OR (\"EsCanjePremio\" AND \"Total\" = 0 AND \"PagoConfirmadoEnUtc\" IS NOT NULL)) AND (\"PrecioSocioInformativo\" IS NULL OR \"PrecioSocioInformativo\" > 0)");
 
                             t.HasCheckConstraint("CK_ReservaWeb_Tiempos", "\"FinActividadUtc\" > \"InicioUtc\" AND \"FinOcupacionUtc\" >= \"FinActividadUtc\" AND \"VencePagoEnUtc\" > \"CreadoEnUtc\"");

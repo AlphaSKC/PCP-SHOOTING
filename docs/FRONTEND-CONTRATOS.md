@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## B07 · Liberar apartado
+
+Usar POST `/api/apartados/{id}/liberar` o POST `/api/reservas/{id}/liberar` antes de iniciar el checkout. La respuesta e historial permiten identificar una liberación por `liberadoEnUtc`. [Contrato](LIBERACION-APARTADOS.md).
+
 ## B06 · Faltantes de alimentos
 
 Mostrar `tieneFaltantesAbiertos` en la ficha operativa. Barra puede reportar una partida. Recepción o Administración puede confirmar la reposición o cerrar una orden sin cobrar. El mapeo de estados y el reporte deben incorporar `CerradaPorFaltante`. [Rutas, permisos y distribución de unidades](FALTANTES-ALIMENTOS.md)

@@ -26,9 +26,9 @@ public sealed record ParticipanteReservaConsulta(Guid LineaId, string Nombre, Da
     decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false);
 public sealed record ConsumoReservaConsulta(Guid ProductoId, string Sku, string Nombre, int CantidadPorPersona, int CantidadTotal);
 public sealed record ReservaWebResumen(Guid Id, Guid? ApartadoId, string NombrePaquete, DateTime InicioUtc, DateTime VencePagoEnUtc, decimal Total, EstadoReservaWeb Estado,
-    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, bool EsCanjePremio=false);
+    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, bool EsCanjePremio=false, DateTime? LiberadoEnUtc=null);
 public sealed record ReservaWebConsulta(Guid Id, Guid? ApartadoId, Guid PaqueteId, string CodigoPaquete, string NombrePaquete,
     string? DescripcionPaquete, string IncluyeMarkdown, string? RequisitosMarkdown, DateOnly Fecha, TimeOnly Hora,
     string ZonaHoraria, DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc, DateTime VencePagoEnUtc,
     DateTime CreadoEnUtc, decimal PrecioPorPersona, decimal? PrecioSocioInformativo, decimal Total, EstadoReservaWeb Estado,
-    IReadOnlyList<ParticipanteReservaConsulta> Participantes, IReadOnlyList<ConsumoReservaConsulta> Consumibles, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default, bool EsCanjePremio=false);
+    IReadOnlyList<ParticipanteReservaConsulta> Participantes, IReadOnlyList<ConsumoReservaConsulta> Consumibles, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default, bool EsCanjePremio=false, DateTime? LiberadoEnUtc=null);

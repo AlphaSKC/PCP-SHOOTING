@@ -26,6 +26,8 @@ public sealed record HistorialApartadosConsulta(IReadOnlyList<ApartadoConsulta> 
 public sealed record ApartadoConsulta(Guid Id, Guid PaqueteId, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria,
     DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc,
     DateTime CreadoEnUtc, DateTime VenceEnUtc, EstadoApartado Estado, IReadOnlyList<Guid> Lineas,
-    IReadOnlyList<LineaApartadoConsulta> LineasDetalle);
+    IReadOnlyList<LineaApartadoConsulta> LineasDetalle, DateTime? LiberadoEnUtc = null);
+
+public sealed record LiberacionReservaConsulta(Guid? ApartadoId, Guid? ReservaId, DateTime LiberadoEnUtc);
 
 public sealed record LineaApartadoConsulta(Guid LineaId, int NumeroLinea, string NombreLinea);
