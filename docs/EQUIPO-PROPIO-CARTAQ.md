@@ -25,6 +25,6 @@ Cada declaración o revisión devuelve `{ version, participanteId, equipoId, est
 
 Después de declarar o revisar, recargar `GET /api/reservas/administracion/{reserva}/llegada`. La respuesta incorpora `equipoPropioCompleto` y la versión vigente de asistencia. Si el campo es falso, mostrar el bloqueo y deshabilitar la acción de marcar llegada. El rechazo de backend aplica también si el frontend usa una vista anterior.
 
-La migración `20261217032853_EquipoPropioCartaq` agrega tablas privadas con RLS y evidencia de solo inserción. Está pendiente aplicar la migración e integrar las pantallas.
+La migración `20261217032853_EquipoPropioCartaq` está aplicada en Supabase. Agrega tablas privadas con RLS y evidencia de solo inserción. Queda integrar las pantallas.
 
 Validación local del 16 dic. Pasaron 40 pruebas de llegadas, responsivas y beneficiarios, incluidos los flujos B02 manual y QR. EF confirmó la correspondencia del modelo con la migración y generó el SQL. Quedaron fuera las pruebas de concurrencia, las opt-in de PostgreSQL y dos pruebas QR preexistentes que fallan en este entorno.

@@ -111,11 +111,11 @@ Los IDs **B01–B07** identifican el orden de trabajo de esta guía. La tabla in
 
 | ID | Pendiente real | Propuesta para primera entrega / límites |
 | --- | --- | --- |
-| **B01** | Backend implementado. Pendientes aplicar migración, publicar e integrar el desglose. | La asignación en web y mostrador fija la tarifa por beneficiario y unidades según la fecha local de actividad. [Contrato](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario). |
-| **B02** | Backend de registro y revisión de equipo propio por visita implementado. | La revisión pendiente o rechazada bloquea la llegada con equipo declarado. Pendientes la migración y la integración de [B02](EQUIPO-PROPIO-CARTAQ.md). |
+| **B01** | Backend implementado y migración aplicada en Supabase. | Pendiente validar con Thiago el desglose, la confirmación del importe y el pago. [Contrato](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario). |
+| **B02** | Backend implementado y migración aplicada en Supabase. | Pendiente validar con Thiago el bloqueo de llegada cuando la revisión del equipo está pendiente o rechazada. [Contrato](EQUIPO-PROPIO-CARTAQ.md). |
 | **B03** | Solicitud de factura descartada para la V1 por decisión de Kevin. | Se podrá retomar como módulo adicional si el club solicita y aprueba la cotización. |
 | **B04** | Backend de [historial y reporte CARTAQ](REPORTES-CARTAQ.md) implementado. CSV comercial de eventos pospuesto por acuerdo con Kevin. | Historial de la cuenta y reporte administrativo JSON/CSV, con origen y totales V1 separados por entorno. Pendiente integración. |
-| **B05** | Primer aviso implementado en backend. [Correo de reserva pagada](CORREO-RESERVA-PAGADA.md) con cola y reintentos. | Pendientes aplicar migración, verificar remitente y configurar Resend. WhatsApp sigue manual. Recordatorios y automatización de WhatsApp quedan para otro paso. |
+| **B05** | Primer aviso implementado y migración aplicada en Supabase. | Pendiente configurar Resend y validar con Thiago el [correo de reserva pagada](CORREO-RESERVA-PAGADA.md). WhatsApp sigue manual. |
 | **B06** | Ampliaciones de alimentos: cobro en línea propio, faltantes después de aceptar, horarios/subcategorías operativas. | Propuesta: conservar cobro al entregar para V1; resolver faltantes por revisión del personal y mantener sustituciones/diferencias de importe fuera de esa versión. No rehacer apartados, merma/reintegro, Barra o reportes ya terminados. Concretar horario si se exige restricción; no anunciar soporte que no existe. |
 | **B07 / F06** | Abandonar apartado antes del pago, distinto de cancelar reserva. OQ-01 espera aclaración de Thiago. | Puede quedar vencimiento automático en V1. Si se desarrolla liberación anticipada: solo antes de checkout, sin intento/pago pendiente o ambiguo. Pagada se conserva. Aclarar pantallas/estados del botón; no inventar cancelación/reembolso. |
 

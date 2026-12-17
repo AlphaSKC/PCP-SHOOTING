@@ -18,7 +18,7 @@ El backend registra un aviso por reserva cuando confirma por primera vez un pago
 | `CorreoReservas__SitioUrl` | Origen HTTPS del frontend público. Usar el dominio estable, sin ruta, query ni fragmento. |
 | `notifyEmail` | Remitente guardado en **Configuración → Plantillas de avisos**. Debe pertenecer a un dominio verificado en Resend. |
 
-La migración `20261217035047_CorreoReservaPagada` crea la tabla privada `CorreosReservasPagadas` con RLS y un registro por reserva. Aplicar la migración antes de desplegar el backend que encola avisos. El worker solo envía cuando está habilitado y el sitio y la clave tienen configuración válida. Al habilitarlo procesará también los avisos todavía vigentes que se hayan encolado después de aplicar la migración. Si falta remitente, el aviso espera mientras conserve vigencia.
+La migración `20261217035047_CorreoReservaPagada` está aplicada en Supabase. Crea la tabla privada `CorreosReservasPagadas` con RLS y un registro por reserva. El worker solo envía cuando está habilitado y el sitio y la clave tienen configuración válida. Al habilitarlo procesará los avisos encolados que aún estén vigentes. Si falta remitente, el aviso espera mientras conserve vigencia.
 
 No hay un endpoint público de envío. Thiago puede conservar las pantallas y el contrato existente de `notifyEmail` y de confirmación de reserva.
 
