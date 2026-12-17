@@ -159,14 +159,18 @@ public sealed class MercadoPagoApiTests
         Assert.Equal(1, app.Handler.Llamadas);
     }
 
-    [Fact]
-    public async Task ConciliacionRecuperaAprobacionSinWebhookYReintentoNoCambiaFecha()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task ConciliacionRecuperaAprobacionSinWebhookYReintentoNoCambiaFecha(bool? modoReal)
     {
-        using var app = new AppPago();
+        using var app = new AppPago(s => s.Configure<MercadoPagoOptions>(o => o.UsarEntornoPruebas = false));
         var id = app.Reserva();
+        app.Leer(db => { db.PagosReserva.Single().EsPrueba = false; return db.SaveChanges(); });
         app.Handler.Responder = r => AppPago.Json(r.RequestUri!.AbsolutePath.EndsWith("search")
             ? new { results = new[] { new { id = 123 } }, paging = new { total = 1 } }
-            : (object)new { id = 123, external_reference = "reserva:" + id, status = "approved", transaction_amount = 100m, currency_id = "MXN" });
+            : (object)new { id = 123, external_reference = "reserva:" + id, status = "approved", transaction_amount = 100m, currency_id = "MXN", live_mode = modoReal });
         using var admin = app.Cliente("admin");
         var ruta = $"/api/administracion/mercadopago/reservas/{id}/conciliar";
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync(ruta, null)).StatusCode);
@@ -174,6 +178,7 @@ public sealed class MercadoPagoApiTests
         Assert.NotNull(fecha);
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync(ruta, null)).StatusCode);
         Assert.Equal(fecha, app.Leer(db => db.ReservasWeb.Single().PagoConfirmadoEnUtc));
+        Assert.Equal(modoReal == true ? 1 : 0, app.Leer(db => db.Set<CorreoReservaPagada>().Count(c => c.Id == id)));
         Assert.Equal(EstadoPago.Confirmado, app.Leer(db => db.PagosReserva.Single().Estado));
         Assert.Equal(0, app.Leer(db => db.MovimientosInventario.Count()));
     }

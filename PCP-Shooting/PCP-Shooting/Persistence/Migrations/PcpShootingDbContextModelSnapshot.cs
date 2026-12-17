@@ -1215,6 +1215,45 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CorreoReservaPagada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ReservaId");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MensajeJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ProcesadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ProximoIntentoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Resultado")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProximoIntentoEnUtc")
+                        .HasFilter("\"Resultado\" IS NULL");
+
+                    b.ToTable("CorreosReservasPagadas", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.DetalleOrdenAlimentos", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4539,6 +4578,17 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CorreoReservaPagada", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", "Reserva")
+                        .WithOne()
+                        .HasForeignKey("PCP_Shooting.Persistence.Models.CorreoReservaPagada", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reserva");
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.DetalleOrdenAlimentos", b =>

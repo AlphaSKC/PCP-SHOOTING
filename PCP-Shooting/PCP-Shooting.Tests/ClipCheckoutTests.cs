@@ -50,6 +50,7 @@ public sealed class ClipCheckoutTests
         app.Handler.Responder = _ => Respuesta(pagoRemoto, intento, true, 70m);
         Assert.Equal(HttpStatusCode.OK, await Pagar(version, 70m));
         Assert.Equal(70m, app.Leer(db => db.PagosReserva.Single().Importe));
+        Assert.Equal(0, app.Leer(db => db.Set<CorreoReservaPagada>().Count()));
     }
 
     [Theory]
@@ -72,6 +73,9 @@ public sealed class ClipCheckoutTests
         Assert.Equal(valido ? HttpStatusCode.OK : HttpStatusCode.BadGateway, response.StatusCode);
         Assert.Equal(EntornoClip.Production, app.Leer(db => db.IntentosPagoClip.Single().Entorno));
         Assert.Equal(valido, app.Leer(db => db.ReservasWeb.Single().PagoConfirmadoEnUtc != null));
+        if (valido)
+            (await cliente.GetAsync($"/api/pagos/clip/{intento}")).EnsureSuccessStatusCode();
+        Assert.Equal(valido ? 1 : 0, app.Leer(db => db.Set<CorreoReservaPagada>().Count(c => c.Id == reserva)));
     }
 
     [Fact]

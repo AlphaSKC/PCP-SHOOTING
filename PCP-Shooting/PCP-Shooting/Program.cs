@@ -82,6 +82,11 @@ builder.Services.AddScoped<ClipCheckoutService>();
 builder.Services.AddScoped<ClipWebhookService>();
 builder.Services.AddHostedService<ClipWebhookWorker>();
 builder.Services.AddHostedService<ClipConciliacionWorker>();
+builder.Services.Configure<CorreoReservaOptions>(builder.Configuration.GetSection("CorreoReservas"));
+builder.Services.AddHttpClient(nameof(CorreoReservaService)).ConfigurePrimaryHttpMessageHandler(() =>
+    new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<CorreoReservaService>();
+builder.Services.AddHostedService<CorreoReservaWorker>();
 builder.Services.AddHttpClient("ClipSandbox", client => { client.Timeout = TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize = 65536; })
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddOptions<ConciliacionProgramadaOptions>().Bind(builder.Configuration.GetSection(ConciliacionProgramadaOptions.Section))

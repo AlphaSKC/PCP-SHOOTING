@@ -30,6 +30,7 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"LotesSellosPaquetes\" DROP CONSTRAINT \"FK_LotesSellosPaquetes_ParticipantesReserva_ParticipanteReserv~\"");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CanjesPremiosPaquetes\" DROP CONSTRAINT \"FK_CanjesPremiosPaquetes_ReservasWeb_ReservaId\"");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"RevisionesEquipoCartaq\" DROP CONSTRAINT \"FK_RevisionesEquipoCartaq_ParticipantesReserva_ParticipanteId\"");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CorreosReservasPagadas\" DROP CONSTRAINT \"FK_CorreosReservasPagadas_ReservasWeb_ReservaId\"");
         await db.Database.ExecuteSqlRawAsync("DROP TABLE \"ConsumosReserva\", \"ParticipantesReserva\", \"ReservasWeb\"");
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new ReservasWebIniciales().UpOperations, db.Model))
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
@@ -66,6 +67,7 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"AcreditacionesSellosPaquetes\" ADD CONSTRAINT \"FK_AcreditacionesSellosPaquetes_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"LotesSellosPaquetes\" ADD CONSTRAINT \"FK_LotesSellosPaquetes_ParticipantesReserva_ParticipanteReserv~\" FOREIGN KEY (\"ParticipanteReservaId\") REFERENCES \"ParticipantesReserva\" (\"Id\") ON DELETE RESTRICT");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"RevisionesEquipoCartaq\" ADD CONSTRAINT \"FK_RevisionesEquipoCartaq_ParticipantesReserva_ParticipanteId\" FOREIGN KEY (\"ParticipanteId\") REFERENCES \"ParticipantesReserva\" (\"Id\") ON DELETE RESTRICT");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CorreosReservasPagadas\" ADD CONSTRAINT \"FK_CorreosReservasPagadas_ReservasWeb_ReservaId\" FOREIGN KEY (\"ReservaId\") REFERENCES \"ReservasWeb\" (\"Id\") ON DELETE RESTRICT");
         Assert.Equal(3, await db.Database.SqlQueryRaw<int>("""
             SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname=current_schema() AND c.relname IN ('ReservasWeb','ParticipantesReserva','ConsumosReserva')

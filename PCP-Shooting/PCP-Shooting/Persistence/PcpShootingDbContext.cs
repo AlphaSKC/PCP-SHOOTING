@@ -173,6 +173,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<MarcaAliada>(contenido);
         modelBuilder.ApplyConfiguration<CargaImagenContenido>(contenido);
         modelBuilder.ApplyConfiguration(new ConfiguracionAvisosConfiguration());
+        modelBuilder.ApplyConfiguration(new CorreoReservaPagadaConfiguration());
         var reservas = new ReservaWebConfiguration();
         modelBuilder.ApplyConfiguration(new PCP_Shooting.Persistence.Configurations.BeneficiariosReservaConfiguration());
         var sellosPaquetes = new PCP_Shooting.Persistence.Configurations.SellosPaquetesConfiguration();

@@ -2,6 +2,8 @@
 
 Última actualización: **16 de diciembre de 2026**.
 
+**B05 · Correo de reserva pagada implementado en backend.** La confirmación de un pago real encola un solo aviso al titular, con reintentos mediante Resend y enlace al dominio publicado. Pendientes aplicar `20261217035047_CorreoReservaPagada`, verificar el remitente y configurar/activar la entrega. Se conservan los enlaces manuales de WhatsApp. [Contrato](CORREO-RESERVA-PAGADA.md).
+
 **B03 · Facturación fuera de V1.** Kevin descartó el módulo de solicitud de factura por ahora. Su incorporación se evaluará como adicional si el club la solicita y aprueba la cotización. El equipo continúa con B05, avisos.
 
 **B04 · Historial y reporte CARTAQ implementados.** La cuenta consulta altas y renovaciones V1 junto con sus membresías anteriores. El reporte administrativo JSON/CSV distingue origen, beneficiario, entorno y vínculo con el pago, y agrega solo cobros V1 confirmados en totales separados para Production y Sandbox. Pendiente integración con Thiago. El CSV comercial de eventos se pospone. B03 queda en pausa hasta que Kevin y Thiago confirmen su alcance comercial. [Contrato](REPORTES-CARTAQ.md).
@@ -141,7 +143,7 @@ Los IDs R01–R08 son estables para usarlos en mensajes y tareas. No son los nú
 | R04 | Reservaciones web y de mostrador | **Parcial - R04.1 y R04.2 terminados en backend; integracion de `/admin/reservas` pendiente** | R04.2 agrega mostrador y consultas administrativas; migracion aplicada en Supabase. Confirmacion y ocupacion pagada dependen de R05. El wizard `/reservar` esta conectado a R04.1. **Frontend (24 nov):** `/admin/reservas` conectado a R04.2 (lista, mapa, detalle y mostrador); ver F18/F19. |
 | R05 | Mercado Pago en entorno de pruebas | **En curso — checkout, webhook y conciliación manual/programada implementados** | Progreso persistente, lotes y reintentos; tarea deshabilitada por defecto. Migración de conciliación aplicada en Supabase el 24 nov. Pendientes credenciales, HTTPS, frontend y sandbox. Ver [MERCADO-PAGO.md](MERCADO-PAGO.md). |
 | R06 | Responsivas, llegadas y ausencias | **R06.1/R06.2 y base R06.3 implementados en backend, 15 dic** | [Llegadas](LLEGADAS.md) y [responsivas](RESPONSIVAS-BASE.md): firma por adulto/tutor y revisión reales conectadas a admisión. Texto oficial/retención pendientes del cliente; demos no habilitan llegada. Publicar API e integrar pantallas por Thiago. |
-| R07 | Avisos operativos | **Pendiente** | R05/R06, correo remitente y proveedor de envío. La solicitud de factura queda fuera de V1 según B03. |
+| R07 | Avisos operativos | **Parcial** | Backend de correo de reserva pagada implementado en B05. Pendientes activación y prueba real. WhatsApp manual disponible. |
 | R08 | Historial y reportes de reservas | **Terminado en backend, 2 dic; por publicar e integrar** | [Contrato](REPORTES-RESERVAS.md): historial con asistencia/última visita (R06.1), reporte con filtro y campos de asistencia, indicadores globales y CSV ampliado. Sin migración ni frontend. Admisión real sigue condicionada a responsivas R06.3; consultar reportes no la habilita. |
 
 R03.2 ya crea apartados reales y libera su capacidad lógica al vencer, sin esperar a borrar registros. **Todavía no existen reservas confirmadas ni integración de pagos en ese flujo**. Eso corresponde a R04/R05.

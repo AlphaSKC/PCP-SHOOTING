@@ -282,7 +282,10 @@ public sealed class MercadoPagoService(
         if (reference.StartsWith("pedido:", StringComparison.Ordinal))
             await ProcesarPagoPedidoAsync(paymentId.ToString(CultureInfo.InvariantCulture), reference[7..], amount, status, ct);
         else if (reference.StartsWith("reserva:", StringComparison.Ordinal))
-            await ProcesarPagoReservaAsync(paymentId.ToString(CultureInfo.InvariantCulture), reference[8..], amount, status, ct);
+        {
+            var produccion = !config.UsarEntornoPruebas && root.TryGetProperty("live_mode", out var modo) && modo.ValueKind == JsonValueKind.True;
+            await ProcesarPagoReservaAsync(paymentId.ToString(CultureInfo.InvariantCulture), reference[8..], amount, status, produccion, ct);
+        }
         else return false;
         return true;
     }
@@ -322,7 +325,7 @@ public sealed class MercadoPagoService(
         if (pagoId != Guid.Empty && status == "approved") await escrituras.ConfirmarPagoAsync(pagoId, ct);
     }
 
-    private Task ProcesarPagoReservaAsync(string mpId, string reservaTexto, decimal importe, string? status, CancellationToken ct)
+    private Task ProcesarPagoReservaAsync(string mpId, string reservaTexto, decimal importe, string? status, bool produccion, CancellationToken ct)
     {
         if (!Guid.TryParse(reservaTexto, out var reservaId)) return Task.CompletedTask;
         return transacciones.EjecutarAsync(async () =>
@@ -338,6 +341,7 @@ public sealed class MercadoPagoService(
                 if (pago.Estado == EstadoPago.Confirmado) { if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct); return true; }
                 pago.Estado = EstadoPago.Confirmado;
                 pago.ConfirmadoEnUtc = reloj.GetUtcNow().UtcDateTime;
+                if (produccion) CorreoReservaService.Encolar(db, pago.Reserva, pago);
                 pago.Reserva.PagoConfirmadoEnUtc = pago.ConfirmadoEnUtc;
                 if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct);
             }

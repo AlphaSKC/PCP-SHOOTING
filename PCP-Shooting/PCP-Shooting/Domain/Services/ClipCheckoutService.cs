@@ -213,6 +213,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     var reserva = await db.ReservasWeb.SingleAsync(r => r.Id == actual.ReservaId, ct);
                     if (reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente) { actual.Estado = EstadoIntentoClip.Revision; return true; }
                     pago.Estado = EstadoPago.Confirmado; pago.ConfirmadoEnUtc ??= reloj.GetUtcNow().UtcDateTime;
+                    CorreoReservaService.Encolar(db, reserva, pago);
                     reserva.PagoConfirmadoEnUtc ??= pago.ConfirmadoEnUtc;
                     if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct);
                     actual.AplicadoEnUtc = pago.ConfirmadoEnUtc; actual.AutenticacionUrl = null;

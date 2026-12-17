@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## B05 · Correo de reserva pagada
+
+El backend prepara el correo tras confirmar el pago real. Usa el campo `notifyEmail` de configuración y el enlace existente `/reservar/confirmacion/{id}`. El frontend muestra la confirmación de pago según la API de reservas. La entrega del correo se comprueba por separado en el proveedor. [Contrato y configuración](CORREO-RESERVA-PAGADA.md).
+
 ## B04 · Historial y reportes CARTAQ
 
 El perfil puede usar `GET /api/cartaq/historial` para consultar toda la actividad CARTAQ de la cuenta en un historial paginado. Administrador puede consultar o exportar `GET /api/reportes/cartaq`. Mostrar el origen de cada fila y los totales V1 de Production y Sandbox por separado. Los importes históricos referencian pagos de tienda. [Campos, filtros y reglas](REPORTES-CARTAQ.md).
