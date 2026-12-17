@@ -13,6 +13,23 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReportesController(IReportesService reportes) : ControllerBase
 {
+    [HttpGet("cartaq")]
+    public async Task<IActionResult> Cartaq([FromQuery] FiltroHistorialCartaq filtro, CancellationToken ct,
+        [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
+    {
+        var reporte = await reportes.CartaqAsync(filtro, formato == "csv", ct);
+        if (formato == "json") return Ok(reporte);
+        return Responder(new Reporte<FilaHistorialCartaq>(reporte.Datos, null), formato, "cartaq",
+            ["Id", "Origen", "UsuarioId", "BeneficiarioId", "NombreBeneficiario", "NumeroCliente", "Entorno",
+                "FechaReferenciaUtc", "InicioVigencia", "FinVigenciaExclusivo", "TipoContratacion", "EstadoContratacion",
+                "TotalContratado", "PagoId", "PedidoId", "EstadoPago", "ImportePago", "PagoConfirmadoEnUtc", "MembresiaAnteriorId", "RegularizacionId",
+                "RegularizadaEnProduction", "RegularizadaEnSandbox"],
+            r => [r.Id, r.Origen, r.UsuarioId, r.BeneficiarioId, r.NombreBeneficiario, r.NumeroCliente, r.Entorno,
+                r.FechaReferenciaUtc, r.InicioVigencia, r.FinVigenciaExclusivo, r.TipoContratacion, r.EstadoContratacion,
+                r.TotalContratado, r.PagoId, r.PedidoId, r.EstadoPago, r.ImportePago, r.PagoConfirmadoEnUtc, r.MembresiaAnteriorId, r.RegularizacionId,
+                r.RegularizadaEnProduction, r.RegularizadaEnSandbox]);
+    }
+
     [HttpGet("eventos")]
     public async Task<IActionResult> Eventos([FromQuery] FiltroReporteEventos filtro,CancellationToken ct,
         [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")

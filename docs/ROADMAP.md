@@ -2,6 +2,8 @@
 
 Última actualización: **16 de diciembre de 2026**.
 
+**B04 · Historial y reporte CARTAQ implementados.** La cuenta consulta altas y renovaciones V1 junto con sus membresías anteriores. El reporte administrativo JSON/CSV distingue origen, beneficiario, entorno y vínculo con el pago, y agrega solo cobros V1 confirmados en totales separados para Production y Sandbox. Pendiente integración con Thiago. El CSV comercial de eventos se pospone. B03 queda en pausa hasta que Kevin y Thiago confirmen su alcance comercial. [Contrato](REPORTES-CARTAQ.md).
+
 **B02 · Registro y revisión de equipo propio CARTAQ implementados en backend.** Recepción y Administración registran equipo por beneficiario y dejan evidencia de la revisión en cada visita. Si hay equipo declarado, una revisión pendiente o rechazada bloquea la llegada manual o por QR. Pendientes aplicar `20261217032853_EquipoPropioCartaq` e integrar el [contrato](EQUIPO-PROPIO-CARTAQ.md) con Thiago. El siguiente bloque propuesto es B03.
 
 **B01 · Tarifa CARTAQ por beneficiario implementada en backend.** La asignación de beneficiarios actualiza el total de reservas web y de mostrador según la vigencia personal en la fecha local de la actividad. Se guarda la tarifa aplicada por persona y se exponen precio unitario, subtotal y total. Clip exige el importe y la versión vigentes, y los sellos se acreditan por unidades. La aplicación de `20261217031051_TarifaCartaqBeneficiarios` queda por verificar. Thiago puede integrar el desglose siguiendo el [contrato frontend](FRONTEND-CONTRATOS.md#b01--tarifa-cartaq-por-beneficiario).

@@ -163,6 +163,20 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
         return CrearAsync(ConsultasInventario.Crear(db, filtro), filtro, exportar, null, ct);
     }
 
+    public async Task<ReporteCartaq> CartaqAsync(FiltroHistorialCartaq filtro, bool exportar, CancellationToken ct)
+    {
+        await using var lectura = await HistorialCartaqService.AbrirLecturaAsync(db, ct);
+        var filas = HistorialCartaqService.Consulta(db, null, filtro);
+        var confirmados = await filas.Where(f => f.Origen == OrigenCartaq.ContratacionV1 &&
+                f.EstadoPago == EstadoPago.Confirmado && f.PagoConfirmadoEnUtc != null)
+            .GroupBy(f => f.Entorno)
+            .Select(g => new { Entorno = g.Key, Importe = g.Sum(f => f.ImportePago) }).ToListAsync(ct);
+        var reporte = await CrearAsync(filas, filtro, exportar, null, ct);
+        return new(reporte.Datos,
+            confirmados.SingleOrDefault(x => x.Entorno == EntornoClip.Production)?.Importe ?? 0m,
+            confirmados.SingleOrDefault(x => x.Entorno == EntornoClip.Sandbox)?.Importe ?? 0m);
+    }
+
     private static async Task<Reporte<T>> CrearAsync<T>(IQueryable<T> consulta, FiltroPagina filtro,
         bool exportar, decimal? confirmado, CancellationToken ct)
     {

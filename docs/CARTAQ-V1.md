@@ -18,6 +18,8 @@ La [tarifa CARTAQ de reservas B01](UNIDADES-PAQUETES.md#tarifa-cartaq-por-benefi
 
 El flujo [B02 de equipo propio](EQUIPO-PROPIO-CARTAQ.md) requiere aprobación presencial por visita cuando se declara equipo y utiliza el mismo criterio de vigencia que B01.
 
+El [historial unificado B04](REPORTES-CARTAQ.md) reúne las vigencias históricas y las contrataciones V1 de la cuenta. El reporte administrativo identifica los vínculos con regularizaciones y distingue los cobros V1 confirmados de los pagos históricos relacionados con tienda.
+
 1. Cotizar y crear contratación como en [el contrato inicial](CARTAQ-CONTRATACION.md).
 2. Mostrar «Pendiente de revisión presencial» si `revisionAprobadaEnUtc` es `null`; ocultar o deshabilitar pago. El backend devuelve 409 si se intenta cobrar sin revisión.
 3. Personal revisa documentos y llama `POST /api/administracion/cartaq/contrataciones/{id}/revision` con `{ "version": "VERSION_ACTUAL" }`. Responde la contratación con `revisionAprobadaEnUtc`, `revisadoPorId` y **una versión nueva**. Usar esa versión en el pago.

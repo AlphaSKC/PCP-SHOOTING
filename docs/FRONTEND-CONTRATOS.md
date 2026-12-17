@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## B04 · Historial y reportes CARTAQ
+
+El perfil puede usar `GET /api/cartaq/historial` para consultar toda la actividad CARTAQ de la cuenta en un historial paginado. Administrador puede consultar o exportar `GET /api/reportes/cartaq`. Mostrar el origen de cada fila y los totales V1 de Production y Sandbox por separado. Los importes históricos referencian pagos de tienda. [Campos, filtros y reglas](REPORTES-CARTAQ.md).
+
 ## B02 · Revisión de equipo propio en llegada
 
 El detalle administrativo de reserva incluye `participanteId`. Recepción usa ese identificador para declarar y revisar por visita el equipo registrado del beneficiario. Después de cada operación, recargar la ficha de llegada para leer `equipoPropioCompleto` y la nueva versión. [Rutas, campos y reglas](EQUIPO-PROPIO-CARTAQ.md).
