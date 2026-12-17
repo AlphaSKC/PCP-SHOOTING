@@ -26,7 +26,9 @@ El QR contiene únicamente el UUID de reserva protegido con ASP.NET Data Protect
 
 ## Consulta y estados
 
-La respuesta contiene `reservaId`, `version`, `estadoAsistencia`, `pagada`, `inicioUtc`, `desdeLlegadaUtc`, `hastaLlegadaUtc`, `responsivasCompletas`, `bloqueo`, `registradaEnUtc`, `llegadaConQr` y `fidelidad`. Esta última es null en lectura y ausencia; en utilización devuelve la tarjeta del cliente, con `selloAgregado` indicando si esta llegada sumó uno.
+La respuesta contiene `reservaId`, `version`, `estadoAsistencia`, `pagada`, `inicioUtc`, `desdeLlegadaUtc`, `hastaLlegadaUtc`, `responsivasCompletas`, `equipoPropioCompleto`, `bloqueo`, `registradaEnUtc`, `llegadaConQr` y `fidelidad`. Fidelidad es null en lectura y ausencia. En utilización devuelve la tarjeta del cliente, con `selloAgregado` indicando si esta llegada sumó uno.
+
+`equipoPropioCompleto` es verdadero cuando toda declaración tiene una revisión aprobada aplicable o la reserva carece de declaraciones. Una revisión pendiente o rechazada produce 409 al registrar llegada manual o por QR. Después de declarar o revisar equipo, recargar el detalle de llegada para obtener la versión de asistencia actualizada. [Contrato de equipo propio CARTAQ](EQUIPO-PROPIO-CARTAQ.md).
 
 Asistencia usa enums textuales **Pendiente, Utilizada, NoAsistio**, separados del estado financiero existente. Los listados/detalles propios y administrativos y el historial del cliente incluyen `estadoAsistencia`; el listado administrativo acepta además `estadoAsistencia=NoAsistio` (u otro estado). `estado=Pagada` sigue describiendo pago, incluso si no asistió. El historial administrativo añade `ultimaVisitaEnUtc`, máxima fecha de utilización real o null; no se deduce de reservas pagadas, ausencias ni ajustes de sellos.
 

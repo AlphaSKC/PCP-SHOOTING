@@ -112,7 +112,7 @@ Los IDs **B01–B07** identifican el orden de trabajo de esta guía. La tabla in
 | ID | Pendiente real | Propuesta para primera entrega / límites |
 | --- | --- | --- |
 | **B01** | Backend implementado. Pendientes aplicar migración, publicar e integrar el desglose. | La asignación en web y mostrador fija la tarifa por beneficiario y unidades según la fecha local de actividad. [Contrato](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario). |
-| **B02** | Registro de equipo propio CARTAQ y revisión por visita. | Registro básico ligado al beneficiario y comprobación manual de Recepción de correspondencia/equipo y condición de menos de 140 julios indicada por cliente. Proponer campos mínimos/identificador y evidencia de operador/fecha; no venta, medición automática ni habilitación por un dato declarado sin revisión. |
+| **B02** | Backend de registro y revisión de equipo propio por visita implementado. | La revisión pendiente o rechazada bloquea la llegada con equipo declarado. Pendientes la migración y la integración de [B02](EQUIPO-PROPIO-CARTAQ.md). |
 | **B03** | Solicitud de factura. No hay módulo/API de solicitudes. | Captura de datos fiscales, vínculo a operación pagada, bandeja y seguimiento administrativo; el club emite por fuera. Propuesta de campos a validar: RFC, razón social, CP/régimen/uso fiscal y correo. No implementar emisión CFDI/PAC ni inventar requerimientos fiscales como reglas confirmadas. |
 | **B04** | Unificación de reportes/historiales CARTAQ nuevos y anteriores; ampliación comercial de eventos. | Distinguir origen, beneficiario, entorno y pago. No presentar un pago CARTAQ como pago de tienda ni duplicar ingresos. Eventos ya tiene indicadores/listado; un CSV comercial adicional puede posponerse si se acuerda. |
 | **B05** | Avisos automáticos por correo/WhatsApp. Guardar plantillas/contacto no envía mensajes. | V1 puede usar WhatsApp manual existente. Se puede preparar envío de correo/reintentos sin credenciales, pero envío real depende de proveedor/remitente/configuración. WhatsApp automático requiere su integración; no asumir que el número de contacto la habilita. |
@@ -146,7 +146,7 @@ Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip 
 
 ## 6. Alcance propuesto y lo que no debe colarse en V1
 
-**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas y tarifa CARTAQ por beneficiario B01. **Recomendado para continuar:** B02 → B03 → B04. B05/B06/B07 requieren elegir el alcance concreto; se pueden mantener alternativas manuales/actuales para una primera revisión.
+**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas, tarifa CARTAQ por beneficiario B01 y revisión de equipo propio B02. **Recomendado para continuar:** B03 → B04. B05/B06/B07 requieren elegir el alcance concreto; se pueden mantener alternativas manuales/actuales para una primera revisión.
 
 No prometer como entregado: emisión CFDI automática, débito recurrente CARTAQ, recargas vendidas en línea, almacenamiento de documentos sensibles de ingreso, diferencias/saldos/reembolsos de eventos, PDF binario de responsiva, envíos automáticos sin proveedor ni integración o excepciones comerciales aún no implementadas.
 
@@ -243,7 +243,7 @@ Estamos continuando PCP Shooting desde otra computadora. Lee primero docs/CONTIN
 
 Trabajamos backend ASP.NET Core/.NET 10 con EF Core y Supabase PostgreSQL; Thiago integra React/TypeScript. No rehagas CARTAQ V1, Eventos V1 ni la base de responsivas: ya están implementados. Texto oficial de responsiva y conservación siguen pendientes del cliente; demos no habilitan llegada. Clip es el proveedor elegido; no cambies credenciales, entornos ni hagas cargos reales.
 
-Confirma el estado actual de B01 (tarifa CARTAQ por beneficiario), su migración e integración. El siguiente bloque recomendado es B02, con el alcance propuesto en la guía. Las pruebas de concurrencia se omiten por mi instrucción. Cada entrega debe actualizar roadmap/contratos y devolver un mensaje de commit en inglés que empiece con FT:. No hagas commit, push, merge ni despliegue automáticamente.
+Confirma el estado de las migraciones e integración de B01 y B02. El siguiente bloque recomendado es B03, con el alcance propuesto en la guía. Las pruebas de concurrencia se omiten por mi instrucción. Cada entrega debe actualizar roadmap/contratos y devolver un mensaje de commit en inglés que empiece con FT:. No hagas commit, push, merge ni despliegue automáticamente.
 ```
 
 ## 10. Mantener esta guía útil

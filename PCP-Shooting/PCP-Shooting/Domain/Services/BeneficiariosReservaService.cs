@@ -80,7 +80,7 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
             var consumos = cambiaUnidades ? reserva.Consumibles.ToDictionary(c => c.Id, c => UnidadesReserva.Consumo(c.CantidadPorPersona, unidades)) : null;
             var entorno = clip?.Value.Environment ?? EntornoClip.Sandbox;
             var socios = reserva.PrecioSocioInformativo.HasValue
-                ? await SociosVigentesAsync(personas, reserva.Fecha, entorno, ct)
+                ? await VigenciasCartaq.BuscarAsync(db, personas.Select(p => p.Id).ToArray(), reserva.Fecha, entorno, ct)
                 : [];
             foreach (var participante in reserva.Participantes) {
                 var numero = datos.Asignaciones.Single(a => a.LineaId == participante.LineaId).NumeroCliente;
@@ -112,24 +112,6 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
             if (recibo is not null) { await Autorizar(actor, administracion, ct); return recibo.Resultado.Deserialize<BeneficiariosReservaConsulta>(Json)!; }
             throw;
         }
-    }
-
-    private async Task<HashSet<Guid>> SociosVigentesAsync(IReadOnlyList<ClientePersona> personas, DateOnly fecha, EntornoClip entorno, CancellationToken ct)
-    {
-        var ids = personas.Select(p => p.Id).ToArray();
-        var socios = (await db.Set<ContratacionCartaq>().AsNoTracking()
-            .Where(c => ids.Contains(c.ClientePersonaId) && c.Entorno == entorno && c.Estado == EstadoContratacionCartaq.Activada
-                && c.InicioPropuesto <= fecha && c.FinPropuestoExclusivo > fecha)
-            .Select(c => c.ClientePersonaId).Distinct().ToListAsync(ct)).ToHashSet();
-        // La regularización identifica el entorno de una vigencia histórica.
-        var pendientes = ids.Where(id => !socios.Contains(id)).ToArray();
-        if (pendientes.Length == 0) return socios;
-        var regularizados = await db.Set<RegularizacionCartaq>().AsNoTracking()
-            .Where(r => pendientes.Contains(r.ClientePersonaId) && r.Entorno == entorno
-                && r.InicioVigencia <= fecha && r.FinVigenciaExclusivo > fecha)
-            .Select(r => r.ClientePersonaId).Distinct().ToListAsync(ct);
-        socios.UnionWith(regularizados);
-        return socios;
     }
 
     private async Task Autorizar(Guid actor, bool administracion, CancellationToken ct) => Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p => p.Id == actor && p.Activo

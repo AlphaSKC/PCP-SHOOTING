@@ -11,7 +11,7 @@ using PCP_Shooting.Persistence.Models;
 namespace PCP_Shooting.Domain.Services;
 
 public sealed class LlegadasService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj,
-    IDataProtectionProvider proteccion,IResponsivasReserva responsivas,IFidelidadService fidelidad) : ILlegadasService
+    IDataProtectionProvider proteccion,IResponsivasReserva responsivas,IFidelidadService fidelidad,EquipoCartaqService equipos) : ILlegadasService
 {
     private readonly IDataProtector protector=proteccion.CreateProtector("PCP.Reservas.Llegada.v1");
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
@@ -46,6 +46,7 @@ public sealed class LlegadasService(PcpShootingDbContext db,ITransaccionesPersis
             {
                 Exigir(ahora>=r.InicioUtc.AddMinutes(-cfg.LlegadaAnticipadaMinutos) && ahora<=r.InicioUtc.AddMinutes(cfg.ToleranciaLlegadaMinutos),409,"Fuera de la ventana de llegada.");
                 Exigir(await responsivas.CompletasAsync(reserva,ct),409,"Faltan responsivas oficiales firmadas y revisadas de todos los participantes.");
+                Exigir(!await equipos.BloqueaLlegadaAsync(reserva,ct),409,"Falta aprobar la revisión del equipo propio CARTAQ.");
                 Exigir(await db.ParticipantesReserva.AnyAsync(p=>p.ReservaId==reserva,ct),409,"La reserva no tiene participantes.");
                 foreach(var consumo in r.Consumibles)
                 {
@@ -75,7 +76,9 @@ public sealed class LlegadasService(PcpShootingDbContext db,ITransaccionesPersis
     private async Task<LlegadaConsulta> Consulta(ReservaWeb r,CancellationToken ct)
     {
         var cfg=await db.ConfiguracionOperativa.AsNoTracking().SingleAsync(ct);var firmadas=await responsivas.CompletasAsync(r.Id,ct);
-        return new(r.Id,r.VersionAsistencia,r.EstadoAsistencia,r.PagoConfirmadoEnUtc is not null,r.InicioUtc,r.InicioUtc.AddMinutes(-cfg.LlegadaAnticipadaMinutos),r.InicioUtc.AddMinutes(cfg.ToleranciaLlegadaMinutos),firmadas,firmadas?null:"Responsivas pendientes",r.AsistenciaRegistradaEnUtc,r.LlegadaConQr);
+        var equipoCompleto = !await equipos.BloqueaLlegadaAsync(r.Id,ct);
+        var bloqueo = !firmadas ? "Responsivas pendientes" : !equipoCompleto ? "Revisión de equipo propio pendiente o rechazada" : null;
+        return new(r.Id,r.VersionAsistencia,r.EstadoAsistencia,r.PagoConfirmadoEnUtc is not null,r.InicioUtc,r.InicioUtc.AddMinutes(-cfg.LlegadaAnticipadaMinutos),r.InicioUtc.AddMinutes(cfg.ToleranciaLlegadaMinutos),firmadas,bloqueo,r.AsistenciaRegistradaEnUtc,r.LlegadaConQr, EquipoPropioCompleto: equipoCompleto);
     }
     private Guid Leer(string qr)
     {try{Exigir(!string.IsNullOrWhiteSpace(qr) && qr.Length<=2048,400,"QR inválido.");return Guid.Parse(protector.Unprotect(qr));}catch(Exception e)when(e is CryptographicException or FormatException or ArgumentException){throw new OperacionException(400,"QR de reserva inválido.");}}

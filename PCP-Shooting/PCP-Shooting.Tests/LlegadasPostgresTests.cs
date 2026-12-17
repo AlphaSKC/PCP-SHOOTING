@@ -34,7 +34,8 @@ public sealed class LlegadasPostgresTests(PostgresEscriturasFixture fixture) : I
         await db.SaveChangesAsync();
         var reloj=new RelojDisponibilidad(new DateTimeOffset(2026,12,2,17,0,0,TimeSpan.Zero));
         var firmas=new LlegadasTests.Firmadas();var tx=new TransaccionesPersistence(db);var fidelidad=new FidelidadService(db,tx,reloj,firmas);
-        var servicio=new LlegadasService(db,tx,reloj,new EphemeralDataProtectionProvider(),firmas,fidelidad);
+        var equipos = new EquipoCartaqService(db, tx, reloj, Microsoft.Extensions.Options.Options.Create(new ClipSandboxOptions()));
+        var servicio=new LlegadasService(db,tx,reloj,new EphemeralDataProtectionProvider(),firmas,fidelidad,equipos);
         await fidelidad.AjustarAsync(actor,usuario,new(){IdOperacion=Guid.NewGuid(),Cambio=1,Motivo="Saldo inicial"},default);
         async Task<ReservaWeb> Crear()
         {

@@ -7,4 +7,4 @@ public sealed record LeerQrReserva([Required,StringLength(2048)] string Qr);
 public sealed record QrReservaConsulta(Guid ReservaId,string Contenido);
 public sealed record LlegadaConsulta(Guid ReservaId,Guid Version,EstadoAsistenciaReserva EstadoAsistencia,bool Pagada,
     DateTime InicioUtc,DateTime DesdeLlegadaUtc,DateTime HastaLlegadaUtc,bool ResponsivasCompletas,
-    string? Bloqueo,DateTime? RegistradaEnUtc,bool LlegadaConQr,TarjetaFidelidadConsulta? Fidelidad=null);
+    string? Bloqueo,DateTime? RegistradaEnUtc,bool LlegadaConQr,TarjetaFidelidadConsulta? Fidelidad=null,bool EquipoPropioCompleto=true);

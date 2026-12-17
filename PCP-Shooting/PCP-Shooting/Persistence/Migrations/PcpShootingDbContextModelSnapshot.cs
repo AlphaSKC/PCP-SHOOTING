@@ -1416,6 +1416,41 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("EliminacionesProducto");
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.EquipoCartaq", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientePersonaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Identificador")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime>("RegistradoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RegistradoPorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegistradoPorId");
+
+                    b.HasIndex("ClientePersonaId", "Identificador")
+                        .IsUnique();
+
+                    b.ToTable("EquiposCartaq", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.Evento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3997,6 +4032,56 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionEquipoCartaq", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("Coincide")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("CumpleCondicion")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Entorno")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EquipoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ParticipanteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Secuencia")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("VersionAnterior")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("EquipoId");
+
+                    b.HasIndex("ParticipanteId", "Secuencia")
+                        .IsUnique();
+
+                    b.ToTable("RevisionesEquipoCartaq", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RevisionEquipo_Comprobaciones", "(\"Coincide\" IS NULL) = (\"CumpleCondicion\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_RevisionEquipo_Secuencia", "\"Secuencia\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionResponsiva", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4501,6 +4586,21 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
                         .WithMany()
                         .HasForeignKey("CreadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.EquipoCartaq", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.ClientePersona", null)
+                        .WithMany()
+                        .HasForeignKey("ClientePersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -5057,6 +5157,27 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
                         .WithMany()
                         .HasForeignKey("FirmanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ParticipanteReserva", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionEquipoCartaq", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.EquipoCartaq", null)
+                        .WithMany()
+                        .HasForeignKey("EquipoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

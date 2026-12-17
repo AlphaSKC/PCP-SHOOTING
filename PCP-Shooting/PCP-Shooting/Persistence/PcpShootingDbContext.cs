@@ -79,6 +79,9 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<PagoCartaq>(contratacionCartaq);
         var operacionCartaq=new OperacionCartaqConfiguration();
         modelBuilder.ApplyConfiguration<RegularizacionCartaq>(operacionCartaq);
+        var equipoCartaq = new EquipoCartaqConfiguration();
+        modelBuilder.ApplyConfiguration<EquipoCartaq>(equipoCartaq);
+        modelBuilder.ApplyConfiguration<RevisionEquipoCartaq>(equipoCartaq);
         modelBuilder.ApplyConfiguration<ConfiguracionCartaq>(operacionCartaq);
         var inscripcionesEventos=new InscripcionEventoConfiguration();
         modelBuilder.ApplyConfiguration<OperacionEvento>(inscripcionesEventos);

@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## B02 · Revisión de equipo propio en llegada
+
+El detalle administrativo de reserva incluye `participanteId`. Recepción usa ese identificador para declarar y revisar por visita el equipo registrado del beneficiario. Después de cada operación, recargar la ficha de llegada para leer `equipoPropioCompleto` y la nueva versión. [Rutas, campos y reglas](EQUIPO-PROPIO-CARTAQ.md).
+
 ## B01 · Tarifa CARTAQ por beneficiario
 
 Al confirmar beneficiarios, usar `total` y `version` devueltos por el PUT. Cada elemento de `asignaciones` trae `precioUnitario`, `subtotal` y `aplicaTarifaCartaq`. Los detalles web y administrativo devuelven el mismo desglose en `participantes`, junto con `total` y `versionBeneficiarios`. Mostrar el total guardado y bloquear el inicio de checkout hasta que el comprador confirme el importe actualizado. Enviar `importeEsperado` y `versionReserva` al checkout de Clip. Ante un 409 de cotización, recargar el detalle antes de intentar pagar. [Contrato de cantidades, cotización y compatibilidad](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario).

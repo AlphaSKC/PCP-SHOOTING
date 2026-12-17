@@ -282,7 +282,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
                 p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
                 r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
                 r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
-                p.PrecioUnitarioCartaq.HasValue)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio)).SingleOrDefaultAsync(ct);
+                p.PrecioUnitarioCartaq.HasValue, p.Id)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio)).SingleOrDefaultAsync(ct);
         return reserva is null ? null : reserva with { CorreoCliente=await cuentas.ConsultarCorreoAsync(reserva.ClienteId,ct) };
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)
