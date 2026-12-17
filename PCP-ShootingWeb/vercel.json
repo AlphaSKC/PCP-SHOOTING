@@ -33,7 +33,7 @@
       ]
     },
     {
-      "source": "/((?!clip-sandbox(?:\\.html)?/?$|reservar/confirmacion/[^/]+/?$|tienda/pedido/[^/]+/?$).*)",
+      "source": "/((?!clip-sandbox(?:\\.html)?/?$|reservar/confirmacion/[^/]+/?$|tienda/pedido/[^/]+/?$|eventos/inscripcion/[^/]+/?$|membresias/contratacion/[^/]+/?$).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -42,7 +42,7 @@
       ]
     },
     {
-      "source": "/((?:clip-sandbox(?:\\.html)?/?|reservar/confirmacion/[^/]+/?|tienda/pedido/[^/]+/?))",
+      "source": "/((?:clip-sandbox(?:\\.html)?/?|reservar/confirmacion/[^/]+/?|tienda/pedido/[^/]+/?|eventos/inscripcion/[^/]+/?|membresias/contratacion/[^/]+/?))",
       "headers": [
         {
           "key": "Content-Security-Policy",

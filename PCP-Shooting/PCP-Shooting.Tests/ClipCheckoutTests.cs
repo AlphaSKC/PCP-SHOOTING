@@ -10,6 +10,49 @@ namespace PCP_Shooting.Tests;
 
 public sealed class ClipCheckoutTests
 {
+    [Fact]
+    public async Task CotizacionCartaqRechazaVersionImporteYEntornoAnterioresAntesDeCobrar()
+    {
+        using var app = App();
+        var reserva = app.Reserva(false);
+        using var cliente = app.Cliente("cliente");
+        var version = app.Leer(db =>
+        {
+            var r = db.ReservasWeb.Single();
+            r.Total = 70m;
+            r.EntornoTarifaCartaq = EntornoClip.Production;
+            db.ParticipantesReserva.Single().PrecioUnitarioCartaq = 70m;
+            db.SaveChanges();
+            return r.VersionBeneficiarios;
+        });
+        var intento = Guid.NewGuid();
+        async Task<HttpStatusCode> Pagar(Guid versionConfirmada, decimal importe)
+        {
+            using var respuesta = await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/checkout/clip", new
+            {
+                idOperacion = intento, cardToken = Guid.NewGuid(), email = "cliente@example.test", telefono = "5555555555",
+                versionReserva = versionConfirmada, importeEsperado = importe, entorno = "Sandbox"
+            });
+            return respuesta.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.Conflict, await Pagar(version, 70m));
+        app.Leer(db =>
+        {
+            db.ReservasWeb.Single().EntornoTarifaCartaq = EntornoClip.Sandbox;
+            return db.SaveChanges();
+        });
+        Assert.Equal(HttpStatusCode.Conflict, await Pagar(Guid.NewGuid(), 70m));
+        Assert.Equal(HttpStatusCode.Conflict, await Pagar(version, 100m));
+        Assert.Equal(0, app.Handler.Llamadas);
+        Assert.Equal(0, app.Leer(db => db.IntentosPagoClip.Count()));
+
+        var pagoRemoto = Guid.NewGuid();
+        app.Handler.Responder = _ => Respuesta(pagoRemoto, intento, true, 70m);
+        Assert.Equal(HttpStatusCode.OK, await Pagar(version, 70m));
+        Assert.Equal(70m, app.Leer(db => db.PagosReserva.Single().Importe));
+        Assert.Equal(0, app.Leer(db => db.Set<CorreoReservaPagada>().Count()));
+    }
+
     [Theory]
     [InlineData("PCP COMERCIO", true)]
     [InlineData("PCP SANDBOX", false)]
@@ -30,6 +73,9 @@ public sealed class ClipCheckoutTests
         Assert.Equal(valido ? HttpStatusCode.OK : HttpStatusCode.BadGateway, response.StatusCode);
         Assert.Equal(EntornoClip.Production, app.Leer(db => db.IntentosPagoClip.Single().Entorno));
         Assert.Equal(valido, app.Leer(db => db.ReservasWeb.Single().PagoConfirmadoEnUtc != null));
+        if (valido)
+            (await cliente.GetAsync($"/api/pagos/clip/{intento}")).EnsureSuccessStatusCode();
+        Assert.Equal(valido ? 1 : 0, app.Leer(db => db.Set<CorreoReservaPagada>().Count(c => c.Id == reserva)));
     }
 
     [Fact]

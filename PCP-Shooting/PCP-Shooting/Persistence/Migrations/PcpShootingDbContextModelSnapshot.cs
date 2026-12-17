@@ -1215,6 +1215,45 @@ namespace PCP_Shooting.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CorreoReservaPagada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ReservaId");
+
+                    b.Property<DateTime>("CreadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MensajeJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ProcesadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ProximoIntentoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Resultado")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProximoIntentoEnUtc")
+                        .HasFilter("\"Resultado\" IS NULL");
+
+                    b.ToTable("CorreosReservasPagadas", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.DetalleOrdenAlimentos", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1235,6 +1274,11 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasDefaultValue(0);
 
                     b.Property<int>("CantidadReintegrada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("CantidadSinExistencia")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
@@ -1276,7 +1320,7 @@ namespace PCP_Shooting.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_DetalleAlimentos_Precio", "\"PrecioUnitario\">0");
 
-                            t.HasCheckConstraint("CK_DetalleAlimentos_Resolucion", "\"CantidadMerma\">=0 AND \"CantidadReintegrada\">=0 AND (\"CantidadMerma\"::bigint+\"CantidadReintegrada\" IN (0,\"Cantidad\")) AND (\"CantidadMerma\"+\"CantidadReintegrada\"=0 OR \"CantidadApartada\"=0)");
+                            t.HasCheckConstraint("CK_DetalleAlimentos_Resolucion", "\"CantidadMerma\">=0 AND \"CantidadReintegrada\">=0 AND \"CantidadSinExistencia\">=0 AND (\"CantidadMerma\"::bigint+\"CantidadReintegrada\"+\"CantidadSinExistencia\" IN (0,\"Cantidad\")) AND (\"CantidadMerma\"::bigint+\"CantidadReintegrada\"+\"CantidadSinExistencia\"=0 OR \"CantidadApartada\"=0)");
                         });
                 });
 
@@ -1416,6 +1460,41 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("EliminacionesProducto");
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.EquipoCartaq", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientePersonaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Identificador")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime>("RegistradoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RegistradoPorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegistradoPorId");
+
+                    b.HasIndex("ClientePersonaId", "Identificador")
+                        .IsUnique();
+
+                    b.ToTable("EquiposCartaq", (string)null);
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.Evento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1547,6 +1626,65 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasIndex("DocumentoId");
 
                     b.ToTable("ExpedientesResponsiva", (string)null);
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.FaltanteOrdenAlimentos", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("CerradoConOrden")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("DetalleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MotivoResolucion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("OrdenId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ReportadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReportadoPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ResueltoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ResueltoPorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DetalleId")
+                        .IsUnique()
+                        .HasFilter("\"ResueltoEnUtc\" IS NULL");
+
+                    b.HasIndex("ReportadoPorId");
+
+                    b.HasIndex("ResueltoPorId");
+
+                    b.HasIndex("OrdenId", "DetalleId");
+
+                    b.ToTable("FaltantesOrdenAlimentos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FaltanteAlimentos_Datos", "\"Cantidad\" BETWEEN 1 AND 100 AND length(trim(\"Motivo\"))>0");
+
+                            t.HasCheckConstraint("CK_FaltanteAlimentos_Resolucion", "(\"ResueltoEnUtc\" IS NULL AND \"ResueltoPorId\" IS NULL AND \"MotivoResolucion\" IS NULL AND NOT \"CerradoConOrden\") OR (\"ResueltoEnUtc\" IS NOT NULL AND \"ResueltoPorId\" IS NOT NULL AND \"MotivoResolucion\" IS NOT NULL AND length(trim(\"MotivoResolucion\"))>0)");
+                        });
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.FotoGaleria", b =>
@@ -2850,7 +2988,7 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("OperacionesOrdenAlimentos", null, t =>
                         {
-                            t.HasCheckConstraint("CK_OperacionAlimentos_Tipo", "\"Tipo\" IN ('EnPreparacion','Listo','Cobro','Entrega','NoRecogido')");
+                            t.HasCheckConstraint("CK_OperacionAlimentos_Tipo", "\"Tipo\" IN ('EnPreparacion','Listo','Cobro','Entrega','NoRecogido','ReportarFaltante','ResolverFaltante','CierrePorFaltante')");
                         });
                 });
 
@@ -2861,6 +2999,9 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("ActualizadaEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CerradaPorFaltanteEnUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ClienteId")
@@ -2893,6 +3034,10 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.Property<int?>("MetodoCobro")
                         .HasColumnType("integer");
+
+                    b.Property<string>("MotivoCierreFaltante")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("MotivoNoRecogido")
                         .HasMaxLength(500)
@@ -2945,17 +3090,21 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("OrdenesAlimentos", null, t =>
                         {
+                            t.HasCheckConstraint("CK_OrdenAlimentos_CierreFaltante", "(\"Estado\"=5 AND \"CerradaPorFaltanteEnUtc\" IS NOT NULL AND \"MotivoCierreFaltante\" IS NOT NULL AND length(trim(\"MotivoCierreFaltante\"))>0 AND \"PagoConfirmadoEnUtc\" IS NULL) OR (\"Estado\"<>5 AND \"CerradaPorFaltanteEnUtc\" IS NULL AND \"MotivoCierreFaltante\" IS NULL)");
+
                             t.HasCheckConstraint("CK_OrdenAlimentos_Cliente", "\"EsMostrador\" OR \"ClienteId\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Entrega", "(\"Estado\"=3 AND \"EntregadaEnUtc\" IS NOT NULL AND \"PagoConfirmadoEnUtc\" IS NOT NULL) OR (\"Estado\"<>3 AND \"EntregadaEnUtc\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_OrdenAlimentos_Estado", "\"Estado\" IN (0,1,2,3,4)");
+                            t.HasCheckConstraint("CK_OrdenAlimentos_Estado", "\"Estado\" IN (0,1,2,3,4,5)");
 
-                            t.HasCheckConstraint("CK_OrdenAlimentos_NoRecogido", "(\"Estado\"=4 AND \"NoRecogidoEnUtc\" IS NOT NULL AND \"ResueltoPorId\" IS NOT NULL AND \"MotivoNoRecogido\" IS NOT NULL AND length(trim(\"MotivoNoRecogido\"))>0) OR (\"Estado\"<>4 AND \"NoRecogidoEnUtc\" IS NULL AND \"ResueltoPorId\" IS NULL AND \"MotivoNoRecogido\" IS NULL)");
+                            t.HasCheckConstraint("CK_OrdenAlimentos_NoRecogido", "(\"Estado\"=4 AND \"NoRecogidoEnUtc\" IS NOT NULL AND \"MotivoNoRecogido\" IS NOT NULL AND length(trim(\"MotivoNoRecogido\"))>0) OR (\"Estado\"<>4 AND \"NoRecogidoEnUtc\" IS NULL AND \"MotivoNoRecogido\" IS NULL)");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Nombre", "length(trim(\"NombreRecogida\"))>0");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Pago", "(\"PagoConfirmadoEnUtc\" IS NULL AND \"ImporteConfirmado\"=0 AND \"MetodoCobro\" IS NULL AND \"ReferenciaCobro\" IS NULL) OR (\"PagoConfirmadoEnUtc\" IS NOT NULL AND \"ImporteConfirmado\"=\"Total\" AND \"MetodoCobro\" IN (0,1) AND \"MetodoCobro\" IS NOT NULL AND length(trim(\"ReferenciaCobro\"))>0 AND \"ReferenciaCobro\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_OrdenAlimentos_Resolutor", "(\"Estado\" IN (4,5)) = (\"ResueltoPorId\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Total", "\"Total\" > 0 AND \"ImporteConfirmado\" >= 0 AND \"ImporteConfirmado\" <= \"Total\"");
                         });
@@ -3338,6 +3487,10 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<string>("NumeroCliente")
                         .HasMaxLength(9)
                         .HasColumnType("character varying(9)");
+
+                    b.Property<decimal?>("PrecioUnitarioCartaq")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<Guid>("ReservaId")
                         .HasColumnType("uuid");
@@ -3761,6 +3914,9 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<int?>("EntornoTarifaCartaq")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("EsCanjePremio")
                         .HasColumnType("boolean");
 
@@ -3987,6 +4143,56 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("ResponsivasFirmadas", null, t =>
                         {
                             t.HasCheckConstraint("CK_ResponsivaFirmada_Datos", "\"Secuencia\">0 AND \"EdadParticipante\">=0 AND jsonb_typeof(\"Trazos\")='array'");
+                        });
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionEquipoCartaq", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("Coincide")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("CumpleCondicion")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Entorno")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EquipoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ParticipanteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Secuencia")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("VersionAnterior")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("EquipoId");
+
+                    b.HasIndex("ParticipanteId", "Secuencia")
+                        .IsUnique();
+
+                    b.ToTable("RevisionesEquipoCartaq", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RevisionEquipo_Comprobaciones", "(\"Coincide\" IS NULL) = (\"CumpleCondicion\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_RevisionEquipo_Secuencia", "\"Secuencia\" > 0");
                         });
                 });
 
@@ -4449,6 +4655,17 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CorreoReservaPagada", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", "Reserva")
+                        .WithOne()
+                        .HasForeignKey("PCP_Shooting.Persistence.Models.CorreoReservaPagada", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reserva");
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.DetalleOrdenAlimentos", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.OrdenAlimentos", null)
@@ -4498,6 +4715,21 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.EquipoCartaq", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.ClientePersona", null)
+                        .WithMany()
+                        .HasForeignKey("ClientePersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
@@ -4509,6 +4741,33 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", null)
                         .WithOne()
                         .HasForeignKey("PCP_Shooting.Persistence.Models.ExpedienteResponsiva", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.FaltanteOrdenAlimentos", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.OrdenAlimentos", null)
+                        .WithMany("Faltantes")
+                        .HasForeignKey("OrdenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ReportadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ResueltoPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DetalleOrdenAlimentos", null)
+                        .WithMany()
+                        .HasForeignKey("OrdenId", "DetalleId")
+                        .HasPrincipalKey("OrdenId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -5060,6 +5319,27 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionEquipoCartaq", b =>
+                {
+                    b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.EquipoCartaq", null)
+                        .WithMany()
+                        .HasForeignKey("EquipoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.ParticipanteReserva", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.RevisionResponsiva", b =>
                 {
                     b.HasOne("PCP_Shooting.Persistence.Models.PerfilUsuario", null)
@@ -5107,6 +5387,8 @@ namespace PCP_Shooting.Persistence.Migrations
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.OrdenAlimentos", b =>
                 {
                     b.Navigation("Detalles");
+
+                    b.Navigation("Faltantes");
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.Paquete", b =>

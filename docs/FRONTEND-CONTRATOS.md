@@ -1,5 +1,25 @@
 # Ampliaciones para frontend
 
+## B06 · Faltantes de alimentos
+
+Mostrar `tieneFaltantesAbiertos` en la ficha operativa. Barra puede reportar una partida. Recepción o Administración puede confirmar la reposición o cerrar una orden sin cobrar. El mapeo de estados y el reporte deben incorporar `CerradaPorFaltante`. [Rutas, permisos y distribución de unidades](FALTANTES-ALIMENTOS.md)
+
+## B05 · Correo de reserva pagada
+
+El backend prepara el correo tras confirmar el pago real. Usa el campo `notifyEmail` de configuración y el enlace existente `/reservar/confirmacion/{id}`. El frontend muestra la confirmación de pago según la API de reservas. La entrega del correo se comprueba por separado en el proveedor. [Contrato y configuración](CORREO-RESERVA-PAGADA.md).
+
+## B04 · Historial y reportes CARTAQ
+
+El perfil puede usar `GET /api/cartaq/historial` para consultar toda la actividad CARTAQ de la cuenta en un historial paginado. Administrador puede consultar o exportar `GET /api/reportes/cartaq`. Mostrar el origen de cada fila y los totales V1 de Production y Sandbox por separado. Los importes históricos referencian pagos de tienda. [Campos, filtros y reglas](REPORTES-CARTAQ.md).
+
+## B02 · Revisión de equipo propio en llegada
+
+El detalle administrativo de reserva incluye `participanteId`. Recepción usa ese identificador para declarar y revisar por visita el equipo registrado del beneficiario. Después de cada operación, recargar la ficha de llegada para leer `equipoPropioCompleto` y la nueva versión. [Rutas, campos y reglas](EQUIPO-PROPIO-CARTAQ.md).
+
+## B01 · Tarifa CARTAQ por beneficiario
+
+Al confirmar beneficiarios, usar `total` y `version` devueltos por el PUT. Cada elemento de `asignaciones` trae `precioUnitario`, `subtotal` y `aplicaTarifaCartaq`. Los detalles web y administrativo devuelven el mismo desglose en `participantes`, junto con `total` y `versionBeneficiarios`. Mostrar el total guardado y bloquear el inicio de checkout hasta que el comprador confirme el importe actualizado. Enviar `importeEsperado` y `versionReserva` al checkout de Clip. Ante un 409 de cotización, recargar el detalle antes de intentar pagar. [Contrato de cantidades, cotización y compatibilidad](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario).
+
 ## R06.3 · base de responsivas · 15 dic 2026
 
 [Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. Cliente debe entregar texto oficial y conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.

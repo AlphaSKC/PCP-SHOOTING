@@ -13,6 +13,7 @@ Requieren un token de usuario activo con rol **Administrador**. Cliente, Recepci
 | `/api/reportes/reservas` | `usuarioId`, `estado` financiero, `estadoAsistencia` (`Pendiente`, `Utilizada`, `NoAsistio`), `desdeUtc`, `hastaUtc`; [contrato R08](REPORTES-RESERVAS.md) |
 | `/api/reportes/alimentos` | `usuarioId`, `productoId`, `desdeUtc`, `hastaUtc`; solo partidas de alimentos en pedidos pagados/recogidos |
 | `/api/reportes/eventos` | F31: `estado`, `desdeUtc`, `hastaUtc` por inicio del evento; [contrato](REPORTES-EVENTOS.md) |
+| `/api/reportes/cartaq` | `beneficiarioId`, `origen`, `entorno`, `estadoPago`, `desdeUtc`, `hastaUtc`; [contrato y totales por entorno](REPORTES-CARTAQ.md) |
 
 Todos aceptan `formato=json` (predeterminado) o `formato=csv`. JSON admite `pagina` (predeterminado 1) y `tamanoPagina` (predeterminado 20, máximo 100).
 

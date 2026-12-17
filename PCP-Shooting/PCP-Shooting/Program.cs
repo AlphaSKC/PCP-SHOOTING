@@ -34,6 +34,8 @@ builder.Services.AddScoped<IPedidosService, PedidosService>();
 builder.Services.AddScoped<IMembresiasService, MembresiasService>();
 builder.Services.AddScoped<IContratacionCartaqService,ContratacionCartaqService>();
 builder.Services.AddScoped<OperacionCartaqService>();
+builder.Services.AddScoped<HistorialCartaqService>();
+builder.Services.AddScoped<EquipoCartaqService>();
 builder.Services.AddScoped<InscripcionesEventosService>();
 builder.Services.AddScoped<IInscripcionesEventosService>(sp=>sp.GetRequiredService<InscripcionesEventosService>());
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.ContratacionCartaqOptions>().BindConfiguration("Cartaq");
@@ -80,6 +82,11 @@ builder.Services.AddScoped<ClipCheckoutService>();
 builder.Services.AddScoped<ClipWebhookService>();
 builder.Services.AddHostedService<ClipWebhookWorker>();
 builder.Services.AddHostedService<ClipConciliacionWorker>();
+builder.Services.Configure<CorreoReservaOptions>(builder.Configuration.GetSection("CorreoReservas"));
+builder.Services.AddHttpClient(nameof(CorreoReservaService)).ConfigurePrimaryHttpMessageHandler(() =>
+    new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<CorreoReservaService>();
+builder.Services.AddHostedService<CorreoReservaWorker>();
 builder.Services.AddHttpClient("ClipSandbox", client => { client.Timeout = TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize = 65536; })
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddOptions<ConciliacionProgramadaOptions>().Bind(builder.Configuration.GetSection(ConciliacionProgramadaOptions.Section))

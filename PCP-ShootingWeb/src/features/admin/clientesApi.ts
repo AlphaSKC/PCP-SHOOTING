@@ -116,27 +116,6 @@ export async function getMoreReservations(id: string, page: number): Promise<{ i
   return { items: h.reservations, total: h.reservationsTotal };
 }
 
-const emailCache = new Map<string, Promise<string | null>>();
-
-/**
- * Correo de un cliente (Supabase Auth) desde su historial: solo Administrador (la ruta lo exige).
- * Mientras la reserva administrativa no traiga `correoCliente`, la pantalla de reservas lo consulta aquí (con caché).
- */
-export function getClientEmail(id: string): Promise<string | null> {
-  let p = emailCache.get(id);
-  if (!p) {
-    p = apiGet<ApiHistory>(`/api/administracion/usuarios/${id}/historial`, { tamanoPagina: 1 }).then(
-      (h) => h.correo ?? null,
-      () => {
-        emailCache.delete(id);
-        return null;
-      },
-    );
-    emailCache.set(id, p);
-  }
-  return p;
-}
-
 /** Fecha local del club (YYYY-MM-DD) de un instante UTC. */
 export const clubDate = (isoUtc: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cancun', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(isoUtc));

@@ -5,10 +5,11 @@
  *   GET  /api/administracion/eventos?estado&busqueda&proximos       (Administrador) todos los estados
  *   POST /api/administracion/eventos                                crear
  *   PUT  /api/administracion/eventos/{id}                           documento completo + version (409 = slug repetido o versión vieja)
- * Solo información: SIN inscripciones, cupo, precio ni pago (OQ-04). No ocupa líneas. Imagen solo por URL HTTPS.
+ * Imagen: URL HTTPS o archivo con POST /api/administracion/eventos/{id}/imagen (multipart «archivo» + «idOperacion» → { imagenUrl, version });
+ *   ruta SOLICITADA a Kevin (15 dic, mismo contrato que la portada del blog). Mientras no exista, la pantalla pide pegar un enlace.
  * Fechas: se capturan en hora del club (UTC−5) y la API las guarda en UTC.
  */
-import { ApiError, apiGet, apiGetAll, apiPost, apiPut } from '@/lib/api';
+import { ApiError, apiGet, apiGetAll, apiPost, apiPut, apiUpload } from '@/lib/api';
 
 export type EventState = 'Borrador' | 'Publicado' | 'Archivado';
 
@@ -187,4 +188,16 @@ export async function saveEvent(d: EventDraft, state: EventState): Promise<Event
   };
   const r = d.id ? await apiPut<ApiAdmin>(`${ADMIN}/${d.id}`, { ...body, version: d.version }) : await apiPost<ApiAdmin>(ADMIN, body);
   return toDraft(r);
+}
+
+export const EVENT_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
+export const EVENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Sube la imagen del evento (solicitada a Kevin). `ApiError.missingRoute` = la ruta aún no está publicada. */
+export async function uploadEventImage(id: string, file: File, operationId: string): Promise<{ imageUrl: string; version: string }> {
+  const form = new FormData();
+  form.append('archivo', file);
+  form.append('idOperacion', operationId);
+  const r = await apiUpload<{ imagenUrl: string; version: string }>(`${ADMIN}/${id}/imagen`, form);
+  return { imageUrl: r.imagenUrl, version: r.version };
 }

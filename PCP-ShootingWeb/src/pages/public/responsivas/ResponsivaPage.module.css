@@ -1,0 +1,6 @@
+.main {
+  display: grid;
+  gap: 16px;
+  max-width: 860px;
+  padding-block: 24px 48px;
+}

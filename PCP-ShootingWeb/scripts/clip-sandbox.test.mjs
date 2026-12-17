@@ -30,6 +30,10 @@ test('navegar dentro de la SPA no cambia la CSP del documento inicial', () => {
   assert.equal(checkoutDocumentAllowsClip('https://example.test/tienda/checkout'), false);
   assert.equal(checkoutDocumentAllowsClip('https://example.test/tienda/pedido/123'), true);
   assert.equal(checkoutDocumentAllowsClip('https://example.test/reservar/confirmacion/123?test=1'), true);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/eventos/inscripcion/123'), true);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/eventos/torneo'), false);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/membresias/contratacion/123'), true);
+  assert.equal(checkoutDocumentAllowsClip('https://example.test/membresias'), false);
   assert.equal(checkoutDocumentAllowsClip(''), false);
 });
 

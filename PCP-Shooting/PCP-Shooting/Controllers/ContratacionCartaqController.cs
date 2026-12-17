@@ -21,6 +21,9 @@ public sealed class ContratacionCartaqController(IContratacionCartaqService cart
     [HttpPut("/api/administracion/cartaq/recargas"),Authorize(Policy="Administrador")]
     public Task<ConfiguracionCartaqConsulta> Configurar(GuardarConfiguracionCartaq datos,[FromServices]OperacionCartaqService servicio,CancellationToken ct)=>servicio.GuardarAsync(Actor,datos,ct);
     private Guid Actor => Guid.Parse(User.FindFirstValue("sub")!);
+    [HttpGet("historial")]
+    public Task<PaginaConsulta<FilaHistorialCartaq>> HistorialUnificado([FromQuery] FiltroHistorialCartaq filtro,
+        [FromServices] HistorialCartaqService servicio, CancellationToken ct) => servicio.ConsultarAsync(Actor, filtro, ct);
     [HttpGet("plan"), AllowAnonymous] public PlanCartaqConsulta Plan() => cartaq.Plan();
     [HttpGet("cotizacion/{persona:guid}")] public Task<CotizacionCartaqConsulta> Cotizar(Guid persona, CancellationToken ct) => cartaq.CotizarAsync(Actor, persona, false, ct);
     [HttpPost("contrataciones")] public Task<ContratacionCartaqConsulta> Crear(CrearContratacionCartaq datos, CancellationToken ct) => cartaq.CrearAsync(Actor, datos, false, ct);

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PCP_Shooting.Domain.Interfaces;
 using PCP_Shooting.Domain.Models;
 using PCP_Shooting.Persistence;
@@ -10,7 +11,8 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Services;
 
-public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransaccionesPersistence tx, TimeProvider reloj) : IBeneficiariosReservaService
+public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransaccionesPersistence tx, TimeProvider reloj,
+    IOptions<ClipSandboxOptions>? clip = null) : IBeneficiariosReservaService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -75,15 +77,21 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
                 p => datos.Asignaciones.Single(a => a.LineaId == p.LineaId).CantidadPaquetes ?? p.CantidadPaquetes);
             var unidades = UnidadesReserva.Contar(cantidades.Values);
             var cambiaUnidades = datos.Asignaciones.Any(a => a.CantidadPaquetes.HasValue);
-            var importe = cambiaUnidades ? UnidadesReserva.Importe(reserva.PrecioPorPersona, unidades) : reserva.Total;
             var consumos = cambiaUnidades ? reserva.Consumibles.ToDictionary(c => c.Id, c => UnidadesReserva.Consumo(c.CantidadPorPersona, unidades)) : null;
+            var entorno = clip?.Value.Environment ?? EntornoClip.Sandbox;
+            var socios = reserva.PrecioSocioInformativo.HasValue
+                ? await VigenciasCartaq.BuscarAsync(db, personas.Select(p => p.Id).ToArray(), reserva.Fecha, entorno, ct)
+                : [];
             foreach (var participante in reserva.Participantes) {
                 var numero = datos.Asignaciones.Single(a => a.LineaId == participante.LineaId).NumeroCliente;
-                participante.ClientePersonaId = personas.Single(p => p.NumeroCliente == numero).Id;
+                var persona = personas.Single(p => p.NumeroCliente == numero);
+                participante.ClientePersonaId = persona.Id;
                 participante.NumeroCliente = numero;
                 participante.CantidadPaquetes = cantidades[participante.LineaId];
+                participante.PrecioUnitarioCartaq = socios.Contains(persona.Id) ? reserva.PrecioSocioInformativo : null;
             }
-            reserva.Total = importe;
+            reserva.EntornoTarifaCartaq = socios.Count > 0 ? entorno : null;
+            reserva.Total = UnidadesReserva.ImporteCotizado(reserva);
             if (consumos is not null) foreach (var consumo in reserva.Consumibles) consumo.CantidadTotal = consumos[consumo.Id];
             // Tocar la reserva serializa el cambio con los servicios que abren su pago.
             reserva.VersionBeneficiarios = Guid.NewGuid();
@@ -110,6 +118,11 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
         && (!administracion || p.Rol == RolUsuario.Administrador || p.Rol == RolUsuario.Recepcion), ct), 403, "No tienes permiso para gestionar esta asignación.");
     private static BeneficiariosReservaConsulta Consulta(ReservaWeb r) => new(r.Id, r.VersionBeneficiarios,
         r.Participantes.Count > 0 && r.Participantes.All(p => p.ClientePersonaId.HasValue),
-        r.Participantes.OrderBy(p => p.LineaId).Select(p => new BeneficiarioReservaConsulta(p.LineaId, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes)).ToArray());
+        r.Participantes.OrderBy(p => p.LineaId).Select(p =>
+        {
+            var precio = r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona;
+            return new BeneficiarioReservaConsulta(p.LineaId, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
+                precio, precio * p.CantidadPaquetes, p.PrecioUnitarioCartaq.HasValue);
+        }).ToArray(), r.Total);
     private static void Exigir(bool condicion, int status, string mensaje) { if (!condicion) throw new OperacionException(status, mensaje); }
 }

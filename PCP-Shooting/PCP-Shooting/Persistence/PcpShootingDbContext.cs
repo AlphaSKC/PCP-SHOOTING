@@ -79,6 +79,9 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<PagoCartaq>(contratacionCartaq);
         var operacionCartaq=new OperacionCartaqConfiguration();
         modelBuilder.ApplyConfiguration<RegularizacionCartaq>(operacionCartaq);
+        var equipoCartaq = new EquipoCartaqConfiguration();
+        modelBuilder.ApplyConfiguration<EquipoCartaq>(equipoCartaq);
+        modelBuilder.ApplyConfiguration<RevisionEquipoCartaq>(equipoCartaq);
         modelBuilder.ApplyConfiguration<ConfiguracionCartaq>(operacionCartaq);
         var inscripcionesEventos=new InscripcionEventoConfiguration();
         modelBuilder.ApplyConfiguration<OperacionEvento>(inscripcionesEventos);
@@ -142,6 +145,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<OrdenAlimentos>(alimentos);
         modelBuilder.ApplyConfiguration<DetalleOrdenAlimentos>(alimentos);
         modelBuilder.ApplyConfiguration<OperacionOrdenAlimentos>(alimentos);
+        modelBuilder.ApplyConfiguration<FaltanteOrdenAlimentos>(alimentos);
         modelBuilder.Entity<MovimientoInventario>().HasOne<DetalleOrdenAlimentos>().WithMany().HasForeignKey(m=>m.DetalleOrdenAlimentosId);
         modelBuilder.Entity<MovimientoInventario>().HasIndex(m=>m.DetalleOrdenAlimentosId).IsUnique().HasFilter("\"DetalleOrdenAlimentosId\" IS NOT NULL");
         modelBuilder.Entity<FotoProducto>().ToTable("FotosProducto", t => t.HasCheckConstraint("CK_FotoProducto_Orden", "\"Orden\" BETWEEN 0 AND 7"));
@@ -170,6 +174,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<MarcaAliada>(contenido);
         modelBuilder.ApplyConfiguration<CargaImagenContenido>(contenido);
         modelBuilder.ApplyConfiguration(new ConfiguracionAvisosConfiguration());
+        modelBuilder.ApplyConfiguration(new CorreoReservaPagadaConfiguration());
         var reservas = new ReservaWebConfiguration();
         modelBuilder.ApplyConfiguration(new PCP_Shooting.Persistence.Configurations.BeneficiariosReservaConfiguration());
         var sellosPaquetes = new PCP_Shooting.Persistence.Configurations.SellosPaquetesConfiguration();

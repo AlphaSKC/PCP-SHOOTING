@@ -1,5 +1,7 @@
 # F10 · Configuración de avisos
 
+**B05:** el worker de [correo de reserva pagada](CORREO-RESERVA-PAGADA.md) usa `notifyEmail` como remitente. Para habilitar entregas se requiere además el origen HTTPS del sitio, una clave de Resend y verificar el dominio. El contrato de configuración F10 conserva su forma.
+
 Persistencia de los tres campos que muestra `/admin/configuracion`: correo remitente y dos plantillas de WhatsApp. Implementado en backend el 23 nov 2026; frontend conectado el 25 nov según el roadmap. F20 añade lectura limitada para Recepción el 27 nov, pendiente publicar e integrar esa nueva ruta. Envío efectivo y proveedor pertenecen a R07. Guardar un correo no verifica su dominio ni habilita el envío.
 
 ## Contrato

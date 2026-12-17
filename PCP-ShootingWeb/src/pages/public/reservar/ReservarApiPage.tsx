@@ -63,13 +63,17 @@ type Draft = {
 
 const EMPTY: Draft = { step: 0, packageId: null, people: 1, date: null, time: null, lanes: [], holdOp: null, hold: null, participants: [], reservationOp: null, reservation: null };
 
+/**
+ * El avance NO se guarda (pedido de Thiago, 15 dic): al recargar o salir de /reservar se empieza de cero.
+ * Se borra lo que hubieran guardado versiones anteriores. Un apartado abandonado se libera solo al vencer.
+ */
 function loadDraft(): Draft {
   try {
-    const raw = sessionStorage.getItem(KEY);
-    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Draft) } : EMPTY;
+    sessionStorage.removeItem(KEY);
   } catch {
-    return EMPTY;
+    /* sin almacenamiento */
   }
+  return EMPTY;
 }
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -118,14 +122,6 @@ export default function ReservarApiPage() {
   const { user, status: authStatus } = useAuth();
   const [d, setD] = useState<Draft>(loadDraft);
   const packages = useAsync(getApiPackages, []);
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(KEY, JSON.stringify(d));
-    } catch {
-      /* sin almacenamiento */
-    }
-  }, [d]);
 
   const update = useCallback((c: Partial<Draft>) => setD((s) => ({ ...s, ...c })), []);
   const goTo = useCallback((step: number) => {
@@ -404,7 +400,7 @@ function StepSchedule(props: {
 
       {!loggedIn && !authLoading && slot && (
         <p className={styles.stepLead}>
-          Para apartar tus líneas necesitas una cuenta. <Link to="/login?next=/reservar">Inicia sesión</Link> o <Link to="/registro">crea tu cuenta</Link>: tu selección se conserva.
+          Para apartar tus líneas necesitas una cuenta. <Link to="/login?next=/reservar">Inicia sesión</Link> o <Link to="/registro">crea tu cuenta</Link>; al volver eliges de nuevo tu horario.
         </p>
       )}
 

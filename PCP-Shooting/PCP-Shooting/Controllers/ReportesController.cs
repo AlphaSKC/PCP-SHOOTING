@@ -13,6 +13,23 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReportesController(IReportesService reportes) : ControllerBase
 {
+    [HttpGet("cartaq")]
+    public async Task<IActionResult> Cartaq([FromQuery] FiltroHistorialCartaq filtro, CancellationToken ct,
+        [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")
+    {
+        var reporte = await reportes.CartaqAsync(filtro, formato == "csv", ct);
+        if (formato == "json") return Ok(reporte);
+        return Responder(new Reporte<FilaHistorialCartaq>(reporte.Datos, null), formato, "cartaq",
+            ["Id", "Origen", "UsuarioId", "BeneficiarioId", "NombreBeneficiario", "NumeroCliente", "Entorno",
+                "FechaReferenciaUtc", "InicioVigencia", "FinVigenciaExclusivo", "TipoContratacion", "EstadoContratacion",
+                "TotalContratado", "PagoId", "PedidoId", "EstadoPago", "ImportePago", "PagoConfirmadoEnUtc", "MembresiaAnteriorId", "RegularizacionId",
+                "RegularizadaEnProduction", "RegularizadaEnSandbox"],
+            r => [r.Id, r.Origen, r.UsuarioId, r.BeneficiarioId, r.NombreBeneficiario, r.NumeroCliente, r.Entorno,
+                r.FechaReferenciaUtc, r.InicioVigencia, r.FinVigenciaExclusivo, r.TipoContratacion, r.EstadoContratacion,
+                r.TotalContratado, r.PagoId, r.PedidoId, r.EstadoPago, r.ImportePago, r.PagoConfirmadoEnUtc, r.MembresiaAnteriorId, r.RegularizacionId,
+                r.RegularizadaEnProduction, r.RegularizadaEnSandbox]);
+    }
+
     [HttpGet("eventos")]
     public async Task<IActionResult> Eventos([FromQuery] FiltroReporteEventos filtro,CancellationToken ct,
         [FromQuery,RegularExpression("^(json|csv)$")] string formato="json")
@@ -29,8 +46,8 @@ public sealed class ReportesController(IReportesService reportes) : ControllerBa
         var reporte=await reportes.OrdenesAlimentosAsync(filtro,formato=="csv",ct);
         if(formato!="csv") return Ok(reporte);
         return Responder(new Reporte<OrdenAlimentosReporte>(reporte.Datos,reporte.ImporteConfirmado),formato,"ordenes-alimentos",
-            ["Id","OrdenId","FolioOrden","ClienteId","NombreRecogida","EsMostrador","ProductoId","Sku","NombreProducto","CreadaEnUtc","Estado","Pagada","MetodoCobro","PagoConfirmadoEnUtc","EntregadaEnUtc","Cantidad","PrecioUnitario","TotalPartida","NoRecogidoEnUtc","CantidadMerma","CantidadReintegrada"],
-            a=>[a.Id,a.OrdenId,a.FolioOrden,a.ClienteId,a.NombreRecogida,a.EsMostrador,a.ProductoId,a.Sku,a.NombreProducto,a.CreadaEnUtc,a.Estado,a.Pagada,a.MetodoCobro,a.PagoConfirmadoEnUtc,a.EntregadaEnUtc,a.Cantidad,a.PrecioUnitario,a.Total,a.NoRecogidoEnUtc,a.CantidadMerma,a.CantidadReintegrada]);
+            ["Id","OrdenId","FolioOrden","ClienteId","NombreRecogida","EsMostrador","ProductoId","Sku","NombreProducto","CreadaEnUtc","Estado","Pagada","MetodoCobro","PagoConfirmadoEnUtc","EntregadaEnUtc","Cantidad","PrecioUnitario","TotalPartida","NoRecogidoEnUtc","CantidadMerma","CantidadReintegrada","CerradaPorFaltanteEnUtc","CantidadSinExistencia"],
+            a=>[a.Id,a.OrdenId,a.FolioOrden,a.ClienteId,a.NombreRecogida,a.EsMostrador,a.ProductoId,a.Sku,a.NombreProducto,a.CreadaEnUtc,a.Estado,a.Pagada,a.MetodoCobro,a.PagoConfirmadoEnUtc,a.EntregadaEnUtc,a.Cantidad,a.PrecioUnitario,a.Total,a.NoRecogidoEnUtc,a.CantidadMerma,a.CantidadReintegrada,a.CerradaPorFaltanteEnUtc,a.CantidadSinExistencia]);
     }
 
     [HttpGet("alimentos")]

@@ -91,7 +91,13 @@ const publicRoutes: RouteObject[] = [
   },
   {
     element: <RequireAuth />,
-    children: [{ path: 'perfil', lazy: page(() => import('@/pages/public/perfil/PerfilPage')) }],
+    children: [
+      { path: 'perfil', lazy: page(() => import('@/pages/public/perfil/PerfilPage')) },
+      // Eventos V1: inscripción propia (apartado, pago y pases QR).
+      { path: 'eventos/inscripcion/:id', lazy: page(() => import('@/pages/public/eventos/InscripcionPage')) },
+      { path: 'responsivas/:id', lazy: page(() => import('@/pages/public/responsivas/ResponsivaPage')) },
+      { path: 'membresias/contratacion/:id', lazy: page(() => import('@/pages/public/membresias/ContratacionPage')) },
+    ],
   },
   // Catálogo de componentes: solo existe en desarrollo (no se publica).
   ...(import.meta.env.DEV
@@ -108,6 +114,10 @@ const adminRoutes: RouteObject[] = [
       { index: true, lazy: page(() => import('@/pages/admin/AdminInicioPage')) },
       { path: 'reservas', lazy: page(() => import('@/pages/admin/AdminReservasPage')) },
       { path: 'pedidos', lazy: page(() => import('@/pages/admin/AdminPedidosPage')) },
+      // Eventos V1: Recepción ve inscritos y registra asistencia; el Administrador, todo.
+      { path: 'eventos', lazy: page(() => import('@/pages/admin/AdminEventosPage')) },
+      // CARTAQ V1: Recepción aprueba la revisión presencial de documentos; el Administrador además regulariza.
+      { path: 'socios', lazy: page(() => import('@/pages/admin/AdminSociosPage')) },
     ],
   },
   { path: 'alimentos', lazy: page(() => import('@/pages/admin/AdminAlimentosPage')) },
@@ -118,7 +128,6 @@ const adminRoutes: RouteObject[] = [
       { path: 'productos', lazy: page(() => import('@/pages/admin/AdminProductosPage')) },
       { path: 'paquetes', lazy: page(() => import('@/pages/admin/AdminPaquetesPage')) },
       { path: 'inventario', lazy: page(() => import('@/pages/admin/AdminInventarioPage')) },
-      { path: 'eventos', lazy: page(() => import('@/pages/admin/AdminEventosPage')) },
       { path: 'clientes', lazy: page(() => import('@/pages/admin/AdminClientesPage')) },
       { path: 'reportes', lazy: page(() => import('@/pages/admin/AdminReportesPage')) },
       { path: 'contenido', lazy: page(() => import('@/pages/admin/AdminContenidoPage')) },

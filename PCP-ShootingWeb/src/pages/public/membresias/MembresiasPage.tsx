@@ -7,7 +7,7 @@ import { cx, formatDate, formatMXN } from '@/lib/format';
 import { MembershipSignup } from './MembershipSignup';
 import styles from './MembresiasPage.module.css';
 import { DATA_SOURCE } from '@/lib/api';
-import { PendingPublicPage } from '@/features/pendiente/Pending';
+import MembresiasApi from './MembresiasApi';
 
 const money = (n: number) => formatMXN(n).replace(' MXN', '');
 
@@ -60,17 +60,9 @@ function PlanCard({
   );
 }
 
-/** En modo API esta sección aún no tiene backend: se muestra «pendiente» (sin datos de ejemplo). */
+/** Modo API: CARTAQ V1 (`MembresiasApi`). Modo demo: planes de ejemplo. */
 export default function MembresiasPage() {
-  if (DATA_SOURCE === 'api') return (
-    <PendingPublicPage
-      pageTitle="Membresías CARTAQ"
-      eyebrow="Membresías CARTAQ"
-      title="Hazte socio del club"
-      lead="Membresía interna del club, con pago único por periodo y renovación manual."
-      message="Los planes, beneficios y la inscripción en línea se están definiendo. Si ya eres socio, consulta tu vigencia en tu perfil; para inscribirte o renovar, escríbenos."
-    />
-  );
+  if (DATA_SOURCE === 'api') return <MembresiasApi />;
   return <MembresiasPageDemo />;
 }
 

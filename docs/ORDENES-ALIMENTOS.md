@@ -10,7 +10,7 @@ La propuesta intermedia de preparar únicamente después de pagar fue corregida 
 
 **Desactivado para producción por defecto:** `Alimentos:OrdenesHabilitadas=false` en appsettings. Las escrituras devuelven 503 mientras está desactivado. En pruebas controladas se activa con `Alimentos__OrdenesHabilitadas=true` (reiniciar la aplicación según el entorno). No se activó en Azure ni se modificaron User Secrets para habilitarlo.
 
-La activación operativa sigue pendiente de OQ-05: resolver faltantes y comprobar el recorrido real con frontend/personal. Crear comprueba la disponibilidad y **aparta** todas las partidas en la misma transacción, sin generar salida física ni confirmar pago. Entregar usa el apartado propio y descuenta una sola vez; A03 permite cerrar como NoRecogido y distribuir merma/reintegración. La bandera es de habilitación del módulo, no un horario de cocina ni un botón diario de apertura/cierre; apagarla no libera apartados existentes.
+La activación operativa requiere comprobar el recorrido con Thiago y el personal. Crear comprueba la disponibilidad y **aparta** todas las partidas en la misma transacción. Entregar usa el apartado propio y descuenta una sola vez. A03 permite cerrar como `NoRecogido` y B06 permite [gestionar un faltante y cerrar una orden sin cobrar](FALTANTES-ALIMENTOS.md). Apagar la bandera del módulo conserva los apartados existentes.
 
 La carta pública y las lecturas de órdenes siguen disponibles con sus permisos. No se exige reserva para pedir alimentos. Las órdenes web requieren cuenta activa; Recepción puede crear una orden local para un cliente registrado o para una visita sin cuenta, identificada por nombre de recogida. No hay pedidos web anónimos ni entrega en la línea de tiro.
 

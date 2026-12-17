@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using PCP_Shooting.Persistence;
 using PCP_Shooting.Persistence.Models;
@@ -12,6 +13,97 @@ namespace PCP_Shooting.Tests;
 
 public sealed class LlegadasTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EquipoDeclaradoExigeRevisionAprobadaAntesDeRegistrarLlegada(bool conQr)
+    {
+        var inicio = DateTimeOffset.UtcNow;
+        var reloj = new RelojDisponibilidad(inicio);
+        using var app = new ContenidoImagenesApiTests.App(configurar: s =>
+        {
+            s.RemoveAll<IResponsivasReserva>();
+            s.AddScoped<IResponsivasReserva, Firmadas>();
+            s.RemoveAll<TimeProvider>();
+            s.AddSingleton<TimeProvider>(reloj);
+            s.RemoveAll<IDataProtectionProvider>();
+            s.AddSingleton<IDataProtectionProvider, EphemeralDataProtectionProvider>();
+        });
+        var reserva = Sembrar(app, inicio.UtcDateTime);
+        AgregarParticipanteYStock(app, reserva);
+        var persona = Guid.NewGuid();
+        Guid participante;
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PcpShootingDbContext>();
+            var p = db.ParticipantesReserva.Single();
+            participante = p.Id;
+            p.ClientePersonaId = persona;
+            p.NumeroCliente = "824716953";
+            db.Add(new ClientePersona { Id = persona, UsuarioId = PerfilesFactory.ClienteId, NumeroCliente = p.NumeroCliente, Activo = true });
+            var fecha = db.ReservasWeb.Single().Fecha;
+            db.Add(new ContratacionCartaq
+            {
+                Id = Guid.NewGuid(), ClientePersonaId = persona, Entorno = EntornoClip.Sandbox,
+                Estado = EstadoContratacionCartaq.Activada, InicioPropuesto = fecha, FinPropuestoExclusivo = fecha.AddDays(1)
+            });
+            db.SaveChanges();
+        }
+        using var recepcion = app.Cliente("recepcion");
+        using var cliente = app.Cliente("cliente");
+        var catalogo = $"/api/administracion/cartaq/beneficiarios/{persona}/equipos";
+        var equipoId = Guid.NewGuid();
+        var equipo = new { idOperacion = equipoId, identificador = "REG-01", descripcion = "Equipo registrado" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.PostAsJsonAsync(catalogo, equipo)).StatusCode);
+        (await recepcion.PostAsJsonAsync(catalogo, equipo)).EnsureSuccessStatusCode();
+        var qr = conQr ? (await cliente.GetFromJsonAsync<JsonElement>($"/api/reservas/{reserva}/qr")).GetProperty("contenido").GetString() : null;
+
+        var visita = $"/api/reservas/administracion/{reserva}/participantes/{participante}/equipo";
+        var declaracion = Guid.NewGuid();
+        var declarar = new { idOperacion = declaracion, equipoId };
+        (await recepcion.PostAsJsonAsync(visita, declarar)).EnsureSuccessStatusCode();
+        (await recepcion.PostAsJsonAsync(visita, declarar)).EnsureSuccessStatusCode();
+
+        async Task<HttpStatusCode> Llegar()
+        {
+            var consulta = await recepcion.GetFromJsonAsync<JsonElement>(Ruta(reserva));
+            return (await recepcion.PostAsJsonAsync(Ruta(reserva),
+                new { idOperacion = Guid.NewGuid(), version = consulta.GetProperty("version").GetGuid(), qr })).StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.Conflict, await Llegar());
+        var pendiente = await recepcion.GetFromJsonAsync<JsonElement>(Ruta(reserva));
+        Assert.False(pendiente.GetProperty("equipoPropioCompleto").GetBoolean());
+        var rechazo = await recepcion.PostAsJsonAsync(visita + "/revision",
+            new { idOperacion = Guid.NewGuid(), version = declaracion, coincide = false, cumpleCondicion = false });
+        rechazo.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, await Llegar());
+        var version = (await rechazo.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("version").GetGuid();
+        var aprobar = new { idOperacion = Guid.NewGuid(), version, coincide = true, cumpleCondicion = true };
+        reloj.Ahora = inicio.AddMinutes(-60);
+        var fueraDeVentana = await recepcion.PostAsJsonAsync(visita + "/revision", aprobar);
+        Assert.Equal(HttpStatusCode.Conflict, fueraDeVentana.StatusCode);
+        Assert.Contains("ventana de llegada", await fueraDeVentana.Content.ReadAsStringAsync());
+        reloj.Ahora = inicio;
+        void CambiarEntorno(EntornoClip entorno)
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PcpShootingDbContext>();
+            db.Set<ContratacionCartaq>().Single().Entorno = entorno;
+            Assert.DoesNotContain(db.MovimientosInventario, m => m.Tipo == TipoMovimientoInventario.Salida);
+            db.SaveChanges();
+        }
+        CambiarEntorno(EntornoClip.Production);
+        Assert.Equal(HttpStatusCode.Conflict, (await recepcion.PostAsJsonAsync(visita + "/revision", aprobar)).StatusCode);
+        CambiarEntorno(EntornoClip.Sandbox);
+        (await recepcion.PostAsJsonAsync(visita + "/revision", aprobar)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, await Llegar());
+        (await recepcion.PostAsJsonAsync(visita + "/revision", aprobar)).EnsureSuccessStatusCode();
+        var historial = await recepcion.GetFromJsonAsync<JsonElement[]>(visita);
+        Assert.Equal(new[] { "Aprobada", "Rechazada", "Pendiente" }, historial!.Select(x => x.GetProperty("estado").GetString()));
+        Assert.Equal(HttpStatusCode.Conflict, (await recepcion.PostAsJsonAsync(visita,
+            new { idOperacion = Guid.NewGuid(), equipoId, version = aprobar.idOperacion })).StatusCode);
+    }
+
     [Theory]
     [InlineData(-181,false)]
     [InlineData(-180,true)]

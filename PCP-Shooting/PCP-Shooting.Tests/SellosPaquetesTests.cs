@@ -57,8 +57,10 @@ public sealed class SellosPaquetesTests
         Assert.Equal(EstadoPago.Confirmado, app.Leer(db => db.PagosReserva.Single().Estado));
         Assert.Empty(app.Leer(db => db.Set<LoteSellosPaquete>().ToList()));
     }
-    [Fact]
-    public async Task CadaBeneficiarioIncluidoElMenorRecibeSoloSusPropiasUnidades()
+    [Theory]
+    [InlineData(false, 500)]
+    [InlineData(true, 440)]
+    public async Task CadaBeneficiarioIncluidoElMenorRecibeSoloSusPropiasUnidades(bool tarifaCartaq, int total)
     {
         using var app = App(true); var (id, _) = Reserva(app, 3); var menor = Guid.NewGuid();
         app.Leer(db => {
@@ -66,9 +68,10 @@ public sealed class SellosPaquetesTests
                 NombreMenor = "Menor", Nacimiento = new(2014,1,1), CreadoEnUtc = DateTime.UtcNow });
             var linea = db.LineasTiro.First(l => l.Id != db.ParticipantesReserva.Single().LineaId).Id;
             db.ParticipantesReserva.Add(new ParticipanteReserva { Id = Guid.NewGuid(), ReservaId = id, LineaId = linea, Nombre = "Menor", Nacimiento = new(2014,1,1),
-                ClientePersonaId = menor, NumeroCliente = "695184237", CantidadPaquetes = 2 });
-            var r = db.ReservasWeb.Single(); r.Total = 500; r.PagoConfirmadoEnUtc = DateTime.UtcNow;
-            db.PagosReserva.Add(new PagoReserva { Id = Guid.NewGuid(), ReservaId = id, Importe = 500, Estado = EstadoPago.Confirmado,
+                ClientePersonaId = menor, NumeroCliente = "695184237", CantidadPaquetes = 2, PrecioUnitarioCartaq = tarifaCartaq ? 70m : null });
+            var r = db.ReservasWeb.Single(); r.Total = total; r.PagoConfirmadoEnUtc = DateTime.UtcNow;
+            if (tarifaCartaq) r.EntornoTarifaCartaq = EntornoClip.Production;
+            db.PagosReserva.Add(new PagoReserva { Id = Guid.NewGuid(), ReservaId = id, Importe = total, Estado = EstadoPago.Confirmado,
                 ConfirmadoEnUtc = r.PagoConfirmadoEnUtc, EsPrueba = false, AcreditaSellosPaquetes = true }); return db.SaveChanges();
         });
         using var admin = app.Cliente("admin"); using var cliente = app.Cliente("cliente");

@@ -8,6 +8,68 @@ namespace PCP_Shooting.Tests;
 
 public sealed class BeneficiariosReservaTests
 {
+    [Theory]
+    [InlineData(false, "2026-11-21", EntornoClip.Sandbox, 240)]
+    [InlineData(true, "2026-11-21", EntornoClip.Sandbox, 240)]
+    [InlineData(false, "2026-11-20", EntornoClip.Sandbox, 300)]
+    [InlineData(false, "2026-11-21", EntornoClip.Production, 300)]
+    public async Task CotizaGrupoMixtoPorUnidadesYVigenciaEnFechaDeActividad(bool mostrador, string fin, EntornoClip entorno, int total)
+    {
+        using var app = new DisponibilidadTestApp();
+        using var cliente = app.ClientePara("cliente");
+        using var recepcion = app.ClientePara("recepcion");
+        var socio = Persona(app, "824716953");
+        app.Modificar(db =>
+        {
+            db.Set<Paquete>().Single(p => p.Id == app.PaqueteId).PrecioSocioCartaq = 70m;
+            db.PerfilesUsuario.Single(p => p.Id == PerfilesFactory.AdminId).Nombre = "Invitado";
+            db.Add(new ClientePersona { Id = Guid.NewGuid(), UsuarioId = PerfilesFactory.AdminId, NumeroCliente = "695184237", Activo = true });
+            db.Add(new ContratacionCartaq
+            {
+                Id = Guid.NewGuid(), ClientePersonaId = socio, Entorno = entorno, Estado = EstadoContratacionCartaq.Activada,
+                InicioPropuesto = new(2026, 11, 20), FinPropuestoExclusivo = DateOnly.Parse(fin)
+            });
+        });
+        var lineas = app.Leer(db => db.LineasTiro.OrderBy(l => l.Numero).Take(2).Select(l => l.Id).ToArray());
+        var reserva = Guid.NewGuid();
+        var participantes = new[]
+        {
+            new { lineaId = lineas[0], nombre = "Participante", nacimiento = "2000-01-01", cantidadPaquetes = 2 },
+            new { lineaId = lineas[1], nombre = "Invitado", nacimiento = "2000-01-01", cantidadPaquetes = 1 }
+        };
+        if (mostrador)
+        {
+            (await recepcion.PostAsJsonAsync("/api/reservas/mostrador", new
+            {
+                idOperacion = reserva, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+                fecha = "2026-11-20", hora = "13:00:00", participantes
+            })).EnsureSuccessStatusCode();
+        }
+        else
+        {
+            var apartado = Guid.NewGuid();
+            (await cliente.PostAsJsonAsync("/api/apartados", new { idOperacion = apartado, paqueteId = app.PaqueteId, fecha = "2026-11-20", hora = "13:00:00", lineas })).EnsureSuccessStatusCode();
+            (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, apartadoId = apartado, participantes })).EnsureSuccessStatusCode();
+        }
+        var prefijo = mostrador ? "/api/reservas/administracion" : "/api/reservas";
+        var version = app.Leer(db => db.ReservasWeb.Single().VersionBeneficiarios);
+        var respuesta = await (mostrador ? recepcion : cliente).PutAsJsonAsync($"{prefijo}/{reserva}/beneficiarios", new
+        {
+            idOperacion = Guid.NewGuid(), version,
+            asignaciones = new[] { new { lineaId = lineas[0], numeroCliente = "824716953" }, new { lineaId = lineas[1], numeroCliente = "695184237" } }
+        });
+        respuesta.EnsureSuccessStatusCode();
+        Assert.Equal((decimal)total, app.Leer(db => db.ReservasWeb.Single().Total));
+        var cotizacion = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((decimal)total, cotizacion.GetProperty("total").GetDecimal());
+        var detalle = cotizacion.GetProperty("asignaciones").EnumerateArray().Single(p => p.GetProperty("lineaId").GetGuid() == lineas[0]);
+        Assert.Equal(total == 240 ? 70m : 100m, detalle.GetProperty("precioUnitario").GetDecimal());
+        var reservaActual = await (mostrador ? recepcion : cliente).GetFromJsonAsync<JsonElement>($"{prefijo}/{reserva}");
+        Assert.Equal((decimal)total, reservaActual.GetProperty("total").GetDecimal());
+        Assert.Equal(total - 100m, reservaActual.GetProperty("participantes").EnumerateArray()
+            .Single(p => p.GetProperty("lineaId").GetGuid() == lineas[0]).GetProperty("subtotal").GetDecimal());
+    }
+
     [Fact]
     public async Task LoteConUnaMatriculaInvalidaNoDejaAsignacionParcial()
     {

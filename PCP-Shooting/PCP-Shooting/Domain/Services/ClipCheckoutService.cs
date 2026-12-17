@@ -90,6 +90,8 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     throw new OperacionException(409, "La reserva ya está pagada, venció o cambió de estado.");
                 total = reserva.Total;
                 UnidadesReserva.ValidarCotizacion(reserva, datos.VersionReserva, datos.ImporteEsperado);
+                if (reserva.EntornoTarifaCartaq is EntornoClip entornoTarifa && entornoTarifa != datos.Entorno)
+                    throw new OperacionException(409, "La tarifa CARTAQ pertenece a otro entorno. Confirma de nuevo los beneficiarios.");
                 var pago = reserva.Pagos.SingleOrDefault();
                 var acreditaSellos = sellos is not null && (pago is null || pago.AcreditaSellosPaquetes)
                     && await sellos.ValidarAntesPagoAsync(reserva, options.Value.Environment == EntornoClip.Sandbox, ct);
@@ -211,6 +213,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     var reserva = await db.ReservasWeb.SingleAsync(r => r.Id == actual.ReservaId, ct);
                     if (reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente) { actual.Estado = EstadoIntentoClip.Revision; return true; }
                     pago.Estado = EstadoPago.Confirmado; pago.ConfirmadoEnUtc ??= reloj.GetUtcNow().UtcDateTime;
+                    CorreoReservaService.Encolar(db, reserva, pago);
                     reserva.PagoConfirmadoEnUtc ??= pago.ConfirmadoEnUtc;
                     if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct);
                     actual.AplicadoEnUtc = pago.ConfirmadoEnUtc; actual.AutenticacionUrl = null;

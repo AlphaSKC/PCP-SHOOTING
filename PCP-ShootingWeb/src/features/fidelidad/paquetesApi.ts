@@ -33,6 +33,9 @@ export type PackageStamps = {
   personId: string;
   number: string;
   enabled: boolean;
+  /** 15 dic: generación y canje de premios activos en el servidor (undefined = API anterior). */
+  rewardsEnabled?: boolean;
+  redeemEnabled?: boolean;
   total: number;
   valid: number;
   expired: number;
@@ -60,6 +63,8 @@ type BalanceDto = {
   clientePersonaId: string;
   numeroCliente: string;
   programaHabilitado: boolean;
+  premiosHabilitados?: boolean;
+  canjesHabilitados?: boolean;
   totalObtenidos: number;
   vigentes: number;
   vencidos: number;
@@ -73,6 +78,8 @@ const toBalance = (d: BalanceDto): PackageStamps => ({
   personId: d.clientePersonaId,
   number: d.numeroCliente,
   enabled: d.programaHabilitado,
+  rewardsEnabled: d.premiosHabilitados,
+  redeemEnabled: d.canjesHabilitados,
   total: Number(d.totalObtenidos) || 0,
   valid: Number(d.vigentes) || 0,
   expired: Number(d.vencidos) || 0,

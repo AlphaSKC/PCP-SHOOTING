@@ -38,7 +38,7 @@ Un mismo `idOperacion` con los mismos datos devuelve la reserva existente, inclu
 
 El servidor calcula `total = precioPorPersona × participantes`; el cliente no envía precios. Se guarda copia del código, nombre, descripción, Markdown, versión del paquete, precios, consumibles por persona y totales, fecha, hora, zona y tiempos UTC. Los importes usan `numeric(12,2)`. Editar el catálogo después no modifica esa copia.
 
-Por ahora se aplica la tarifa general. `precioSocioInformativo` conserva el precio CARTAQ del paquete solo como referencia. Falta definir con el cliente qué participantes reciben el beneficio antes de aplicar descuentos. Tampoco se garantiza ni descuenta stock al reservar: el consumo único de inventario se implementará en R06.
+La cotización inicial usa la tarifa general. `precioSocioInformativo` conserva el precio CARTAQ fijado para el paquete. Al asignar beneficiarios, la API aplica esa tarifa por persona y unidades si su vigencia cubre la fecha local de actividad. El detalle expone `precioUnitario`, `subtotal` y `aplicaTarifaCartaq` en cada participante. [Reglas de B01](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario).
 
 ## Persistencia y siguientes pasos
 

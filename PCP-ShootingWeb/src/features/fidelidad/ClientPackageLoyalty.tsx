@@ -99,7 +99,7 @@ export function ClientPackageLoyalty({ personId, userId, name, readOnly = false 
               <strong>Premios: pendiente.</strong> La API publicada todavía no tiene premios ni canje (F32.3.5).
             </p>
           ) : (
-            <RewardsPanel rewards={state.rewards} holder={{ name, kind: 'Adulto', birth: null }} staff readOnly={readOnly} onChanged={reloadQuiet} />
+            <RewardsPanel rewards={state.rewards} holder={{ name, kind: 'Adulto', birth: null }} staff readOnly={readOnly} redeemEnabled={state.me.redeemEnabled !== false} onChanged={reloadQuiet} />
           )}
           {minorsPaged.rows.map(({ person, stamps, rewards }) => (
             <details key={person.id} className={styles.minorDetails}>
@@ -108,11 +108,11 @@ export function ClientPackageLoyalty({ personId, userId, name, readOnly = false 
                 {rewards && rewards.some((r) => !r.reservationId) ? ' · premio disponible' : ''}
               </summary>
               <PackageStampsView b={stamps} holder={person.name} rewards={rewards} pageSize={3} />
-              {rewards && <RewardsPanel rewards={rewards} holder={{ name: person.name, kind: 'Menor', birth: person.birth, tutorBirth: null }} staff readOnly={readOnly} onChanged={reloadQuiet} />}
+              {rewards && <RewardsPanel rewards={rewards} holder={{ name: person.name, kind: 'Menor', birth: person.birth, tutorBirth: null }} staff readOnly={readOnly} redeemEnabled={stamps.redeemEnabled !== false} onChanged={reloadQuiet} />}
             </details>
           ))}
           <ListPager {...minorsPaged} onChange={minorsPaged.setPage} label="Páginas de tarjetas de menores" />
-          {state.rewards !== null && !readOnly && (
+          {state.rewards !== null && !readOnly && state.me.rewardsEnabled !== false && (
             <div className={styles.generate}>
               <p className={shared.muted}>
                 Los premios se generan solos al confirmarse un pago. Si el cliente ya juntó 10 sellos vigentes antes de activar los premios, puedes generarlos aquí (no agrega sellos).

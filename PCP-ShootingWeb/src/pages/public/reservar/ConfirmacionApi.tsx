@@ -4,6 +4,7 @@ import { Button, ButtonLink, EmptyState, StatusBadge } from '@/components/ui';
 import { IconCheck, IconClock } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ReservationQr } from '@/features/llegadas/ReservationQr';
+import { MyReservationWaivers } from '@/features/responsivas/MyReservationWaivers';
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
 import { shortDay } from '@/features/reservas/format';
 import { FREE_REWARD_LABEL, clubTime, getApiReservation, laneNumbersOf } from '@/features/reservas/reservasApi';
@@ -124,6 +125,7 @@ export default function ConfirmacionApi() {
               </ButtonLink>
             </div>
           </section>
+          {paid && <MyReservationWaivers reservationId={r.id} />}
           {__CLIP_CHECKOUT_ENABLED__ && !paid && !expired && <ClipCheckout key={id} tipo="reservas" id={id} importe={r.total} versionReserva={r.versionBeneficiarios} onPaid={() => setReload(n => n + 1)} />}
         </div>
         <aside className={styles.aside}>

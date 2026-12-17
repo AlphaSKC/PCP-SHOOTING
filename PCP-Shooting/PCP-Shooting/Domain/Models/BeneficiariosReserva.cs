@@ -14,5 +14,7 @@ public sealed class AsignacionBeneficiarioReserva
     public Guid LineaId { get; init; }
     [Required, RegularExpression("^[1-9][0-9]{8}$")] public string NumeroCliente { get; init; } = "";
 }
-public sealed record BeneficiarioReservaConsulta(Guid LineaId, Guid? ClientePersonaId, string? NumeroCliente, int CantidadPaquetes=1);
-public sealed record BeneficiariosReservaConsulta(Guid ReservaId, Guid Version, bool Completos, IReadOnlyList<BeneficiarioReservaConsulta> Asignaciones);
+public sealed record BeneficiarioReservaConsulta(Guid LineaId, Guid? ClientePersonaId, string? NumeroCliente, int CantidadPaquetes=1,
+    decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false);
+public sealed record BeneficiariosReservaConsulta(Guid ReservaId, Guid Version, bool Completos,
+    IReadOnlyList<BeneficiarioReservaConsulta> Asignaciones, decimal? Total = null);

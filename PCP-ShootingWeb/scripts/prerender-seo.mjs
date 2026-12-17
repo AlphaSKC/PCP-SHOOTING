@@ -70,7 +70,7 @@ function page({ path, title, description, h1, body = '', type = 'website', image
     extraHead,
   ].join('\n    ');
 
-  const content = `<div id="root"><main style="max-width:960px;margin:0 auto;padding:48px 16px;font-family:Montserrat,system-ui,sans-serif"><h1>${esc(h1)}</h1><p>${esc(description)}</p>${body}<nav aria-label="Secciones"><ul>${nav}</ul></nav></main></div>`;
+  const content = `<div id="root"><main style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0"><h1>${esc(h1)}</h1><p>${esc(description)}</p>${body}<nav aria-label="Secciones"><ul>${nav}</ul></nav></main></div>`;
 
   return shell
     .replace(/<title[^>]*>[\s\S]*?<\/title>/, '')
