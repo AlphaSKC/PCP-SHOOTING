@@ -39,6 +39,10 @@ import {
   isOpenOrder,
   ordersEnabled,
   resolveNotCollected,
+  closeForShortage,
+  reportShortage,
+  resolveShortage,
+  type ShortageCloseLine,
   type ApiFoodOrder,
   type ChargeMethod,
 } from '@/features/alimentos/ordenesApi';
@@ -49,7 +53,7 @@ import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 import { confirmDialog } from '@/lib/confirm';
 
-type View = 'pendientes' | 'entregados' | 'no_recogidos';
+type View = 'pendientes' | 'entregados' | 'no_recogidos' | 'faltantes';
 const REFRESH_MS = 20 * 1000;
 
 const errorText = (e: unknown, fallback: string) =>
@@ -57,7 +61,8 @@ const errorText = (e: unknown, fallback: string) =>
 
 /** Qué toca hacer con la orden (para la columna «Siguiente paso»). */
 function nextStep(o: ApiFoodOrder): string {
-  if (o.status === 'no_recogido') return 'Cerrada';
+  if (o.status === 'no_recogido' || o.status === 'cerrada_faltante') return 'Cerrada';
+  if (o.hasOpenShortages) return 'Resolver faltante';
   if (o.status === 'recibido') return 'Preparar';
   if (o.status === 'en_preparacion') return 'Marcar listo';
   if (o.status === 'listo') return o.paid ? 'Entregar' : 'Cobrar';
@@ -99,6 +104,106 @@ function NotCollectedForm({ order, busy, disabled, onCancel, onConfirm }: { orde
       </p>
       <Button size="lg" fullWidth variant="dark" loading={busy} disabled={disabled || !reason.trim()} onClick={() => onConfirm(reason, waste)}>
         Cerrar como no recogido
+      </Button>
+      <Button variant="text" disabled={busy} onClick={onCancel}>
+        Cancelar
+      </Button>
+    </div>
+  );
+}
+
+/** B06 · reportar que falta producto en una partida (Barra, Recepción o Administración). */
+function ShortageReportForm({ order, busy, disabled, onCancel, onConfirm }: { order: ApiFoodOrder; busy: boolean; disabled: boolean; onCancel: () => void; onConfirm: (lineId: string, qty: number, reason: string) => void }) {
+  const free = order.lines.filter((l) => !order.shortages.some((s) => s.open && s.lineId === l.id));
+  const [lineId, setLineId] = useState(free[0]?.id ?? '');
+  const line = free.find((l) => l.id === lineId);
+  const [qty, setQty] = useState(1);
+  const [reason, setReason] = useState('');
+  return (
+    <div className={styles.subsection}>
+      <h3 className={styles.subTitle}>Reportar faltante</h3>
+      {free.length === 0 ? (
+        <p className={styles.muted}>Todas las partidas ya tienen un faltante abierto.</p>
+      ) : (
+        <>
+          <ChipGroup label="Producto que falta">
+            {free.map((l) => (
+              <Chip key={l.id} selected={lineId === l.id} onClick={() => { setLineId(l.id); setQty(1); }}>
+                {l.name} × {l.quantity}
+              </Chip>
+            ))}
+          </ChipGroup>
+          {line && (
+            <div className={styles.row}>
+              <span>Piezas que faltan</span>
+              <QuantityStepper label={`Piezas que faltan de ${line.name}`} value={qty} min={1} max={line.quantity} onChange={setQty} />
+            </div>
+          )}
+          <TextareaField label="Motivo" placeholder="Se terminó el producto en barra" rows={2} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <p className={styles.muted}>Mientras el faltante esté abierto la orden no se puede marcar lista, cobrar ni entregar. El cliente ve que falta un producto.</p>
+          <Button size="lg" fullWidth variant="dark" loading={busy} disabled={disabled || !line || !reason.trim()} onClick={() => onConfirm(lineId, qty, reason)}>
+            Reportar faltante
+          </Button>
+        </>
+      )}
+      <Button variant="text" disabled={busy} onClick={onCancel}>
+        Cancelar
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * B06 · cerrar sin cobrar por faltante (Recepción o Administración, orden sin pago). Cada partida reparte exactamente su
+ * cantidad entre merma (se tira), reintegrada (vuelve libre al inventario) y sin existencia (ya no había).
+ */
+function ShortageCloseForm({ order, busy, disabled, onCancel, onConfirm }: { order: ApiFoodOrder; busy: boolean; disabled: boolean; onCancel: () => void; onConfirm: (reason: string, lines: ShortageCloseLine[]) => void }) {
+  const missing = (lineId: string) => order.shortages.filter((s) => s.open && s.lineId === lineId).reduce((n, s) => n + s.quantity, 0);
+  const [split, setSplit] = useState<Record<string, { waste: number; noStock: number }>>(() =>
+    Object.fromEntries(order.lines.map((l) => [l.id, { waste: 0, noStock: Math.min(missing(l.id), l.quantity) }])),
+  );
+  const [reason, setReason] = useState('');
+  const lines: ShortageCloseLine[] = order.lines.map((l) => {
+    const s = split[l.id] ?? { waste: 0, noStock: 0 };
+    return { detailId: l.id, waste: s.waste, noStock: s.noStock, returned: l.quantity - s.waste - s.noStock };
+  });
+  const invalid = lines.some((l) => l.returned < 0);
+  const reported = lines.filter((l) => missing(l.detailId) > 0);
+  const nothing = !reported.some((l) => l.waste + l.noStock > 0);
+  const set = (id: string, patch: Partial<{ waste: number; noStock: number }>) => setSplit((m) => ({ ...m, [id]: { ...(m[id] ?? { waste: 0, noStock: 0 }), ...patch } }));
+  return (
+    <div className={styles.subsection}>
+      <h3 className={styles.subTitle}>Cerrar sin cobrar por faltante</h3>
+      <p className={styles.muted}>
+        Reparte cada producto: <strong>sin existencia</strong> (ya no había en inventario), <strong>merma</strong> (se tira) y el resto <strong>regresa libre al inventario</strong>. La orden se cierra sin cobro. No se puede deshacer.
+      </p>
+      <ul className={styles.list}>
+        {order.lines.map((l, i) => {
+          const s = split[l.id] ?? { waste: 0, noStock: 0 };
+          const left = lines[i]!.returned;
+          return (
+            <li key={l.id} className={styles.stack}>
+              <strong>
+                {l.name} × {l.quantity}
+                {missing(l.id) > 0 ? ` · faltan ${missing(l.id)}` : ''}
+              </strong>
+              <div className={styles.row}>
+                <span>Sin existencia</span>
+                <QuantityStepper label={`Sin existencia de ${l.name}`} value={s.noStock} min={0} max={l.quantity - s.waste} onChange={(v) => set(l.id, { noStock: v })} />
+              </div>
+              <div className={styles.row}>
+                <span>Merma</span>
+                <QuantityStepper label={`Merma de ${l.name}`} value={s.waste} min={0} max={l.quantity - s.noStock} onChange={(v) => set(l.id, { waste: v })} />
+              </div>
+              <span>Regresan al inventario: {left}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <TextareaField label="Motivo" placeholder="No hubo forma de reponer el producto" rows={2} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+      {nothing && <p className={styles.muted}>Indica merma o piezas sin existencia en al menos un producto con faltante.</p>}
+      <Button size="lg" fullWidth variant="dark" loading={busy} disabled={disabled || invalid || nothing || !reason.trim()} onClick={() => onConfirm(reason, lines)}>
+        Cerrar sin cobrar
       </Button>
       <Button variant="text" disabled={busy} onClick={onCancel}>
         Cancelar
@@ -248,6 +353,9 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
   const charge = canCharge(user?.role);
   const [view, setView] = useState<View>('pendientes');
   const [closing, setClosing] = useState(false);
+  // B06: formulario abierto (reportar faltante o cerrar por faltante) y motivo de la reposición.
+  const [shortageMode, setShortageMode] = useState<'report' | 'close' | null>(null);
+  const [restockReason, setRestockReason] = useState<Record<string, string>>({});
   const [orders, setOrders] = useState<ApiFoodOrder[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
@@ -270,7 +378,9 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
   const load = useCallback(async () => {
     try {
       const list =
-        view === 'pendientes' ? await listPendingFoodOrders() : (await listFoodOrders(view === 'entregados' ? 'entregado' : 'no_recogido')).items;
+        view === 'pendientes'
+          ? await listPendingFoodOrders()
+          : (await listFoodOrders(view === 'entregados' ? 'entregado' : view === 'faltantes' ? 'cerrada_faltante' : 'no_recogido')).items;
       setOrders(list);
       setStatus('ready');
       return list;
@@ -302,6 +412,8 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
     setError(null);
     setReference('');
     setClosing(false);
+    setShortageMode(null);
+    setRestockReason({});
   }, [selectedId]);
 
   const kpis = useMemo(
@@ -323,6 +435,8 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
       ops.current.delete(key);
       setOrders((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       if (!isOpenOrder(updated)) setClosing(false);
+      setShortageMode(null);
+      if (action.startsWith('repuesto')) setRestockReason({});
       if (!isOpenOrder(updated) && view === 'pendientes') {
         setOrders((list) => list.filter((x) => x.id !== updated.id));
         setSelectedId(null);
@@ -366,7 +480,8 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
       render: (o) => (
         <span className={styles.stack}>
           <StatusBadge status={o.status} />
-          {o.status !== 'entregado' && (o.paid ? <StatusBadge tone="info">Pagado</StatusBadge> : <StatusBadge tone="danger">Sin pagar</StatusBadge>)}
+          {o.hasOpenShortages && <StatusBadge tone="warning">Faltante</StatusBadge>}
+          {o.status !== 'entregado' && o.status !== 'cerrada_faltante' && (o.paid ? <StatusBadge tone="info">Pagado</StatusBadge> : <StatusBadge tone="danger">Sin pagar</StatusBadge>)}
         </span>
       ),
     },
@@ -412,6 +527,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                 <Chip selected={view === 'pendientes'} onClick={() => setView('pendientes')}>Por atender</Chip>
                 <Chip selected={view === 'entregados'} onClick={() => setView('entregados')}>Entregados</Chip>
                 <Chip selected={view === 'no_recogidos'} onClick={() => setView('no_recogidos')}>No recogidos</Chip>
+                <Chip selected={view === 'faltantes'} onClick={() => setView('faltantes')}>Cerradas por faltante</Chip>
               </ChipGroup>
               {status === 'error' ? (
                 <EmptyState title="No pudimos cargar los pedidos" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
@@ -425,7 +541,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                   rowKey={(o) => o.id}
                   onRowClick={open}
                   selectedKey={selectedId}
-                  empty={view === 'pendientes' ? 'No hay pedidos por atender. Se actualiza solo cada 20 segundos.' : view === 'entregados' ? 'Aún no hay pedidos entregados.' : 'No hay pedidos cerrados como no recogidos.'}
+                  empty={view === 'pendientes' ? 'No hay pedidos por atender. Se actualiza solo cada 20 segundos.' : view === 'entregados' ? 'Aún no hay pedidos entregados.' : view === 'faltantes' ? 'No hay pedidos cerrados por faltante.' : 'No hay pedidos cerrados como no recogidos.'}
                 />
               )}
             </div>
@@ -446,7 +562,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
               />
             ) : selected ? (
               <Panel title={`Orden ${selected.folio}`} id="editor" actions={<StatusBadge status={selected.status} />}>
-                {selected.status === 'no_recogido' ? null : <StatusTracker status={selected.status} />}
+                {selected.status === 'no_recogido' || selected.status === 'cerrada_faltante' ? null : <StatusTracker status={selected.status} />}
                 <p className={styles.muted}>
                   {selected.pickupName} · {selected.counter ? 'mostrador' : 'web'} · recibida {when(selected.createdUtc)}
                 </p>
@@ -457,6 +573,9 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                         <span>{l.name} × {l.quantity}</span>
                         {selected.status === 'no_recogido' && (
                           <span>Merma: {l.waste} · Regresaron al inventario: {l.returned}</span>
+                        )}
+                        {selected.status === 'cerrada_faltante' && (
+                          <span>Sin existencia: {l.noStock} · Merma: {l.waste} · Regresaron: {l.returned}</span>
                         )}
                       </span>
                       <strong>{money(l.unitPrice * l.quantity)}</strong>
@@ -474,20 +593,88 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                 )}
                 {error && <FormAlert>{error}</FormAlert>}
 
-                {selected.status === 'recibido' && !closing && (
+                {selected.shortages.length > 0 && (
+                  <div className={styles.subsection}>
+                    <h3 className={styles.subTitle}>Faltantes</h3>
+                    <ul className={styles.list}>
+                      {selected.shortages.map((s) => (
+                        <li key={s.id} className={styles.stack}>
+                          <strong>
+                            {selected.lines.find((l) => l.id === s.lineId)?.name ?? 'Producto'} · faltan {s.quantity}
+                          </strong>
+                          <span>
+                            {when(s.reportedUtc)} · {s.reason}
+                          </span>
+                          {s.open ? (
+                            <StatusBadge tone="warning">Abierto</StatusBadge>
+                          ) : (
+                            <span>{s.closedWithOrder ? 'Cerrado con la orden' : `Repuesto ${s.resolvedUtc ? when(s.resolvedUtc) : ''}${s.resolution ? ` · ${s.resolution}` : ''}`}</span>
+                          )}
+                          {s.open && charge && isOpenOrder(selected) && !shortageMode && (
+                            <div className={styles.stack}>
+                              <TextField label="¿Cómo se repuso?" placeholder="Llegó producto del almacén" maxLength={REASON_MAX} value={restockReason[s.id] ?? ''} onChange={(e) => setRestockReason((m) => ({ ...m, [s.id]: e.target.value }))} />
+                              <Button
+                                variant="secondary"
+                                loading={busy}
+                                disabled={off || !(restockReason[s.id] ?? '').trim()}
+                                onClick={() => void act(selected, `repuesto-${s.id}-${(restockReason[s.id] ?? '').trim()}`, (op) => resolveShortage(selected, op, s.id, restockReason[s.id] ?? ''))}
+                              >
+                                Marcar como repuesto
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {selected.hasOpenShortages && isOpenOrder(selected) && (
+                      <FormAlert inline>
+                        Falta producto: no se puede marcar lista, cobrar ni entregar hasta reponerlo{charge ? (selected.paid ? '. Ya está pagada: el cobro se conserva al reponer.' : ' o cerrarla sin cobrar.') : '. Avisa a Recepción para reponerlo o cerrarla.'}
+                      </FormAlert>
+                    )}
+                  </div>
+                )}
+                {selected.status === 'cerrada_faltante' && (
+                  <p className={styles.muted}>
+                    Cerrada sin cobrar por faltante {selected.closedShortageUtc ? when(selected.closedShortageUtc) : ''}
+                    {selected.closedShortageReason ? ` · Motivo: ${selected.closedShortageReason}` : ''}.
+                  </p>
+                )}
+                {shortageMode === 'report' && (
+                  <ShortageReportForm
+                    order={selected}
+                    busy={busy}
+                    disabled={off}
+                    onCancel={() => setShortageMode(null)}
+                    onConfirm={(lineId, qty, reason) => void act(selected, `faltante-${lineId}-${qty}-${reason.trim()}`, (op) => reportShortage(selected, op, lineId, qty, reason))}
+                  />
+                )}
+                {shortageMode === 'close' && (
+                  <ShortageCloseForm
+                    order={selected}
+                    busy={busy}
+                    disabled={off}
+                    onCancel={() => setShortageMode(null)}
+                    onConfirm={(reason, lines) => {
+                      const key = `cierre-faltante-${reason.trim()}-${lines.map((l) => `${l.detailId}:${l.waste}:${l.noStock}`).join(',')}`;
+                      void act(selected, key, (op) => closeForShortage(selected, op, reason, lines));
+                    }}
+                  />
+                )}
+
+                {selected.status === 'recibido' && !closing && !shortageMode && (
                   <Button size="lg" fullWidth loading={busy} disabled={off} onClick={() => void act(selected, 'prep', (op) => advanceFoodOrder(selected, op, 'en_preparacion'))}>
                     Empezar preparación
                   </Button>
                 )}
-                {selected.status === 'en_preparacion' && !closing && (
+                {selected.status === 'en_preparacion' && !closing && !shortageMode && !selected.hasOpenShortages && (
                   <Button size="lg" fullWidth loading={busy} disabled={off} onClick={() => void act(selected, 'listo', (op) => advanceFoodOrder(selected, op, 'listo'))}>
                     Marcar como listo
                   </Button>
                 )}
-                {selected.status === 'listo' && !selected.paid && !charge && (
+                {selected.status === 'listo' && !selected.paid && !charge && !selected.hasOpenShortages && (
                   <FormAlert inline>Falta registrar el cobro: lo hace Recepción o Administración. Después podrás entregarla.</FormAlert>
                 )}
-                {selected.status === 'listo' && !selected.paid && charge && !closing && (
+                {selected.status === 'listo' && !selected.paid && charge && !closing && !shortageMode && !selected.hasOpenShortages && (
                   <div className={styles.subsection}>
                     <h3 className={styles.subTitle}>Registrar cobro</h3>
                     <ChipGroup label="Método de cobro">
@@ -514,7 +701,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                     </Button>
                   </div>
                 )}
-                {selected.status === 'listo' && selected.paid && !closing && (
+                {selected.status === 'listo' && selected.paid && !closing && !shortageMode && !selected.hasOpenShortages && (
                   <>
                     <p className={styles.muted}>
                       Cobrado con {selected.chargeMethod?.toLowerCase()}
@@ -561,10 +748,22 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                         void act(selected, key, (op) => resolveNotCollected(selected, op, reason, lines));
                       }}
                     />
-                  ) : (
-                    <Button variant="text" disabled={busy || off} onClick={() => setClosing(true)}>
-                      Marcar como no recogido…
-                    </Button>
+                  ) : shortageMode ? null : (
+                    <div className={styles.stack}>
+                      <Button variant="text" disabled={busy || off} onClick={() => setShortageMode('report')}>
+                        Reportar faltante…
+                      </Button>
+                      {charge && selected.hasOpenShortages && !selected.paid && (
+                        <Button variant="text" disabled={busy || off} onClick={() => setShortageMode('close')}>
+                          Cerrar sin cobrar por faltante…
+                        </Button>
+                      )}
+                      {!selected.hasOpenShortages && (
+                        <Button variant="text" disabled={busy || off} onClick={() => setClosing(true)}>
+                          Marcar como no recogido…
+                        </Button>
+                      )}
+                    </div>
                   ))}
               </Panel>
             ) : (

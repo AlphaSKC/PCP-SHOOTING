@@ -101,7 +101,11 @@ const publicRoutes: RouteObject[] = [
   },
   // Catálogo de componentes: solo existe en desarrollo (no se publica).
   ...(import.meta.env.DEV
-    ? [{ path: 'dev/componentes', lazy: page(() => import('@/pages/dev/ComponentesPage')) }]
+    ? [
+        { path: 'dev/componentes', lazy: page(() => import('@/pages/dev/ComponentesPage')) },
+        // F36: vista previa de extras con datos de ejemplo mientras Kevin publica el contrato.
+        { path: 'dev/extras', lazy: page(() => import('@/pages/dev/ExtrasPreviewPage')) },
+      ]
     : []),
   { path: '*', element: <NotFoundPage /> },
 ];

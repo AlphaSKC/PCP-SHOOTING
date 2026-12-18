@@ -6,6 +6,11 @@ import { BarChart } from '@/features/admin/BarChart';
 import { STATE_VIEW } from '@/features/admin/reservasAdminApi';
 import {
   activeMembershipsCount,
+  cartaqReport,
+  lastDayOfVigencia,
+  CARTAQ_ORIGIN,
+  CARTAQ_STATE,
+  type CartaqFilters,
   clubDay,
   dailySeries,
   downloadReportCsv,
@@ -27,6 +32,7 @@ import {
   type ReportKind,
 } from '@/features/admin/reportesApi';
 import { money, shortDayYear, when } from '@/features/admin/format';
+import { formatNumber } from '@/features/clientes/api';
 import { AdminBody, DemoNote, Section } from '@/features/admin/ui';
 import { folioOf } from '@/features/tienda/api';
 import { ApiError } from '@/lib/api';
@@ -42,6 +48,17 @@ const CATS: { id: Cat; label: string; api: boolean }[] = [
   { id: 'ordenes-alimentos', label: 'Pedidos de alimentos', api: true },
   { id: 'alimentos', label: 'Alimentos en pedidos de tienda', api: true },
   { id: 'eventos', label: 'Eventos', api: true },
+  { id: 'cartaq', label: 'CARTAQ', api: true },
+];
+const CARTAQ_ORIGINS: { id: CartaqFilters['origen']; label: string }[] = [
+  { id: '', label: 'Todo' },
+  { id: 'ContratacionV1', label: 'Contrataciones en línea' },
+  { id: 'Historica', label: 'Membresías anteriores' },
+];
+const CARTAQ_ENVS: { id: CartaqFilters['entorno']; label: string }[] = [
+  { id: '', label: 'Todos' },
+  { id: 'Production', label: 'Producción (cobros reales)' },
+  { id: 'Sandbox', label: 'Pruebas (Sandbox)' },
 ];
 const ORDER_STATE = ['Pendiente de pago', 'Pagado', 'Recogido', 'Cancelado'];
 const PAYMENT_STATE = ['Pendiente', 'Confirmado', 'Rechazado', 'Cancelado'];
@@ -51,6 +68,7 @@ const FOOD_BASES: { id: FoodOrderDateBase; label: string; hint: string }[] = [
   { id: 'Cobro', label: 'Fecha de cobro', hint: 'cobros registrados en el periodo' },
   { id: 'Entrega', label: 'Fecha de entrega', hint: 'entregas en el periodo' },
   { id: 'NoRecogido', label: 'Fecha de cierre (no recogidos)', hint: 'pedidos cerrados como no recogidos en el periodo' },
+  { id: 'CierrePorFaltante', label: 'Fecha de cierre (faltante)', hint: 'pedidos cerrados sin cobrar por faltante en el periodo' },
 ];
 const FOOD_STATES: { id: FoodOrderFilters['estado']; label: string }[] = [
   { id: '', label: 'Todos' },
@@ -59,13 +77,15 @@ const FOOD_STATES: { id: FoodOrderFilters['estado']; label: string }[] = [
   { id: 'Listo', label: 'Listo' },
   { id: 'Entregado', label: 'Entregado' },
   { id: 'NoRecogido', label: 'No recogido' },
+  { id: 'CerradaPorFaltante', label: 'Cerrada por faltante' },
 ];
-const FOOD_BADGE: Record<FoodOrderRow['estado'], 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido'> = {
+const FOOD_BADGE: Record<FoodOrderRow['estado'], 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido' | 'cerrada_faltante'> = {
   Recibido: 'recibido',
   EnPreparacion: 'en_preparacion',
   Listo: 'listo',
   Entregado: 'entregado',
   NoRecogido: 'no_recogido',
+  CerradaPorFaltante: 'cerrada_faltante',
 };
 /** R08: filtros de pago y de asistencia, independientes. */
 const PAY_STATES: { id: ReservationFilters['estado']; label: string }[] = [
@@ -102,7 +122,7 @@ const EVENT_BADGE = { Publicado: 'publicado', Borrador: 'borrador', Archivado: '
 
 /** Fecha de la fila según la base elegida. */
 const foodDate = (r: FoodOrderRow, base: FoodOrderDateBase) =>
-  base === 'Cobro' ? r.pagoConfirmadoEnUtc : base === 'Entrega' ? r.entregadaEnUtc : base === 'NoRecogido' ? (r.noRecogidoEnUtc ?? null) : r.creadaEnUtc;
+  base === 'Cobro' ? r.pagoConfirmadoEnUtc : base === 'Entrega' ? r.entregadaEnUtc : base === 'NoRecogido' ? (r.noRecogidoEnUtc ?? null) : base === 'CierrePorFaltante' ? (r.cerradaPorFaltanteEnUtc ?? null) : r.creadaEnUtc;
 
 const today = () => clubDay(new Date().toISOString());
 const daysAgo = (n: number) => {
@@ -131,6 +151,8 @@ export default function AdminReportesApi() {
   // R08 y F31.
   const [resv, setResv] = useState<ReservationFilters>({ estado: '', estadoAsistencia: '' });
   const [eventState, setEventState] = useState<EventReportState>('');
+  // B04: origen y entorno del reporte CARTAQ.
+  const [cq, setCq] = useState<CartaqFilters>({ origen: '', entorno: '' });
 
   const meta = CATS.find((c) => c.id === cat)!;
   /** Nombre actual del perfil que manda la API (null si el perfil ya no existe). */
@@ -210,7 +232,7 @@ export default function AdminReportesApi() {
               nameOf(r.nombreCliente),
               r.nombrePaquete,
               r.cantidadParticipantes,
-              <StatusBadge key="s" status={STATE_VIEW[r.estado]?.status ?? 'pendiente_pago'} />,
+              r.liberadoEnUtc ? <StatusBadge key="s" tone="neutral">Liberada</StatusBadge> : <StatusBadge key="s" status={STATE_VIEW[r.estado]?.status ?? 'pendiente_pago'} />,
               r.estadoAsistencia ? <StatusBadge key="a" status={ATTENDANCE_BADGE[r.estadoAsistencia]} /> : '—',
               attendanceClosed(r),
               money(r.total),
@@ -226,6 +248,38 @@ export default function AdminReportesApi() {
           ],
           series: chart(dailySeries(paid, from, to, (r) => r.fecha, (r) => r.total)),
           seriesTitle: 'Reservas pagadas por día de actividad',
+        };
+      }
+      if (cat === 'cartaq') {
+        const { rows, total, production, sandbox } = await cartaqReport(from, to, cq);
+        const paid = rows.filter((r) => r.estadoPago === 1);
+        return {
+          headers: ['Fecha', 'Beneficiario', 'Origen', 'Tipo / estado', 'Vigencia', 'Entorno', 'Pago', 'Importe'],
+          rows: rows.map((r) => ({
+            key: `${r.origen}-${r.id}`,
+            cells: [
+              when(r.fechaReferenciaUtc),
+              <span key="b" className={styles.stack}>
+                <strong>{r.nombreBeneficiario ?? 'Sin perfil'}</strong>
+                {r.numeroCliente && <span>N.º {formatNumber(r.numeroCliente)}</span>}
+              </span>,
+              CARTAQ_ORIGIN[r.origen],
+              r.origen === 'ContratacionV1'
+                ? `${r.tipoContratacion === 'Renovacion' ? 'Renovación' : 'Alta'} · ${r.estadoContratacion ? CARTAQ_STATE[r.estadoContratacion] : '—'}`
+                : [r.regularizadaEnProduction && 'regularizada', r.regularizadaEnSandbox && 'regularizada (pruebas)'].filter(Boolean).join(' · ') || '—',
+              r.inicioVigencia && r.finVigenciaExclusivo ? `${shortDayYear(r.inicioVigencia)} – ${shortDayYear(lastDayOfVigencia(r.finVigenciaExclusivo))}` : '—',
+              r.entorno === 'Production' ? 'Producción' : r.entorno === 'Sandbox' ? 'Pruebas' : '—',
+              r.estadoPago == null ? 'Sin pago' : (PAYMENT_STATE[r.estadoPago] ?? r.estadoPago),
+              money(r.importePago ?? r.totalContratado ?? 0),
+            ],
+          })),
+          kpis: [
+            ['Cobrado (producción)', money(production), 'Contrataciones en línea con pago real confirmado'],
+            ['Cobrado (pruebas)', money(sandbox), 'Pagos de Sandbox: no son ingreso'],
+            ['Registros', String(total), `${rows.filter((r) => r.origen === 'ContratacionV1').length} en línea · ${rows.filter((r) => r.origen === 'Historica').length} anteriores`],
+          ],
+          series: chart(dailySeries(paid.filter((r) => r.origen === 'ContratacionV1' && r.entorno === 'Production'), from, to, (r) => (r.pagoConfirmadoEnUtc ? clubDay(r.pagoConfirmadoEnUtc) : null), (r) => r.importePago ?? 0)),
+          seriesTitle: 'Cobros CARTAQ en producción por día',
         };
       }
       if (cat === 'eventos') {
@@ -271,7 +325,11 @@ export default function AdminReportesApi() {
                 d ? when(d) : '—',
                 `${r.nombreRecogida}${r.esMostrador ? ' · mostrador' : ''}`,
                 r.nombreProducto,
-                r.estado === 'NoRecogido' && (r.cantidadMerma || r.cantidadReintegrada) ? `${r.cantidad} (merma ${r.cantidadMerma ?? 0})` : r.cantidad,
+                r.estado === 'NoRecogido' && (r.cantidadMerma || r.cantidadReintegrada)
+                  ? `${r.cantidad} (merma ${r.cantidadMerma ?? 0})`
+                  : r.estado === 'CerradaPorFaltante'
+                    ? `${r.cantidad} (sin existencia ${r.cantidadSinExistencia ?? 0} · merma ${r.cantidadMerma ?? 0})`
+                    : r.cantidad,
                 <StatusBadge key="s" status={FOOD_BADGE[r.estado]} />,
                 r.pagada ? (r.metodoCobro ?? 'Cobrado') : 'Sin cobrar',
                 money(r.total),
@@ -344,7 +402,7 @@ export default function AdminReportesApi() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, from, to, reload, meta.api, food, resv, eventState]);
+  }, [cat, from, to, reload, meta.api, food, resv, eventState, cq]);
 
   const cols: Column<Row>[] = useMemo(
     () => (view?.headers ?? []).map((h, i) => ({ key: h, header: h, primary: i === 0, render: (r: Row) => r.cells[i] })),
@@ -356,7 +414,7 @@ export default function AdminReportesApi() {
     setDownloading(true);
     setCsvError(null);
     try {
-      await downloadReportCsv(cat, from, to, { food, reservations: resv, eventState });
+      await downloadReportCsv(cat, from, to, { food, reservations: resv, eventState, cartaq: cq });
     } catch (e) {
       setCsvError(e instanceof ApiError ? e.message : 'No pudimos descargar el CSV.');
     } finally {
@@ -454,6 +512,27 @@ export default function AdminReportesApi() {
               {EVENT_STATES.map((st) => (
                 <Chip key={st.id || 'todos'} selected={eventState === st.id} onClick={() => setEventState(st.id)}>
                   {st.label}
+                </Chip>
+              ))}
+            </ChipGroup>
+          </div>
+        )}
+
+        {cat === 'cartaq' && (
+          <div className={styles.toolbar}>
+            <span className={styles.muted}>Origen</span>
+            <ChipGroup label="Origen">
+              {CARTAQ_ORIGINS.map((o) => (
+                <Chip key={o.id || 'todo'} selected={cq.origen === o.id} onClick={() => setCq((f) => ({ ...f, origen: o.id }))}>
+                  {o.label}
+                </Chip>
+              ))}
+            </ChipGroup>
+            <span className={styles.muted}>Entorno de pago</span>
+            <ChipGroup label="Entorno de pago">
+              {CARTAQ_ENVS.map((o) => (
+                <Chip key={o.id || 'todos'} selected={cq.entorno === o.id} onClick={() => setCq((f) => ({ ...f, entorno: o.id }))}>
+                  {o.label}
                 </Chip>
               ))}
             </ChipGroup>

@@ -23,8 +23,13 @@ import { QrScanner } from '@/features/admin/QrScanner';
 import { ATTENDANCE_BADGE, readArrivalQr } from '@/features/llegadas/api';
 import { ArrivalPanel } from '@/features/llegadas/ArrivalPanel';
 import { AdminReservationWaivers } from '@/features/responsivas/AdminReservationWaivers';
+import { AdminOwnGear } from '@/features/cartaq/AdminOwnGear';
 import { listTutorMinors, formatNumber, type Person } from '@/features/clientes/api';
 import { BeneficiaryPicker, lockedName } from '@/features/reservas/components/BeneficiaryPicker';
+import { ExtrasPicker } from '@/features/reservas/components/ExtrasPicker';
+import { ClubExtrasForm } from '@/features/reservas/components/ClubExtrasForm';
+import { defaultExtras, extraFromApi, extrasCost, normalizeExtras, stockProblem, takenByOthers } from '@/features/reservas/extrasApi';
+import { slotExtraStock } from '@/features/reservas/reservasApi';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { money, when } from '@/features/admin/format';
 import { DAY_NAMES, getConfig, todayInClub, type OperatingConfig } from '@/features/admin/operacionApi';
@@ -59,6 +64,7 @@ import {
   type ApiPackage,
   type Participant,
   FREE_REWARD_LABEL,
+  RELEASED_LABEL,
 } from '@/features/reservas/reservasApi';
 import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
@@ -181,12 +187,17 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     setLanes([...lanes, { id: lane.id, numero: lane.numero }].sort((a, b) => a.numero - b.numero));
   }
 
-  // Un participante por línea elegida (conserva lo escrito).
+  // F36: extras activos del paquete elegido.
+  const pkgExtras = useMemo(() => (packages.find((x) => x.id === pkgId)?.extras ?? []).map(extraFromApi).filter((e) => e.active), [packages, pkgId]);
+
+  // Un participante por línea elegida (conserva lo escrito); con extras, empieza con las opciones por defecto.
   useEffect(() => {
     setParticipants((prev) =>
-      lanes.map((l, i) => prev.find((p) => p.laneId === l.id) ?? prev[i] ?? { laneId: l.id, name: i === 0 && client ? client.nombre : '', birth: '', tutorName: '', tutorBirth: '' }).map((p, i) => ({ ...p, laneId: lanes[i]!.id })),
+      lanes
+        .map((l, i) => prev.find((p) => p.laneId === l.id) ?? prev[i] ?? { laneId: l.id, name: i === 0 && client ? client.nombre : '', birth: '', tutorName: '', tutorBirth: '' })
+        .map((p, i) => ({ ...p, laneId: lanes[i]!.id, extras: pkgExtras.length ? (p.extras ? normalizeExtras(pkgExtras, p.extras, qtyOf(p)) : defaultExtras(pkgExtras, qtyOf(p))) : undefined })),
     );
-  }, [lanes, client]);
+  }, [lanes, client, pkgExtras]);
 
   /** Busca al escribir (espera breve entre teclas); `page > 1` agrega resultados («Ver más»). */
   const runSearch = useCallback(async (term: string, page: number) => {
@@ -274,6 +285,8 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
       if (problem) return setMsg({ tone: 'error', text: problem });
       if (p.beneficiary?.mode === 'other' && !p.beneficiary.number) return setMsg({ tone: 'error', text: `Línea ${lanes[i]?.numero}: busca el número de cliente o elige «Sin número de cliente».` });
     }
+    const noStock = stockProblem(pkgExtras, participants.map((p) => p.extras), extraStock);
+    if (noStock) return setMsg({ tone: 'error', text: noStock });
     setBusy(true);
     setMsg(null);
     const operationId = op ?? crypto.randomUUID();
@@ -303,7 +316,16 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     }
   }
 
-  const setP = (i: number, patch: Partial<Participant>) => setParticipants(participants.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  // F36: al cambiar los paquetes de una persona, sus extras se ajustan.
+  const setP = (i: number, patch: Partial<Participant>) =>
+    setParticipants(
+      participants.map((p, j) => {
+        if (j !== i) return p;
+        const next = { ...p, ...patch };
+        return pkgExtras.length && patch.quantity !== undefined ? { ...next, extras: normalizeExtras(pkgExtras, next.extras, qtyOf(next)) } : next;
+      }),
+    );
+  const extraStock = slotExtraStock(slot);
 
   return (
     <Panel title="Reserva de mostrador" id="editor" actions={<Button variant="text" onClick={onCancel}>Cerrar</Button>}>
@@ -441,6 +463,15 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
                     </>
                   )}
                 </div>
+                <ExtrasPicker
+                  extras={pkgExtras}
+                  value={p.extras ?? []}
+                  packages={qtyOf(p)}
+                  stock={extraStock}
+                  taken={takenByOthers(participants.map((x) => x.extras), i)}
+                  who={p.name.trim() || `línea ${lanes[i]?.numero}`}
+                  onChange={(next) => setP(i, { extras: next })}
+                />
               </div>
             );
           })}
@@ -451,8 +482,9 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
         <div className={shared.box}>
           <span>
             {totalPackages(participants)} {totalPackages(participants) === 1 ? 'paquete' : 'paquetes'} · {money(pkgPrice)} c/u
+            {participants.some((p) => extrasCost(pkgExtras, p.extras) > 0) ? ` · extras ${money(participants.reduce((s, p) => s + extrasCost(pkgExtras, p.extras), 0))}` : ''}
           </span>
-          <strong>{money(pkgPrice * totalPackages(participants))}</strong>
+          <strong>{money(pkgPrice * totalPackages(participants) + participants.reduce((s, p) => s + extrasCost(pkgExtras, p.extras), 0))}</strong>
         </div>
       )}
       {created ? (
@@ -602,7 +634,7 @@ export default function AdminReservasApi() {
     {
       key: 'state',
       header: 'Pago',
-      render: (r) => (r.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[r.state].status} />),
+      render: (r) => (r.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : r.released ? <StatusBadge tone="neutral">{RELEASED_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[r.state].status} />),
     },
     { key: 'attendance', header: 'Asistencia', render: (r) => (r.attendance ? <StatusBadge status={ATTENDANCE_BADGE[r.attendance]} /> : '—') },
   ];
@@ -733,7 +765,7 @@ export default function AdminReservasApi() {
                   }}
                 />
               ) : selected ? (
-                <Panel title={`${selected.time} · ${selected.packageName}`} id="editor" actions={selected.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[selected.state].status} />}>
+                <Panel title={`${selected.time} · ${selected.packageName}`} id="editor" actions={selected.freeReward ? <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge> : selected.released ? <StatusBadge tone="neutral">{RELEASED_LABEL}</StatusBadge> : <StatusBadge status={STATE_VIEW[selected.state].status} />}>
                   <div>
                     <p className={shared.big}>{selected.clientName}</p>
                     <p className={shared.muted}>{selected.clientPhone ?? 'Sin teléfono'}</p>
@@ -750,7 +782,7 @@ export default function AdminReservasApi() {
                   <div className={shared.box}>
                     <span>
                       {selected.people} {selected.people === 1 ? 'persona' : 'personas'}
-                      {selected.participants.some((p) => p.quantity > 1) ? ` · ${selected.participants.reduce((s, p) => s + p.quantity, 0)} paquetes` : ''} · {money(selected.pricePerPerson)} c/u
+                      {selected.participants.some((p) => p.quantity > 1) ? ` · ${selected.participants.reduce((s, p) => s + p.quantity, 0)} paquetes` : ''} · {selected.participants.some((p) => p.cartaq) ? `general ${money(selected.pricePerPerson)} c/u` : `${money(selected.pricePerPerson)} c/u`}
                     </span>
                     <strong>{selected.freeReward ? 'Gratis · premio' : money(selected.total)}</strong>
                   </div>
@@ -764,7 +796,19 @@ export default function AdminReservasApi() {
                             {p.quantity > 1 ? ` · ${p.quantity} paquetes` : ''}
                             {p.number ? ` · N.º ${formatNumber(p.number)}` : ''}
                           </span>
+                          {p.extras.length > 0 && (
+                            <span>
+                              Extras: {p.extras.map((x) => `${x.quantity > 1 ? `${x.quantity} × ` : ''}${x.name}${x.price > 0 ? ` +${money(x.price * x.quantity)}` : ''}${x.atClub ? ' (en el club)' : ''}`).join(' · ')}
+                            </span>
+                          )}
                         </span>
+                        {/* B01: precio que paga esta persona (tarifa CARTAQ si su membresía cubre la fecha). */}
+                        {!selected.freeReward && p.subtotal != null && (
+                          <span className={shared.stack}>
+                            <strong>{money(p.subtotal)}</strong>
+                            {p.cartaq ? <StatusBadge tone="success">Tarifa CARTAQ</StatusBadge> : p.quantity > 1 && p.unitPrice != null ? <span>{money(p.unitPrice)} c/u</span> : null}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -774,6 +818,24 @@ export default function AdminReservasApi() {
                   <p className={shared.muted}>Creada {when(selected.createdUtc)}.</p>
                   {selected.state === 'Pagada' && (
                     <AdminReservationWaivers reservationId={selected.id} isAdmin={staff?.role === 'admin'} onChanged={() => setWaiverTick((n) => n + 1)} />
+                  )}
+                  {selected.state === 'Pagada' && (selected.attendance === undefined || selected.attendance !== 'NoAsistio') && (
+                    <ClubExtrasForm
+                      key={`extras-${selected.id}`}
+                      reservationId={selected.id}
+                      packageCode={selected.packageCode}
+                      people={selected.participants.flatMap((p) => (p.participantId ? [{ participantId: p.participantId, name: p.name, lane: p.lane }] : []))}
+                      onDone={() => void load().then(() => open(selected.id))}
+                    />
+                  )}
+                  {selected.state === 'Pagada' && (
+                    <AdminOwnGear
+                      key={selected.id}
+                      reservationId={selected.id}
+                      locked={selected.attendance !== undefined && selected.attendance !== 'Pendiente'}
+                      people={selected.participants.flatMap((p) => (p.participantId && p.personId ? [{ participantId: p.participantId, personId: p.personId, name: p.name, lane: p.lane }] : []))}
+                      onChanged={() => setWaiverTick((n) => n + 1)}
+                    />
                   )}
                   <ArrivalPanel
                     key={`${selected.id}-${waiverTick}`}

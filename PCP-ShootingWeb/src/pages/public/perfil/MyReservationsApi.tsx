@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Pagination, StatusBadge } from '@/components/ui';
 import { usePaged } from '@/lib/usePaged';
-import { FREE_REWARD_LABEL, clubLongDay, clubTime, listMyReservations } from '@/features/reservas/reservasApi';
+import { FREE_REWARD_LABEL, RELEASED_LABEL, clubLongDay, clubTime, listMyReservations } from '@/features/reservas/reservasApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { formatMXN } from '@/lib/format';
 import styles from './PerfilPage.module.css';
@@ -49,7 +49,7 @@ export function MyReservationsApi() {
             r.esCanjePremio ? (
               <StatusBadge tone="success">{FREE_REWARD_LABEL}</StatusBadge>
             ) : (
-              <StatusBadge status={r.estado === 'Pagada' ? 'confirmada' : r.estado === 'Vencida' ? 'vencida' : 'pendiente_pago'} />
+              r.liberadoEnUtc ? <StatusBadge tone="neutral">{RELEASED_LABEL}</StatusBadge> : <StatusBadge status={r.estado === 'Pagada' ? 'confirmada' : r.estado === 'Vencida' ? 'vencida' : 'pendiente_pago'} />
             )
           )}
         </li>

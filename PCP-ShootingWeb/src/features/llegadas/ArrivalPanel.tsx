@@ -104,14 +104,20 @@ export function ArrivalPanel({ reservationId, qr, onChanged }: { reservationId: 
                 </li>
                 <li className={shared.muted}>Pago: {check.paid ? 'confirmado' : 'sin confirmar'}</li>
                 <li className={shared.muted}>Cartas responsivas: {check.waiversComplete ? 'completas' : 'pendientes'}</li>
+                {check.ownGearComplete !== undefined && (
+                  <li className={shared.muted}>Equipo propio: {check.ownGearComplete ? 'sin pendientes' : 'falta revisión aprobada'}</li>
+                )}
               </ul>
               {check.block && <FormAlert inline>{check.block}</FormAlert>}
+              {check.ownGearComplete === false && !check.block && (
+                <FormAlert inline>Hay equipo propio declarado sin revisión aprobada: revísalo en «Equipo propio» antes de registrar la llegada.</FormAlert>
+              )}
               <p className={shared.muted}>
                 {qr
                   ? 'Reserva leída con QR.'
                   : 'Registro manual (sin escanear el QR). Cuenta como visita.'}
               </p>
-              <Button fullWidth size="lg" loading={busy === 'arrive'} disabled={busy !== null || !check.paid || !!check.block} onClick={() => void act('arrive')}>
+              <Button fullWidth size="lg" loading={busy === 'arrive'} disabled={busy !== null || !check.paid || !!check.block || check.ownGearComplete === false} onClick={() => void act('arrive')}>
                 Registrar llegada{qr ? ' (QR)' : ''}
               </Button>
               {check.paid && afterWindow(check) && (

@@ -19,7 +19,7 @@
 import { ApiError, apiGet, apiPost, apiPostQuiet, type Page } from '@/lib/api';
 import type { FoodOrderStatus } from './api';
 
-type ApiStatus = 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido';
+type ApiStatus = 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido' | 'CerradaPorFaltante';
 export type ChargeMethod = 'Tarjeta' | 'Transferencia';
 
 type ApiOrder = {
@@ -44,10 +44,30 @@ type ApiOrder = {
   /** Solo en consultas del personal. */
   motivoNoRecogido?: string | null;
   version: string;
-  partidas: { id: string; productoId: string; sku: string; nombre: string; cantidad: number; precioUnitario: number; cantidadMerma?: number; cantidadReintegrada?: number }[];
+  partidas: { id: string; productoId: string; sku: string; nombre: string; cantidad: number; precioUnitario: number; cantidadMerma?: number; cantidadReintegrada?: number; cantidadSinExistencia?: number }[];
+  /** B06: faltantes (el cliente solo ve el indicador; el personal ve el historial). */
+  tieneFaltantesAbiertos?: boolean;
+  faltantes?: ApiShortage[] | null;
+  cerradaPorFaltanteEnUtc?: string | null;
+  motivoCierreFaltante?: string | null;
+};
+type ApiShortage = {
+  id: string;
+  detalleId: string;
+  cantidad: number;
+  reportadoPorId: string;
+  reportadoEnUtc: string;
+  motivo: string;
+  resueltoPorId: string | null;
+  resueltoEnUtc: string | null;
+  motivoResolucion: string | null;
+  cerradoConOrden: boolean;
 };
 
-export type FoodOrderLine = { id: string; productId: string; sku: string; name: string; quantity: number; unitPrice: number; waste: number; returned: number };
+/** B06: faltante reportado en una partida. Abierto = sin resolver y sin cierre de la orden. */
+export type FoodShortage = { id: string; lineId: string; quantity: number; reason: string; reportedUtc: string; resolvedUtc: string | null; resolution: string | null; closedWithOrder: boolean; open: boolean };
+
+export type FoodOrderLine = { id: string; productId: string; sku: string; name: string; quantity: number; unitPrice: number; waste: number; returned: number; noStock: number };
 
 export type ApiFoodOrder = {
   id: string;
@@ -68,6 +88,11 @@ export type ApiFoodOrder = {
   deliveredUtc: string | null;
   notCollectedUtc: string | null;
   notCollectedReason: string | null;
+  /** B06. */
+  hasOpenShortages: boolean;
+  shortages: FoodShortage[];
+  closedShortageUtc: string | null;
+  closedShortageReason: string | null;
   version: string;
   lines: FoodOrderLine[];
 };
@@ -78,8 +103,9 @@ const STATUS_FROM: Record<ApiStatus, FoodOrderStatus> = {
   Listo: 'listo',
   Entregado: 'entregado',
   NoRecogido: 'no_recogido',
+  CerradaPorFaltante: 'cerrada_faltante',
 };
-const STATUS_TO: Record<FoodOrderStatus, ApiStatus> = { recibido: 'Recibido', en_preparacion: 'EnPreparacion', listo: 'Listo', entregado: 'Entregado', no_recogido: 'NoRecogido' };
+const STATUS_TO: Record<FoodOrderStatus, ApiStatus> = { recibido: 'Recibido', en_preparacion: 'EnPreparacion', listo: 'Listo', entregado: 'Entregado', no_recogido: 'NoRecogido', cerrada_faltante: 'CerradaPorFaltante' };
 
 export const foodFolio = (id: string) => `ALI-${id.slice(0, 8).toUpperCase()}`;
 
@@ -101,6 +127,20 @@ const fromApi = (o: ApiOrder): ApiFoodOrder => ({
   deliveredUtc: o.entregadaEnUtc,
   notCollectedUtc: o.noRecogidoEnUtc ?? null,
   notCollectedReason: o.motivoNoRecogido ?? null,
+  hasOpenShortages: Boolean(o.tieneFaltantesAbiertos),
+  shortages: (o.faltantes ?? []).map((f) => ({
+    id: f.id,
+    lineId: f.detalleId,
+    quantity: f.cantidad,
+    reason: f.motivo,
+    reportedUtc: f.reportadoEnUtc,
+    resolvedUtc: f.resueltoEnUtc,
+    resolution: f.motivoResolucion,
+    closedWithOrder: f.cerradoConOrden,
+    open: !f.resueltoEnUtc && !f.cerradoConOrden,
+  })),
+  closedShortageUtc: o.cerradaPorFaltanteEnUtc ?? null,
+  closedShortageReason: o.motivoCierreFaltante ?? null,
   version: o.version,
   lines: o.partidas.map((p) => ({
     id: p.id,
@@ -111,6 +151,7 @@ const fromApi = (o: ApiOrder): ApiFoodOrder => ({
     unitPrice: p.precioUnitario,
     waste: p.cantidadMerma ?? 0,
     returned: p.cantidadReintegrada ?? 0,
+    noStock: p.cantidadSinExistencia ?? 0,
   })),
 });
 
@@ -236,5 +277,29 @@ export const resolveNotCollected = async (o: ApiFoodOrder, operationId: string, 
       version: o.version,
       motivo: reason.trim(),
       partidas: lines.map((l) => ({ detalleId: l.detailId, cantidadMerma: l.waste, cantidadReintegrada: l.returned })),
+    }),
+  );
+
+/* ---------- B06 · faltantes (docs/FALTANTES-ALIMENTOS.md) ---------- */
+
+/** Barra, Recepción o Administración: reporta que falta producto en una partida (uno abierto por partida). */
+export const reportShortage = async (o: ApiFoodOrder, operationId: string, lineId: string, quantity: number, reason: string) =>
+  fromApi(await apiPost<ApiOrder>(`${ADMIN}/${o.id}/faltantes`, { idOperacion: operationId, version: o.version, detalleId: lineId, cantidad: quantity, motivo: reason.trim() }));
+
+/** Recepción o Administración: el producto se repuso (el inventario debe alcanzar para toda la partida). */
+export const resolveShortage = async (o: ApiFoodOrder, operationId: string, shortageId: string, reason: string) =>
+  fromApi(await apiPost<ApiOrder>(`${ADMIN}/${o.id}/faltantes/${shortageId}/resolver`, { idOperacion: operationId, version: o.version, motivo: reason.trim() }));
+
+/** Cada partida reparte exactamente su cantidad: merma (se tira) + reintegrada (vuelve libre) + sin existencia (ya faltaba). */
+export type ShortageCloseLine = { detailId: string; waste: number; returned: number; noStock: number };
+
+/** Recepción o Administración: cierra sin cobrar una orden abierta y no pagada con faltante abierto → `cerrada_faltante`. */
+export const closeForShortage = async (o: ApiFoodOrder, operationId: string, reason: string, lines: ShortageCloseLine[]) =>
+  fromApi(
+    await apiPost<ApiOrder>(`${ADMIN}/${o.id}/cierre-por-faltante`, {
+      idOperacion: operationId,
+      version: o.version,
+      motivo: reason.trim(),
+      partidas: lines.map((l) => ({ detalleId: l.detailId, cantidadMerma: l.waste, cantidadReintegrada: l.returned, cantidadSinExistencia: l.noStock })),
     }),
   );

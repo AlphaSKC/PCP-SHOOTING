@@ -642,12 +642,18 @@ function TemplatesSection() {
  */
 function LoyaltyProgramSection() {
   const [enabled, setEnabled] = useState<boolean | null | undefined>(undefined);
+  // F32.3.5: premios y canje se encienden por separado en el servidor (undefined = la API no lo informa).
+  const [flags, setFlags] = useState<{ rewards?: boolean; redeem?: boolean }>({});
   useEffect(() => {
     void getMyPackageStamps(1).then(
-      (b) => setEnabled(b ? b.enabled : null),
+      (b) => {
+        setEnabled(b ? b.enabled : null);
+        if (b) setFlags({ rewards: b.rewardsEnabled, redeem: b.redeemEnabled });
+      },
       () => setEnabled(null),
     );
   }, []);
+  const onOff = (v: boolean | undefined) => (v === undefined ? 'sin dato' : v ? 'activos' : 'pausados');
   if (enabled === undefined) return null;
   return (
     <Section title="Tarjeta de fidelidad">
@@ -659,9 +665,14 @@ function LoyaltyProgramSection() {
         <>
           <p className={shared.muted}>
             <strong>Estado: {enabled ? 'activa' : 'apagada (lanzamiento pendiente)'}.</strong> Cada paquete pagado suma un sello a quien lo usa (también a los menores),
-            y cada sello vence a los 6 meses. Al juntar {STAMPS_FOR_REWARD}: <strong>{REWARD_NAME}</strong> (el canje todavía no está en la API).
+            y cada sello vence a los 6 meses. Al juntar {STAMPS_FOR_REWARD}: <strong>{REWARD_NAME}</strong>.
           </p>
-          <p className={shared.muted}>El programa y su fecha de lanzamiento se activan en el servidor. Las tarjetas de cada cliente se ven en Clientes → ficha.</p>
+          <p className={shared.muted}>
+            <strong>Premios: {onOff(flags.rewards)} · Canje: {onOff(flags.redeem)}.</strong> Con premios activos, al juntar los sellos se genera el premio; con el canje activo, el cliente lo cambia por una reserva gratis desde su perfil (o Recepción desde la ficha del cliente).
+          </p>
+          <p className={shared.muted}>
+            El programa, el paquete que se regala y estos interruptores se configuran en el servidor (los cambia Kevin). Las tarjetas de cada cliente se ven en Clientes → ficha.
+          </p>
         </>
       )}
       <LoyaltyCard unit="paquetes" required={STAMPS_FOR_REWARD} stamps={4} reward={REWARD_NAME} badge="Vista previa · ejemplo" />
