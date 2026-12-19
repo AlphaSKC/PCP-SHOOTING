@@ -2,7 +2,7 @@
 
 ## Definiciones nuevas · 3 dic 2026 · pendientes de implementación
 
-**Avance F32.3.1–F32.3.5:** identidad, beneficiarios, unidades, sellos individuales y [premios/canje con reserva gratuita](PREMIOS-PAQUETES.md) implementados en backend. Los sellos vigentes generan premios según el umbral configurable de F35; titular/tutor o Recepción/Administrador crean su reserva gratis con línea/horario. Premios/canjes desactivados por defecto. Tarjeta de sellos conectada por Thiago; frontend de premios por integrar.
+**Avance F32.3.1–F32.3.5:** identidad, beneficiarios, unidades, sellos individuales y [premios/canje con reserva gratuita](PREMIOS-PAQUETES.md) implementados en backend. Cada premio conserva su umbral de sellos. F35 requiere la migración correctiva `20261219063652_ConsumosPremioConfigurables`. El titular, su tutor o el personal de Recepción o Administración pueden crear la reserva gratuita con línea/horario. Premios/canjes desactivados por defecto. Tarjeta de sellos conectada por Thiago; frontend de premios por integrar.
 
 **Estas definiciones sustituyen las reglas anteriores de visita/QR, máximo diario y ausencia de caducidad de sellos. El código anterior se conserva aislado y no se utiliza con ModoPaquetes=true. Las secciones fechadas 2 dic son referencia histórica, no el contrato del canje nuevo.**
 

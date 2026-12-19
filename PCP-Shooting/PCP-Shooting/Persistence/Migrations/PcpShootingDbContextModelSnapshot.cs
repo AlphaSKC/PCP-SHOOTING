@@ -1152,7 +1152,7 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("ConsumosSellosPremios", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ConsumoSellosPremio_Cantidad", "\"Cantidad\" BETWEEN 1 AND 10");
+                            t.HasCheckConstraint("CK_ConsumoSellosPremio_Cantidad", "\"Cantidad\" > 0");
                         });
                 });
 

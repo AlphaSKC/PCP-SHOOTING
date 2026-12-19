@@ -79,4 +79,6 @@ Antes de la primera edición se conservan los valores de entorno actuales y el u
 
 Las tres tarjetas (`GET /api/fidelidad/paquetes/yo`, `GET /api/fidelidad/paquetes/menores/{id}` y `GET /api/administracion/fidelidad/paquetes/clientes/{id}`) añaden `sellosRequeridos`, `paquetePremioId` y `nombrePaquetePremio`. Thiago puede usar esos valores en tarjeta, perfil y ficha; los interruptores continúan indicando disponibilidad efectiva.
 
-Migración `20261219060537_ImagenEventosYConfiguracionPremios` preparada; pendiente aplicar e integrar el frontend.
+La migración inicial de F35 es `20261219060537_ImagenEventosYConfiguracionPremios`. Aplicar también `20261219063652_ConsumosPremioConfigurables` antes de usar umbrales distintos de 10.
+
+PostgreSQL valida al confirmar la transacción que la suma de consumos coincida con `sellosRequeridos` del premio generado. Un lote puede aportar más de 10 sellos. Cada consumo debe ser positivo y se comprueban saldo, titular, entorno y vigencia. Los cambios posteriores de configuración conservan el umbral y los canjes históricos. Si existen premios con umbral distinto de 10, la reversión de la corrección se bloquea para proteger el historial.

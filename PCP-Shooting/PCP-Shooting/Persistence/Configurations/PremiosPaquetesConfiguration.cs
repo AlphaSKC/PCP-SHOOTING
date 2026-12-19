@@ -17,7 +17,7 @@ public sealed class PremiosPaquetesConfiguration : IEntityTypeConfiguration<Prem
     }
     public void Configure(EntityTypeBuilder<ConsumoSellosPremio> b)
     {
-        b.ToTable("ConsumosSellosPremios", t => t.HasCheckConstraint("CK_ConsumoSellosPremio_Cantidad", "\"Cantidad\" BETWEEN 1 AND 10"));
+        b.ToTable("ConsumosSellosPremios", t => t.HasCheckConstraint("CK_ConsumoSellosPremio_Cantidad", "\"Cantidad\" > 0"));
         b.HasKey(c => c.Id); b.Property(c => c.Id).ValueGeneratedNever();
         b.HasIndex(c => new { c.PremioId, c.LoteId }).IsUnique();
         b.HasOne(c => c.Premio).WithMany().HasForeignKey(c => c.PremioId).OnDelete(DeleteBehavior.Restrict);
