@@ -22,6 +22,8 @@ Todas requieren sesión y perfil activo; respuestas no-store. Las administrativa
 | POST `/api/reservas/administracion/{id}/llegada` | `{ "idOperacion": "UUID", "version": "UUID de consulta", "qr": "contenido opcional" }`. Valida y registra utilización. Actualmente 409 por responsivas pendientes si los demás requisitos se cumplen. |
 | POST `/api/reservas/administracion/{id}/llegada/no-asistio` | `{ "idOperacion": "UUID", "version": "UUID de consulta" }`. Personal cierra manualmente tras la tolerancia; QR no admitido en esta acción. |
 
+El propósito de Data Protection para reservas es `PCP.Reservas.Llegada.v1`. En las pruebas de integración, emitir y leer el QR dentro del mismo servidor de pruebas. Cada servidor genera sus propias claves temporales.
+
 El QR contiene únicamente el UUID de reserva protegido con ASP.NET Data Protection y propósito exclusivo de llegada. No incluye nombres, correo ni firmas. No es el QR/enlace de Mercado Pago ni acredita pago por sí solo. Manipulado/otro formato: 400. Un QR de otra reserva no puede usarse para confirmar la elegida. Su lectura exige permisos operativos. Conservar las claves de Data Protection entre reinicios/instancias al configurar el despliegue; perderlas invalida QR anteriores y exige obtener otro desde la reserva. El backend no almacena el token en recibos ni auditoría de campos.
 
 ## Consulta y estados

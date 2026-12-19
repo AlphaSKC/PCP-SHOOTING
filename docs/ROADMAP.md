@@ -102,6 +102,8 @@ Este documento reúne el estado actual y el orden de trabajo del equipo. Las gu�
 
 **En paralelo, frontend puede conectar configuración operativa, paquetes, blog, inventario, historial de clientes y reportes a sus endpoints existentes.** Coordinar cada conexión antes de cambiar el contrato.
 
+**QR de reservas y eventos · verificación local.** Se reprodujeron tres HTTP 500 al generar códigos porque el proceso de pruebas no podía descifrar las claves de Windows. Cada servidor de pruebas usa ahora claves temporales propias. Pasaron las 65 pruebas de llegadas, inscripciones de eventos y perfiles, incluidas las tres afectadas. La continuidad de los QR tras reinicios en Azure sigue pendiente de validación. Ver [llegadas](LLEGADAS.md) y [eventos](EVENTOS-V1.md).
+
 ## Cómo mantenerlo
 
 - Backend: actualizar el estado de la API, migraciones, pruebas y documentación al cerrar cada bloque.

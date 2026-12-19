@@ -123,7 +123,7 @@ Los IDs **B01–B07** identifican el orden de trabajo de esta guía. La tabla in
 
 `20261217031051_TarifaCartaqBeneficiarios` agrega dos campos nulos a reservas y participantes, sin modificar importes existentes. El flujo web y el de mostrador comparten la asignación versionada. Integrar los campos de cotización con Thiago y validar el checkout Sandbox después de publicar la API. Las membresías históricas necesitan una regularización en el entorno correspondiente para aplicar la tarifa.
 
-Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip y sellos pasaron. EF confirmó que el modelo coincide con la migración y generó el SQL para revisión. Tres pruebas de QR devolvieron HTTP 500 también en el código anterior a B01 en esta computadora. Las pruebas de concurrencia y las de PostgreSQL opt-in quedaron fuera.
+Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip y sellos pasaron. EF confirmó que el modelo coincide con la migración y generó el SQL para revisión. Los tres HTTP 500 de QR detectados también antes de B01 se resolvieron al aislar las claves de Data Protection en PerfilesFactory. Las 65 pruebas de llegadas, inscripciones de eventos y perfiles pasaron. Las pruebas de concurrencia y las de PostgreSQL opt-in quedaron fuera.
 
 
 ## 5. Qué falta para entregar, aunque ya haya código

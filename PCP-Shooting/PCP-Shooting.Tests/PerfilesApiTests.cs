@@ -4,6 +4,9 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -226,6 +229,13 @@ public sealed class PerfilesFactory : WebApplicationFactory<Program>
         new DbContextOptionsBuilder<PcpShootingDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
 
+    private sealed class ClavesTemporales : IXmlRepository
+    {
+        private readonly System.Collections.Concurrent.ConcurrentBag<XElement> claves = new();
+        public IReadOnlyCollection<XElement> GetAllElements() => claves.Select(x => new XElement(x)).ToArray();
+        public void StoreElement(XElement element, string friendlyName) => claves.Add(new XElement(element));
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -233,6 +243,12 @@ public sealed class PerfilesFactory : WebApplicationFactory<Program>
             new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = "Host=unused" }));
         builder.ConfigureServices(services =>
         {
+            // Cada host de pruebas comparte claves entre solicitudes sin depender del perfil de Windows.
+            services.PostConfigure<KeyManagementOptions>(options =>
+            {
+                options.XmlRepository = new ClavesTemporales();
+                options.XmlEncryptor = null;
+            });
             services.RemoveAll<PcpShootingDbContext>();
             services.AddScoped(sp => new PcpShootingDbContext(options, reloj: sp.GetService<TimeProvider>()));
             services.Replace(ServiceDescriptor.Singleton<ISupabaseUsuariosPersistence>(new CuentasSinCorreo()));

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using PCP_Shooting.Persistence;
 using PCP_Shooting.Persistence.Models;
@@ -26,8 +25,6 @@ public sealed class LlegadasTests
             s.AddScoped<IResponsivasReserva, Firmadas>();
             s.RemoveAll<TimeProvider>();
             s.AddSingleton<TimeProvider>(reloj);
-            s.RemoveAll<IDataProtectionProvider>();
-            s.AddSingleton<IDataProtectionProvider, EphemeralDataProtectionProvider>();
         });
         var reserva = Sembrar(app, inicio.UtcDateTime);
         AgregarParticipanteYStock(app, reserva);
