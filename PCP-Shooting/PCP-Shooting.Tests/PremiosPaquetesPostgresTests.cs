@@ -69,6 +69,52 @@ public sealed class PremiosPaquetesPostgresTests(PostgresEscriturasFixture fixtu
         db.ChangeTracker.Clear();
         (await db.ParticipantesReserva.SingleAsync(p => p.ReservaId == canje.Reserva.Id)).Nombre = "Otro beneficiario";
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync()); db.ChangeTracker.Clear();
+        // Reproducir la actualización sobre un premio histórico ya canjeado.
+        var generador = db.GetService<IMigrationsSqlGenerator>();
+        var cambioF35 = new ImagenEventosYConfiguracionPremios().UpOperations
+            .Where(op => op is AddCheckConstraintOperation or DropCheckConstraintOperation)
+            .Where(op => ((ITableMigrationOperation)op).Table == "PremiosPaquetes").ToArray();
+        foreach (var comando in generador.Generate(cambioF35, db.Model)) await Sql(comando.CommandText);
+        var correccion = new ConsumosPremioConfigurables();
+        foreach (var comando in generador.Generate(correccion.UpOperations, db.Model)) await Sql(comando.CommandText);
+
+        var configuracion = new ConfiguracionPremiosService(db, options, tx);
+        var version = Guid.Empty;
+        foreach (var umbral in new[] { 5, 15 })
+        {
+            var nueva = await configuracion.ActualizarAsync(new(umbral, paquete.Id, true, true, version), default);
+            version = nueva.Version;
+            var reserva = new ReservaWeb
+            {
+                Id = Guid.NewGuid(), UsuarioId = usuario.Id, CreadoPorId = usuario.Id, PaqueteId = paquete.Id,
+                CodigoPaquete = original.CodigoPaquete, NombrePaquete = original.NombrePaquete, IncluyeMarkdown = "Incluye",
+                SolicitudHash = new string('B', 64), ZonaHoraria = original.ZonaHoraria, PrecioPorPersona = 100,
+                Total = 100 * umbral, CreadoEnUtc = ahora, VencePagoEnUtc = ahora.AddMinutes(10),
+                Fecha = original.Fecha.AddDays(umbral), Hora = original.Hora, InicioUtc = original.InicioUtc.AddDays(umbral),
+                FinActividadUtc = original.FinActividadUtc.AddDays(umbral), FinOcupacionUtc = original.FinOcupacionUtc.AddDays(umbral)
+            };
+            reserva.Participantes.Add(new ParticipanteReserva
+            {
+                Id = Guid.NewGuid(), LineaId = linea.Id, Nombre = usuario.Nombre, Nacimiento = new(2000,1,1),
+                ClientePersonaId = persona.Id, NumeroCliente = persona.NumeroCliente, CantidadPaquetes = umbral
+            });
+            var nuevoPago = new PagoReserva { Id = Guid.NewGuid(), Reserva = reserva, Importe = reserva.Total,
+                EsPrueba = false, AcreditaSellosPaquetes = true, CreadoEnUtc = ahora };
+            db.Add(nuevoPago);
+            await db.SaveChangesAsync();
+            await tx.EjecutarAsync(async () =>
+            {
+                nuevoPago.Estado = EstadoPago.Confirmado;
+                nuevoPago.ConfirmadoEnUtc = reserva.PagoConfirmadoEnUtc = ahora;
+                await sellos.AcreditarPagoAsync(nuevoPago, default);
+                return true;
+            }, default);
+            db.ChangeTracker.Clear();
+            Assert.True(await db.Set<ConsumoSellosPremio>().AnyAsync(c => c.Cantidad == umbral && c.Premio.SellosRequeridos == umbral));
+        }
+        Assert.Equal(new[] { 5, 10, 15 }, await db.Set<PremioPaquete>().OrderBy(p => p.SellosRequeridos).Select(p => p.SellosRequeridos).ToArrayAsync());
+        Assert.True(await db.Set<CanjePremioPaquete>().AnyAsync(c => c.PremioId == premio.Id && c.ReservaId == canje.Reserva.Id));
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => Sql(generador.Generate(correccion.DownOperations, db.Model).First().CommandText));
         var retirar = new PremiosYCanjesPaquetes();
         var guardia = db.GetService<IMigrationsSqlGenerator>().Generate(retirar.DownOperations, db.Model).First().CommandText;
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => Sql(guardia));

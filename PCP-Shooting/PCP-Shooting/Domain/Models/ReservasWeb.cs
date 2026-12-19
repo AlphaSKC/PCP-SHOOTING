@@ -12,6 +12,7 @@ public sealed class CrearReservaWeb
 }
 public sealed class ParticipanteReservaDatos
 {
+    [Required, MaxLength(100)] public SeleccionExtra[] Extras { get; init; } = [];
     [Range(1, int.MaxValue)] public int CantidadPaquetes { get; init; } = 1;
     public Guid LineaId { get; init; }
     [Required, StringLength(150)] public required string Nombre { get; init; }
@@ -23,12 +24,12 @@ public sealed class ParticipanteReservaDatos
 public enum EstadoReservaWeb { PendientePago = 0, Vencida = 1, Pagada = 2 }
 public sealed record ParticipanteReservaConsulta(Guid LineaId, string Nombre, DateOnly Nacimiento, string? TutorNombre, DateOnly? TutorNacimiento,
     int NumeroLinea, string NombreLinea, Guid? ClientePersonaId = null, string? NumeroCliente = null, int CantidadPaquetes = 1,
-    decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false);
+    decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false, ExtraDetalle[]? Extras = null);
 public sealed record ConsumoReservaConsulta(Guid ProductoId, string Sku, string Nombre, int CantidadPorPersona, int CantidadTotal);
 public sealed record ReservaWebResumen(Guid Id, Guid? ApartadoId, string NombrePaquete, DateTime InicioUtc, DateTime VencePagoEnUtc, decimal Total, EstadoReservaWeb Estado,
-    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, bool EsCanjePremio=false);
+    int CantidadParticipantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, bool EsCanjePremio=false, DateTime? LiberadoEnUtc=null);
 public sealed record ReservaWebConsulta(Guid Id, Guid? ApartadoId, Guid PaqueteId, string CodigoPaquete, string NombrePaquete,
     string? DescripcionPaquete, string IncluyeMarkdown, string? RequisitosMarkdown, DateOnly Fecha, TimeOnly Hora,
     string ZonaHoraria, DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc, DateTime VencePagoEnUtc,
     DateTime CreadoEnUtc, decimal PrecioPorPersona, decimal? PrecioSocioInformativo, decimal Total, EstadoReservaWeb Estado,
-    IReadOnlyList<ParticipanteReservaConsulta> Participantes, IReadOnlyList<ConsumoReservaConsulta> Consumibles, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default, bool EsCanjePremio=false);
+    IReadOnlyList<ParticipanteReservaConsulta> Participantes, IReadOnlyList<ConsumoReservaConsulta> Consumibles, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default, bool EsCanjePremio=false, DateTime? LiberadoEnUtc=null);

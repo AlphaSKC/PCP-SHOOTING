@@ -40,10 +40,11 @@ public sealed class ContenidoConfiguration : IEntityTypeConfiguration<MarcaAliad
         e.HasOne<MarcaAliada>().WithMany().HasForeignKey(c => c.MarcaId);
         e.HasOne<ArticuloBlog>().WithMany().HasForeignKey(c => c.ArticuloBlogId);
         e.HasOne<CategoriaTienda>().WithMany().HasForeignKey(c => c.CategoriaTiendaId);
+        e.HasOne<Evento>().WithMany().HasForeignKey(c => c.EventoId);
         e.HasOne<PerfilUsuario>().WithMany().HasForeignKey(c => c.CreadorId);
         e.ToTable("CargasImagenContenido", t =>
         {
-            t.HasCheckConstraint("CK_CargaContenido_Destino", "num_nonnulls(\"MarcaId\",\"ArticuloBlogId\",\"CategoriaTiendaId\") = 1");
+            t.HasCheckConstraint("CK_CargaContenido_Destino", "num_nonnulls(\"MarcaId\",\"ArticuloBlogId\",\"CategoriaTiendaId\",\"EventoId\") = 1");
             t.HasCheckConstraint("CK_CargaContenido_Tamano", "\"Tamano\" > 0 AND \"Tamano\" <= CASE WHEN \"MarcaId\" IS NOT NULL THEN 2097152 ELSE 5242880 END");
             t.HasCheckConstraint("CK_CargaContenido_Disponible", "NOT \"Disponible\" OR \"SubidaEnUtc\" IS NOT NULL");
         });

@@ -192,6 +192,9 @@ public sealed class ApartadosPostgresTests(PostgresEscriturasFixture fixture) : 
         await db.Database.ExecuteSqlRawAsync("DROP TABLE \"LineasApartado\", \"Apartados\"");
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new ApartadosTemporales().UpOperations, db.Model))
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
+        var liberacion = new LiberacionAnticipadaApartados().UpOperations.Where(o => o.GetType().GetProperty("Table")?.GetValue(o) as string == "Apartados").ToArray();
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(liberacion, db.Model))
+            await db.Database.ExecuteSqlRawAsync(comando.CommandText);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"ReservasWeb\" ADD CONSTRAINT \"FK_ReservasWeb_Apartados_ApartadoId\" FOREIGN KEY (\"ApartadoId\") REFERENCES \"Apartados\" (\"Id\") ON DELETE RESTRICT");
         var protegidas = await db.Database.SqlQueryRaw<int>("""
             SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

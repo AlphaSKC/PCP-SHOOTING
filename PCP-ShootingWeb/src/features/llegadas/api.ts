@@ -22,6 +22,8 @@ export type ArrivalCheck = {
   fromUtc: string;
   untilUtc: string;
   waiversComplete: boolean;
+  /** B02: equipo propio declarado y aprobado (undefined = API anterior a B02). */
+  ownGearComplete?: boolean;
   /** Motivo por el que hoy no se puede registrar (texto del servidor), o null. */
   block: string | null;
   registeredUtc: string | null;
@@ -37,6 +39,7 @@ type CheckDto = {
   desdeLlegadaUtc: string;
   hastaLlegadaUtc: string;
   responsivasCompletas: boolean;
+  equipoPropioCompleto?: boolean;
   bloqueo: unknown;
   registradaEnUtc: string | null;
   llegadaConQr: boolean;
@@ -63,6 +66,7 @@ const toCheck = (d: CheckDto): ArrivalCheck => ({
   fromUtc: d.desdeLlegadaUtc,
   untilUtc: d.hastaLlegadaUtc,
   waiversComplete: d.responsivasCompletas,
+  ownGearComplete: d.equipoPropioCompleto,
   block: blockText(d.bloqueo),
   registeredUtc: d.registradaEnUtc,
   withQr: d.llegadaConQr,

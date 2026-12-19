@@ -22,6 +22,7 @@ public sealed class CargaImagenContenido
     public Guid? MarcaId { get; set; }
     public Guid? ArticuloBlogId { get; set; }
     public Guid? CategoriaTiendaId { get; set; }
+    public Guid? EventoId { get; set; }
     public Guid CreadorId { get; set; }
     public required string Ruta { get; set; }
     public required string Sha256 { get; set; }

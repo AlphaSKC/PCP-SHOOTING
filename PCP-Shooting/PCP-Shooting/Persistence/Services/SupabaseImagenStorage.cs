@@ -145,6 +145,7 @@ public sealed class SupabaseImagenStorage : IImagenStorage, IEliminacionImagenSt
 
     private static string BucketPara(string ruta) => ruta.StartsWith("marcas/", StringComparison.Ordinal) ? "pcp-marcas"
         : ruta.StartsWith("blog/", StringComparison.Ordinal) ? "pcp-blog"
+        : ruta.StartsWith("eventos/", StringComparison.Ordinal) ? "pcp-eventos"
         : ruta.StartsWith("tienda/", StringComparison.Ordinal) ? "pcp-tienda"
         : ruta.StartsWith("portadas/", StringComparison.Ordinal) ? "pcp-portadas"
         : ruta.StartsWith("galeria/", StringComparison.Ordinal) ? "pcp-galeria" : Bucket;

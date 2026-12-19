@@ -71,10 +71,15 @@ function OrderSummary({ order }: { order: ApiFoodOrder }) {
   const ready = order.status === 'listo';
   return (
     <div className={styles.confirm} role="status">
-      {order.status === 'no_recogido' ? <StatusBadge status="no_recogido" /> : <StatusTracker status={order.status} />}
+      {order.status === 'no_recogido' || order.status === 'cerrada_faltante' ? <StatusBadge status={order.status} /> : <StatusTracker status={order.status} />}
+      {order.hasOpenShortages && order.status !== 'cerrada_faltante' && <StatusBadge tone="warning">Falta un producto</StatusBadge>}
       <p>
         {order.status === 'no_recogido'
           ? 'Este pedido se cerró porque no se recogió. Si tienes dudas, pregunta en la barra con tu folio.'
+          : order.status === 'cerrada_faltante'
+          ? 'Este pedido se cerró sin cobro porque nos faltó producto. Disculpa la molestia; pregunta en la barra si quieres pedir otra cosa.'
+          : order.hasOpenShortages
+          ? `Nos falta un producto de tu pedido y lo estamos resolviendo. Pregunta en la barra con tu folio ${order.folio}.`
           : order.status === 'entregado'
           ? '¡Entregado! Buen provecho.'
           : ready
@@ -160,7 +165,7 @@ export function AlimentosApiPage() {
       /* el seguimiento no es crítico */
     }
   }, []);
-  const active = mine.filter((o) => o.status !== 'entregado' && o.status !== 'no_recogido');
+  const active = mine.filter((o) => o.status !== 'entregado' && o.status !== 'no_recogido' && o.status !== 'cerrada_faltante');
   useEffect(() => {
     if (mode !== 'on') return;
     void loadMine();

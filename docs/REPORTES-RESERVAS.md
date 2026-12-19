@@ -74,3 +74,7 @@ Exporta todo el conjunto filtrado ignorando pagina/tamanoPagina, hasta **10,000 
 Doce casos locales nuevos: combinación de filtros, indicadores fuera de la página, estados financieros independientes, fechas con offset y límites, vacío, permisos, enums inválidos, CSV completo/seguro y límites exactos 10,000/10,001. Prueba PostgreSQL independiente con grupo/contadores, dos participantes en una reserva sin duplicar cobro, filtros, rango, CSV y consulta sin escrituras ni eventos nuevos de auditoría. Esquema temporal aislado; sin reservas o pagos reales ni pruebas de concurrencia.
 
 Suite general: **620 aprobadas, cero fallidas y 86 PostgreSQL omitidas**. La prueba PostgreSQL R08 se ejecutó aparte y pasó. Modelo sin cambios pendientes; no requiere migración.
+
+## [F36 · Extras por paquete](EXTRAS-PAQUETES.md)
+
+El total por reserva y el importe confirmado incluyen los extras cobrados en el club una sola vez.

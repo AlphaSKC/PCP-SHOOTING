@@ -21,6 +21,7 @@ import {
   type PackageDraft,
 } from '@/features/admin/paquetesApi';
 import { AdminBody, AdminDrawer, IconAction, RowActions } from '@/features/admin/ui';
+import { PackageExtrasSection } from '@/features/reservas/components/PackageExtrasEditor';
 import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 
@@ -54,6 +55,8 @@ export default function AdminPaquetesApi() {
   const [codeTouched, setCodeTouched] = useState(true);
   const [msg, setMsg] = useState<Msg>(null);
   const [saving, setSaving] = useState(false);
+  // F36: extras editados y sin guardar (se guardan aparte del paquete).
+  const [extrasDirty, setExtrasDirty] = useState(false);
   const [newConsumable, setNewConsumable] = useState('');
   const [creatingConsumable, setCreatingConsumable] = useState(false);
 
@@ -92,8 +95,8 @@ export default function AdminPaquetesApi() {
 
   /** Cierra el panel; si hay cambios sin guardar, pregunta antes. */
   async function closeDrawer(): Promise<boolean> {
-    if (mode === 'editar' && editing && JSON.stringify(editing) !== baseline) {
-      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: 'Hay cambios sin guardar en este paquete.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
+    if (mode === 'editar' && editing && (JSON.stringify(editing) !== baseline || extrasDirty)) {
+      const ok = await confirmDialog({ title: '¿Descartar los cambios?', message: extrasDirty ? 'Hay extras sin guardar en este paquete.' : 'Hay cambios sin guardar en este paquete.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
       if (!ok) return false;
     }
     setMode(null);
@@ -474,6 +477,12 @@ export default function AdminPaquetesApi() {
                     />
                   </fieldset>
                   {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
+                  {/* F36: los extras se guardan aparte (lista completa con su versión); requieren el paquete creado. */}
+                  {editing.id ? (
+                    <PackageExtrasSection packageId={editing.id} canEdit={canEdit} onDirtyChange={setExtrasDirty} />
+                  ) : (
+                    <p className={styles.muted}>Crea el paquete para agregarle extras con costo (tipo de rifle, mira, etc.).</p>
+                  )}
                   <p className={styles.muted}>Pendiente con el cliente: nombres, precios y consumibles exactos de cada paquete. Los paquetes no se borran (los usan las reservas): desactívalos.</p>
                 </>
               )}

@@ -1,0 +1,98 @@
+.box {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0 4px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.groupName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.total {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-input-border, var(--color-border));
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.option input {
+  accent-color: var(--color-primary);
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+
+.on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.optionName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.optionPrice {
+  flex: none;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.option:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.note {
+  display: block;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--color-link);
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.loose {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

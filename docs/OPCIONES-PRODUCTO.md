@@ -1,6 +1,6 @@
 # F29 · Opciones por producto
 
-Backend implementado el 30 nov 2026. Ámbito confirmado por Kevin: réplicas decorativas inertes, incluidas piezas/accesorios de munición simulada, y ropa. Se implementa un modelo genérico de opciones comerciales; no se cargaron productos ni variantes reales del cliente.
+Backend implementado el 30 nov 2026. Ámbito confirmado por Kevin: réplicas no funcionales y sus accesorios, incluidas piezas/accesorios de munición simulada, y ropa. Se implementa un modelo genérico de opciones comerciales; no se cargaron productos ni variantes reales del cliente.
 
 ## Configuración
 

@@ -87,3 +87,7 @@ Guardar/editar/publicar un paquete no genera movimientos de inventario. R06 desc
 No cambia los estados de pedidos o pagos. Las pruebas verifican creación, sustitución de componentes, ausencia de descuentos prematuros, publicación, permisos, precisión, auditoría, concurrencia y ejecución de la migración en PostgreSQL temporal.
 
 El frontend sigue con su demostración: mapear `nombre/descripcion/incluyeMarkdown/precioPorPersona/precioSocioCartaq/activo/consumibles` y conservar la versión al editar. Los precios pendientes se muestran como pendientes, no como cero. No habilitar todavía un checkout real: reservas, apartados y Mercado Pago corresponden a R03–R05.
+
+## [F36 · Extras por paquete](EXTRAS-PAQUETES.md)
+
+El catálogo público incluye extras activos ordenados. Administración gestiona la lista completa con la versión del paquete.

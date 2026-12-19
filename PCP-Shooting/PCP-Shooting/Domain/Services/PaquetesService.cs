@@ -120,7 +120,9 @@ public sealed class PaquetesService(PcpShootingDbContext db, TimeProvider reloj,
     }
 
     private static readonly Expression<Func<Paquete, PaquetePublico>> Publico = p => new(
-        p.Id, p.Codigo, p.Nombre, p.Descripcion, p.IncluyeMarkdown, p.RequisitosMarkdown, p.PrecioPorPersona, p.PrecioSocioCartaq);
+        p.Id, p.Codigo, p.Nombre, p.Descripcion, p.IncluyeMarkdown, p.RequisitosMarkdown, p.PrecioPorPersona, p.PrecioSocioCartaq,
+        p.Extras.Where(x => x.Activo).OrderBy(x => x.Orden).ThenBy(x => x.Id)
+            .Select(x => new ExtraDatos(x.Id, x.Nombre, x.Descripcion, x.Precio, x.Grupo, x.PorDefecto, x.Orden, x.Activo, x.ProductoId)).ToArray());
 
     private static readonly Expression<Func<Paquete, PaqueteGestion>> Gestion = p => new(
         p.Id, p.Codigo, p.Nombre, p.Descripcion, p.IncluyeMarkdown, p.RequisitosMarkdown, p.PrecioPorPersona, p.PrecioSocioCartaq, p.Activo,

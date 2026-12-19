@@ -5,6 +5,8 @@ import { IconFile } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { BeneficiaryPicker, lockedName, type SelfPerson } from '@/features/reservas/components/BeneficiaryPicker';
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
+import { ExtrasPicker } from '@/features/reservas/components/ExtrasPicker';
+import { defaultExtras, extraFromApi, extrasCost, normalizeExtras, stockProblem, takenByOthers, type ExtraStock, type PackageExtra } from '@/features/reservas/extrasApi';
 import { getMyPerson, listMyMinors, type Person } from '@/features/clientes/api';
 import { DayPicker, TimePicker } from '@/features/reservas/components/SlotPickers';
 import { WizardActions } from '@/features/reservas/components/WizardActions';
@@ -17,6 +19,8 @@ import {
   assignBeneficiaries,
   clubTime,
   createHold,
+  releaseHold,
+  releaseReservation,
   createReservation,
   getApiPackages,
   getApiReservation,
@@ -26,6 +30,8 @@ import {
   msUntil,
   participantProblem,
   qtyOf,
+  getAvailability,
+  slotExtraStock,
   totalPackages,
   type ApiDay,
   type ApiHold,
@@ -37,6 +43,8 @@ import {
 } from '@/features/reservas/reservasApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { ApiError } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
 import { formatMXN } from '@/lib/format';
 import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './ReservarPage.module.css';
@@ -137,7 +145,10 @@ export default function ReservarApiPage() {
   const price = priceOf(pkg);
   // F32.3.3: desde el paso de participantes el total cuenta paquetes (una persona puede llevar varios).
   const units = d.step >= 2 && d.participants.length ? totalPackages(d.participants) : d.people;
-  const total = (price ?? 0) * units;
+  // F36: extras activos del paquete (vacío = sin extras). Estimado: una vez por persona; el total real lo da la API.
+  const extras: PackageExtra[] = useMemo(() => (pkg?.extras ?? []).map(extraFromApi).filter((e) => e.active), [pkg]);
+  const extrasTotal = d.step >= 2 ? d.participants.reduce((s, p) => s + extrasCost(extras, p.extras), 0) : 0;
+  const total = (price ?? 0) * units + extrasTotal;
   const laneNumbers = d.lanes.map((l) => l.numero);
 
   const summary = [pkg?.nombre, peopleLabel(d.people, true), units !== d.people && `${units} paquetes`, d.date && shortDay(d.date), d.time].filter(Boolean).join(' · ');
@@ -167,7 +178,9 @@ export default function ReservarApiPage() {
           const lanes = hold.lineasDetalle?.length
             ? hold.lineasDetalle.map((l) => ({ id: l.lineaId, numero: l.numeroLinea }))
             : d.lanes;
-          const participants = lanes.map((l, i) => prev[i] ? { ...prev[i]!, laneId: l.id } : { laneId: l.id, name: i === 0 ? user?.name ?? '' : '', birth: '', tutorName: '', tutorBirth: '' });
+          const base = lanes.map((l, i) => prev[i] ? { ...prev[i]!, laneId: l.id } : { laneId: l.id, name: i === 0 ? user?.name ?? '' : '', birth: '', tutorName: '', tutorBirth: '' });
+          // F36: cada persona empieza con la opción por defecto de cada grupo (p. ej. rifle de cerrojo).
+          const participants = base.map((p) => (extras.length ? { ...p, extras: p.extras ? normalizeExtras(extras, p.extras, qtyOf(p)) : defaultExtras(extras, qtyOf(p)) } : { ...p, extras: undefined }));
           update({ hold, lanes, participants, reservationOp: null, reservation: null, step: 2 });
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -180,8 +193,14 @@ export default function ReservarApiPage() {
         update={update}
         summary={summary}
         total={total}
+        extras={extras}
         onExpired={restart}
         onBack={() => goTo(1)}
+        onReleased={() => {
+          // B07: líneas liberadas → de vuelta a elegir horario y líneas (se conservan paquete, personas y fecha).
+          update({ hold: null, holdOp: null, lanes: [], time: null, participants: [], reservation: null, reservationOp: null, assignOp: null, step: 1 });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onReserved={(reservation) => {
           if (__CLIP_CHECKOUT_ENABLED__) {
             try { sessionStorage.removeItem(KEY); } catch { /* Continuar aunque el almacenamiento esté bloqueado. */ }
@@ -443,11 +462,13 @@ function StepParticipants(props: {
   update: (c: Partial<Draft>) => void;
   summary: string;
   total: number;
+  extras: PackageExtra[];
   onExpired: () => void;
   onBack: () => void;
+  onReleased: () => void;
   onReserved: (r: ApiReservation) => void;
 }) {
-  const { d, update, summary, total, onExpired, onBack, onReserved } = props;
+  const { d, update, summary, total, extras, onExpired, onBack, onReleased, onReserved } = props;
   const { user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -485,7 +506,29 @@ function StepParticipants(props: {
   const pickerOn = me !== undefined && me !== null;
   const self: SelfPerson | null = me ? { number: me.number, name: user?.name ?? me.name, birth: me.birth } : null;
 
-  const setP = (i: number, patch: Partial<Participant>) => update({ participants: d.participants.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+  // F36: al cambiar los paquetes de una persona, sus extras se ajustan (el grupo suma N, nada pasa de N).
+  const setP = (i: number, patch: Partial<Participant>) =>
+    update({
+      participants: d.participants.map((p, j) => {
+        if (j !== i) return p;
+        const next = { ...p, ...patch };
+        return extras.length && patch.quantity !== undefined ? { ...next, extras: normalizeExtras(extras, next.extras, qtyOf(next)) } : next;
+      }),
+    });
+
+  // F36: disponibles por extra en el turno apartado (null = la API no informa tope).
+  const [stock, setStock] = useState<ExtraStock | null>(null);
+  useEffect(() => {
+    if (!extras.length || !d.packageId) return;
+    let alive = true;
+    getAvailability(d.packageId, hold.fecha, d.people).then(
+      (day) => alive && setStock(slotExtraStock(day.horarios.find((h) => h.hora.slice(0, 5) === hold.hora.slice(0, 5)))),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [extras.length, d.packageId, d.people, hold.fecha, hold.hora]);
   const laneOf = (laneId: string) => d.lanes.find((l) => l.id === laneId)?.numero;
 
   /** Asigna los números (lote completo) y devuelve la reserva recargada con el total vigente. */
@@ -517,12 +560,42 @@ function StepParticipants(props: {
     }
   }
 
+  /** B07: libera las líneas antes de pagar (si la reserva ya se creó, se libera la reserva y su apartado). */
+  const [releasing, setReleasing] = useState(false);
+  async function release() {
+    const ok = await confirmDialog({
+      title: '¿Liberar tus líneas?',
+      message: 'Las líneas quedan disponibles para otras personas y vuelves a elegir horario. No se ha hecho ningún cobro.',
+      confirmLabel: 'Liberar líneas',
+      cancelLabel: 'Conservarlas',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setReleasing(true);
+    try {
+      if (assignFailed) await releaseReservation(assignFailed.id);
+      else await releaseHold(hold.id);
+      toast.success('Liberaste tus líneas. Elige otro horario cuando quieras.');
+      onReleased();
+    } catch (e) {
+      if (e instanceof ApiError && e.missingRoute) toast.error('Liberar líneas todavía no está disponible en el servidor (pendiente). Las líneas se liberan solas al terminar el contador.');
+      else if (e instanceof ApiError && e.status === 409) {
+        toast.error(errorText(e, 'Tu apartado ya no estaba vigente.'));
+        onReleased();
+      } else toast.error(errorText(e, 'No pudimos liberar tus líneas.'));
+    } finally {
+      setReleasing(false);
+    }
+  }
+
   async function submit() {
     for (const [i, p] of d.participants.entries()) {
       const problem = participantProblem(p, hold.fecha, i);
       if (problem) return setError(problem);
       if (p.beneficiary?.mode === 'other' && !p.beneficiary.number) return setError(`Participante ${i + 1}: busca su número de cliente o elige «Sin número de cliente».`);
     }
+    const noStock = stockProblem(extras, d.participants.map((p) => p.extras), stock);
+    if (noStock) return setError(noStock);
     if (!accepted) return setError('Debes aceptar el reglamento y la carta responsiva.');
     setError(null);
     setSending(true);
@@ -573,6 +646,11 @@ function StepParticipants(props: {
             </p>
           )}
           {error && <FormAlert>{error}</FormAlert>}
+          <div className={styles.inlineActions}>
+            <Button variant="ghost" loading={releasing} disabled={sending} onClick={() => void release()}>
+              Liberar mis líneas
+            </Button>
+          </div>
           {assignFailed && (
             <div className={styles.inlineActions}>
               <Button loading={sending} onClick={() => void retryAssign(assignFailed)}>
@@ -610,6 +688,15 @@ function StepParticipants(props: {
                     </>
                   )}
                 </div>
+                <ExtrasPicker
+                  extras={extras}
+                  value={p.extras ?? []}
+                  packages={qtyOf(p)}
+                  stock={stock}
+                  taken={takenByOthers(d.participants.map((x) => x.extras), i)}
+                  who={p.name.trim() || `participante ${i + 1}`}
+                  onChange={(next) => setP(i, { extras: next })}
+                />
               </fieldset>
             );
           })}

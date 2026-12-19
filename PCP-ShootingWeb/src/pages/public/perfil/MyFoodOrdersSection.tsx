@@ -40,6 +40,7 @@ export function MyFoodOrdersSection() {
                 <span className={styles.muted}>
                   {when(o.createdUtc)} · {o.lines.map((l) => `${l.name} × ${l.quantity}`).join(', ')} · {formatMXN(o.total)}
                   {o.status === 'no_recogido' ? ' · Se cerró porque no se recogió' : ''}
+                  {o.status === 'cerrada_faltante' ? ' · Se cerró sin cobro porque faltó producto' : o.hasOpenShortages ? ' · Falta un producto: pregunta en la barra' : ''}
                 </span>
               </span>
               <StatusBadge status={o.status} />

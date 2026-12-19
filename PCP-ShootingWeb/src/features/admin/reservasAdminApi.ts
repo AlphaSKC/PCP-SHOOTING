@@ -9,6 +9,7 @@
  * Pendiente en la API (ver docs/ROADMAP.md §8):
  * R06.1 (2 dic): listados y detalle traen `estadoAsistencia`; las llegadas viven en features/llegadas/api.ts.
  */
+import { toApiPicks } from '@/features/reservas/extrasApi';
 import { ApiError, apiGet, apiPost, type Page } from '@/lib/api';
 import { getAvailability, qtyOf, type ApiDay, type Participant, type ReservationState } from '@/features/reservas/reservasApi';
 
@@ -30,6 +31,8 @@ export type AdminReservation = {
   attendance?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
   /** F32.3.5: reserva gratis por canje de premio (total 0, sin pago). */
   freeReward?: boolean;
+  /** B07: el cliente la liberó antes de pagar (estado Vencida). */
+  released?: boolean;
 };
 
 export type AdminReservationDetail = AdminReservation & {
@@ -37,7 +40,7 @@ export type AdminReservationDetail = AdminReservation & {
   pricePerPerson: number;
   payDeadlineUtc: string;
   createdUtc: string;
-  participants: { laneId: string; lane: number; name: string; birth: string; tutorName: string | null; tutorBirth: string | null; number: string | null; quantity: number }[];
+  participants: { laneId: string; lane: number; name: string; birth: string; tutorName: string | null; tutorBirth: string | null; number: string | null; quantity: number; unitPrice: number | null; subtotal: number | null; cartaq: boolean; participantId: string | null; personId: string | null; extras: { name: string; price: number; quantity: number; atClub: boolean }[] }[];
   /** F32.3.2: versión para asignar beneficiarios. */
   beneficiariesVersion: string | null;
 };
@@ -58,6 +61,7 @@ type ApiSummary = {
   cantidadParticipantes: number;
   estadoAsistencia?: 'Pendiente' | 'Utilizada' | 'NoAsistio';
   esCanjePremio?: boolean;
+  liberadoEnUtc?: string | null;
 };
 
 type ApiDetail = Omit<ApiSummary, 'cantidadParticipantes'> & {
@@ -65,7 +69,7 @@ type ApiDetail = Omit<ApiSummary, 'cantidadParticipantes'> & {
   precioPorPersona: number;
   vencePagoEnUtc: string;
   creadoEnUtc: string;
-  participantes: { lineaId: string; numeroLinea: number; nombre: string; nacimiento: string; tutorNombre: string | null; tutorNacimiento: string | null; numeroCliente?: string | null; cantidadPaquetes?: number }[];
+  participantes: { lineaId: string; numeroLinea: number; nombre: string; nacimiento: string; tutorNombre: string | null; tutorNacimiento: string | null; numeroCliente?: string | null; cantidadPaquetes?: number; precioUnitario?: number | null; subtotal?: number | null; aplicaTarifaCartaq?: boolean | null; participanteId?: string | null; clientePersonaId?: string | null; extras?: { extraId: string; nombre: string; precio: number; cantidad?: number; enClub?: boolean }[] | null }[];
   versionBeneficiarios?: string;
 };
 
@@ -84,6 +88,7 @@ const toSummary = (r: ApiSummary): AdminReservation => ({
   people: r.cantidadParticipantes,
   attendance: r.estadoAsistencia,
   freeReward: Boolean(r.esCanjePremio),
+  released: Boolean(r.liberadoEnUtc),
 });
 
 /** Todas las reservas de una fecha local del club (recorre las páginas). */
@@ -107,7 +112,7 @@ export async function getReservationDetail(id: string): Promise<AdminReservation
     createdUtc: r.creadoEnUtc,
     beneficiariesVersion: r.versionBeneficiarios ?? null,
     participants: r.participantes
-      .map((p) => ({ laneId: p.lineaId, lane: p.numeroLinea, name: p.nombre, birth: p.nacimiento, tutorName: p.tutorNombre, tutorBirth: p.tutorNacimiento, number: p.numeroCliente ?? null, quantity: p.cantidadPaquetes ?? 1 }))
+      .map((p) => ({ laneId: p.lineaId, lane: p.numeroLinea, name: p.nombre, birth: p.nacimiento, tutorName: p.tutorNombre, tutorBirth: p.tutorNacimiento, number: p.numeroCliente ?? null, quantity: p.cantidadPaquetes ?? 1, unitPrice: p.precioUnitario ?? null, subtotal: p.subtotal ?? null, cartaq: p.aplicaTarifaCartaq === true, participantId: p.participanteId ?? null, personId: p.clientePersonaId ?? null, extras: (p.extras ?? []).map((x) => ({ name: x.nombre, price: x.precio, quantity: x.cantidad ?? 1, atClub: Boolean(x.enClub) })) }))
       .sort((a, b) => a.lane - b.lane),
   };
 }
@@ -144,6 +149,7 @@ export function createCounterReservation(input: {
       tutorNombre: p.tutorName.trim() || null,
       tutorNacimiento: p.tutorBirth || null,
       cantidadPaquetes: qtyOf(p),
+      ...(p.extras ? { extras: toApiPicks(p.extras) } : {}),
     })),
   });
 }

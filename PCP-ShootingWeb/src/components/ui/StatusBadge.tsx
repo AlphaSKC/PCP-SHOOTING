@@ -30,6 +30,7 @@ export const STATUS = {
   en_preparacion: { label: 'En preparación', tone: 'warning' },
   listo: { label: 'Listo', tone: 'success' },
   no_recogido: { label: 'No recogido', tone: 'danger' },
+  cerrada_faltante: { label: 'Cerrada por faltante', tone: 'neutral' },
   // Membresías, cartas, contenido
   activo: { label: 'Activo', tone: 'success' },
   vencida: { label: 'Vencida', tone: 'danger' },

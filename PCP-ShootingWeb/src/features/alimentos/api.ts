@@ -52,8 +52,11 @@ export async function getMenu(): Promise<FoodItem[]> {
   return MENU;
 }
 
-/** `no_recogido` (A03): orden cerrada porque no se recogió (fuera del flujo normal). */
-export type FoodOrderStatus = 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido';
+/**
+ * `no_recogido` (A03): orden cerrada porque no se recogió. `cerrada_faltante` (B06): cerrada sin cobrar porque faltó
+ * producto. Ambos quedan fuera del flujo normal.
+ */
+export type FoodOrderStatus = 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido' | 'cerrada_faltante';
 
 export const FOOD_STATUS_FLOW: { id: FoodOrderStatus; label: string }[] = [
   { id: 'recibido', label: 'Recibido' },

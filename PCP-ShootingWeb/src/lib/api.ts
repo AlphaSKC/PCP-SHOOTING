@@ -82,6 +82,7 @@ type Options = { query?: Query; body?: unknown; signal?: AbortSignal; auth?: boo
 const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['PUT', /^\/api\/perfiles\/yo$/, false], // sincroniza el perfil al iniciar sesión
   ['*', /^\/api\/apartados/, false], // apartado de líneas: el asistente de reserva muestra su contador
+  ['POST', /^\/api\/reservas\/[^/]+\/liberar$/, false], // B07: la pantalla da su propio aviso
   ['POST', /^\/api\/administracion\/eventos\/[^/]+\/imagen$/, false], // imagen del evento: la pantalla da su propio aviso (ruta solicitada)
   ['POST', /^\/api\/administracion\/galeria\/albums\/[^/]+\/fotos$/, false], // ficha previa a la subida de la foto
   ['POST', /^\/api\/pedidos\/[^/]+\/pagos$/, false], // va seguido de la confirmación del pago
@@ -103,6 +104,13 @@ const NOTICES: [method: string, path: RegExp, message: string | false][] = [
   ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/cobro$/, 'Cobro registrado.'],
   ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/entrega$/, 'Orden entregada. Se descontó del inventario.'],
   ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/no-recogido$/, 'Orden cerrada como no recogida.'],
+  // B06: faltantes.
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/faltantes\/[^/]+\/resolver$/, 'Faltante resuelto: la orden puede continuar.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/faltantes$/, 'Faltante reportado.'],
+  ['POST', /^\/api\/administracion\/ordenes-alimentos\/[^/]+\/cierre-por-faltante$/, 'Orden cerrada sin cobro por faltante.'],
+  // B02: equipo propio (la pantalla da su propio aviso).
+  ['POST', /^\/api\/administracion\/cartaq\/beneficiarios\/[^/]+\/equipos$/, false],
+  ['POST', /^\/api\/reservas\/administracion\/[^/]+\/participantes\/[^/]+\/equipo/, false],
   ['POST', /^\/api\/reservas\/mostrador$/, 'Reserva de mostrador creada.'],
   ['POST', /^\/api\/reservas$/, 'Reserva creada.'],
   ['POST', /^\/api\/contacto$/, 'Mensaje enviado.'],

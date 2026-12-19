@@ -11,6 +11,7 @@
  * vence y libera las líneas. Horas locales del club (America/Cancun).
  */
 import { apiGet, apiGetAll, apiPost, apiPut, type Page } from '@/lib/api';
+import { toApiPicks, type ApiExtra, type ChosenExtra, type ExtraPick } from './extrasApi';
 
 export const CLUB_TZ = 'America/Cancun';
 export const MAX_PEOPLE_API = 15;
@@ -28,6 +29,8 @@ export type ApiPackage = {
   requisitosMarkdown: string | null;
   precioPorPersona: number | null;
   precioSocioCartaq: number | null;
+  /** F36 (propuesto): extras activos con costo, en orden. undefined = API sin extras. */
+  extras?: ApiExtra[];
 };
 
 export const getApiPackages = () => apiGetAll<ApiPackage>('/api/paquetes');
@@ -36,7 +39,18 @@ export const getApiPackages = () => apiGetAll<ApiPackage>('/api/paquetes');
 
 export type LaneState = 'Libre' | 'Bloqueada' | 'Inactiva' | 'Apartada' | 'FueraDeAnticipacion';
 export type ApiLane = { id: string; numero: number; nombre: string; disponible: boolean; estado: LaneState };
-export type ApiSlot = { hora: string; inicioUtc: string; disponible: boolean; lineasLibres: number; lineas: ApiLane[] };
+export type ApiSlot = {
+  hora: string;
+  inicioUtc: string;
+  disponible: boolean;
+  lineasLibres: number;
+  lineas: ApiLane[];
+  /** F36 (propuesto): disponibles por extra en este turno (null = sin tope). */
+  extras?: { extraId: string; disponibles: number | null }[];
+};
+
+/** F36: disponibles por extra de un turno (null si la API no lo informa). */
+export const slotExtraStock = (slot: ApiSlot | undefined) => (slot?.extras ? Object.fromEntries(slot.extras.map((x) => [x.extraId, x.disponibles])) : null);
 export type ApiDay = { fecha: string; diaAbierto: boolean; horarios: ApiSlot[] };
 
 /** Fecha local del club (YYYY-MM-DD) desplazada `offset` días desde hoy. */
@@ -96,6 +110,14 @@ export function createHold(input: { operationId: string; packageId: string; date
   });
 }
 
+/**
+ * B07 · liberación anticipada: el titular libera su selección antes de cualquier intento de pago.
+ * Sin cuerpo. 404 = no es suya o ruta no publicada; 409 = ya venció o ya hay un intento de pago.
+ */
+export type ReleaseResult = { apartadoId: string | null; reservaId: string | null; liberadoEnUtc: string };
+export const releaseHold = (holdId: string) => apiPost<ReleaseResult>(`/api/apartados/${encodeURIComponent(holdId)}/liberar`, {});
+export const releaseReservation = (id: string) => apiPost<ReleaseResult>(`/api/reservas/${encodeURIComponent(id)}/liberar`, {});
+
 /* ---------- Reservas ---------- */
 
 /** F32.3.2: para quién es el paquete (matrícula del beneficiario). `none` = sin número (no acumula sellos). */
@@ -109,6 +131,8 @@ export type Participant = {
   /** F32.3.3: paquetes de esta persona (una sola línea). undefined = 1 (borradores anteriores). */
   quantity?: number;
   beneficiary?: Beneficiary;
+  /** F36: cuántos de cada extra (por paquete; undefined = paquete sin extras). */
+  extras?: ExtraPick[];
 };
 export const MAX_PACKAGES_PER_PERSON = 20;
 export const qtyOf = (p: Pick<Participant, 'quantity'>) => Math.max(1, p.quantity ?? 1);
@@ -134,6 +158,8 @@ export type ApiReservation = {
   precioSocioInformativo: number | null;
   total: number;
   estado: ReservationState;
+  /** B07: el titular la liberó antes de pagar (el estado queda `Vencida`). */
+  liberadoEnUtc?: string | null;
   /** F32.3.2: versión para asignar beneficiarios (PUT) y confirmar el importe al pagar. */
   versionBeneficiarios?: string;
   /** R06.1: asistencia, separada del pago (undefined = API anterior). */
@@ -153,8 +179,17 @@ export type ApiReservation = {
     clientePersonaId?: string | null;
     numeroCliente?: string | null;
     cantidadPaquetes?: number;
+    /** B01: precio por paquete de esta persona (CARTAQ o general), su subtotal y si se aplicó la tarifa CARTAQ. Null = reserva anterior a B01. */
+    precioUnitario?: number | null;
+    subtotal?: number | null;
+    aplicaTarifaCartaq?: boolean | null;
+    /** F36: extras elegidos con el precio guardado en la reserva. */
+    extras?: ChosenExtra[] | null;
   }[];
 };
+
+/** B01: la reserva trae el desglose por persona (precio unitario y subtotal). */
+export const hasPriceBreakdown = (r: Pick<ApiReservation, 'participantes'>) => r.participantes.some((p) => p.precioUnitario != null && p.subtotal != null);
 
 /** Estados de la reserva web. `Pagada` llega cuando el pago se confirma (Clip o registro manual). */
 export type ReservationState = 'PendientePago' | 'Vencida' | 'Pagada';
@@ -166,6 +201,8 @@ export type ApiReservationSummary = {
   vencePagoEnUtc: string;
   total: number;
   estado: ReservationState;
+  /** B07: liberada por el titular antes de pagar. */
+  liberadoEnUtc?: string | null;
   /** F04: participantes (= líneas) de la reserva. */
   cantidadParticipantes?: number;
   /** R06.1: asistencia (undefined = API anterior). */
@@ -173,6 +210,9 @@ export type ApiReservationSummary = {
   /** F32.3.5: canje de premio. */
   esCanjePremio?: boolean;
 };
+
+/** B07: etiqueta de una reserva liberada por el titular antes de pagar (estado `Vencida` + `liberadoEnUtc`). */
+export const RELEASED_LABEL = 'Liberada';
 
 /** Etiqueta de las reservas gratis por canje de premio (no son ingreso). */
 export const FREE_REWARD_LABEL = 'Canje / Gratis';
@@ -188,6 +228,7 @@ export function createReservation(input: { operationId: string; holdId: string; 
       tutorNombre: p.tutorName.trim() || null,
       tutorNacimiento: p.tutorBirth || null,
       cantidadPaquetes: qtyOf(p),
+      ...(p.extras ? { extras: toApiPicks(p.extras) } : {}),
     })),
   });
 }
@@ -203,7 +244,7 @@ export function assignBeneficiaries(
   admin = false,
 ) {
   const base = admin ? '/api/reservas/administracion' : '/api/reservas';
-  return apiPut<{ reservaId: string; version: string; completos: boolean }>(`${base}/${encodeURIComponent(reservationId)}/beneficiarios`, {
+  return apiPut<{ reservaId: string; version: string; completos: boolean; total?: number | null }>(`${base}/${encodeURIComponent(reservationId)}/beneficiarios`, {
     idOperacion: input.operationId,
     version: input.version,
     asignaciones: input.assignments.map((a) => ({ lineaId: a.laneId, numeroCliente: a.number, cantidadPaquetes: a.quantity })),

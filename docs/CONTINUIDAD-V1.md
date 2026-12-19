@@ -117,13 +117,13 @@ Los IDs **B01–B07** identifican el orden de trabajo de esta guía. La tabla in
 | **B04** | Backend de [historial y reporte CARTAQ](REPORTES-CARTAQ.md) implementado. CSV comercial de eventos pospuesto por acuerdo con Kevin. | Historial de la cuenta y reporte administrativo JSON/CSV, con origen y totales V1 separados por entorno. Pendiente integración. |
 | **B05** | Primer aviso implementado y migración aplicada en Supabase. | Pendiente configurar Resend y validar con Thiago el [correo de reserva pagada](CORREO-RESERVA-PAGADA.md). WhatsApp sigue manual. |
 | **B06** | Backend de [faltantes de alimentos](FALTANTES-ALIMENTOS.md) implementado y migración aplicada en Supabase. | Pendiente la prueba durante la integración con Thiago. Se conserva cobro local al entregar. Horarios y cobro en línea quedan como ampliaciones separadas. |
-| **B07 / F06** | Abandonar apartado antes del pago, distinto de cancelar reserva. OQ-01 espera aclaración de Thiago. | Puede quedar vencimiento automático en V1. Si se desarrolla liberación anticipada: solo antes de checkout, sin intento/pago pendiente o ambiguo. Pagada se conserva. Aclarar pantallas/estados del botón; no inventar cancelación/reembolso. |
+| **B07 / F06** | [Liberación anticipada](LIBERACION-APARTADOS.md) implementada en backend. | Pendientes migración, publicación y validación con Thiago. Solo el titular, antes de cualquier checkout o intento de pago. |
 
 ### Verificación e integración de B01
 
 `20261217031051_TarifaCartaqBeneficiarios` agrega dos campos nulos a reservas y participantes, sin modificar importes existentes. El flujo web y el de mostrador comparten la asignación versionada. Integrar los campos de cotización con Thiago y validar el checkout Sandbox después de publicar la API. Las membresías históricas necesitan una regularización en el entorno correspondiente para aplicar la tarifa.
 
-Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip y sellos pasaron. EF confirmó que el modelo coincide con la migración y generó el SQL para revisión. Tres pruebas de QR devolvieron HTTP 500 también en el código anterior a B01 en esta computadora. Las pruebas de concurrencia y las de PostgreSQL opt-in quedaron fuera.
+Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip y sellos pasaron. EF confirmó que el modelo coincide con la migración y generó el SQL para revisión. Los tres HTTP 500 de QR detectados también antes de B01 se resolvieron al aislar las claves de Data Protection en PerfilesFactory. Las 65 pruebas de llegadas, inscripciones de eventos y perfiles pasaron. Las pruebas de concurrencia y las de PostgreSQL opt-in quedaron fuera.
 
 
 ## 5. Qué falta para entregar, aunque ya haya código
@@ -146,7 +146,7 @@ Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip 
 
 ## 6. Alcance propuesto y lo que no debe colarse en V1
 
-**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas, B01, B02, B04, el primer aviso por correo B05 y el manejo de faltantes B06. B03 queda fuera de V1. B07 requiere concretar su alcance.
+**Ya autorizado/implementado:** CARTAQ, eventos, base de responsivas, B01, B02, B04, el primer aviso por correo B05, faltantes B06 y liberación anticipada B07. B03 queda fuera de V1. Quedan publicación, integración, configuración y pruebas de aceptación según esta guía.
 
 No prometer como entregado: emisión CFDI automática, débito recurrente CARTAQ, recargas vendidas en línea, almacenamiento de documentos sensibles de ingreso, diferencias/saldos/reembolsos de eventos, PDF binario de responsiva, envíos automáticos sin proveedor ni integración o excepciones comerciales aún no implementadas.
 

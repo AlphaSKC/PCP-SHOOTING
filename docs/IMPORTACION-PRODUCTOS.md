@@ -2,7 +2,7 @@
 
 ## Ruta y permisos
 
-`POST /api/administracion/productos/importacion?soloValidar=true|false`, exclusivamente Administrador activo. No recibe CSV ni descarga archivos: Thiago interpreta el CSV y envía JSON. Alcance: artículos de tienda, ropa y réplicas/piezas decorativas inertes. Alimentos y consumibles mantienen su gestión específica.
+`POST /api/administracion/productos/importacion?soloValidar=true|false`, exclusivamente Administrador activo. No recibe CSV ni descarga archivos: Thiago interpreta el CSV y envía JSON. Alcance: artículos de tienda, ropa y réplicas no funcionales y sus accesorios. Alimentos y consumibles mantienen su gestión específica.
 
 `soloValidar` predetermina **true**. Valida todo el lote y responde 200 con errores por fila, sin crear categorías, marcas, productos, opciones, movimientos ni recibos. Es una comprobación del estado actual, no un apartado ni garantía de que el catálogo no cambie después.
 

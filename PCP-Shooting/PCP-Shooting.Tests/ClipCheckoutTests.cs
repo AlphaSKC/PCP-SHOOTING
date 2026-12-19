@@ -11,6 +11,25 @@ namespace PCP_Shooting.Tests;
 public sealed class ClipCheckoutTests
 {
     [Fact]
+    public async Task ReservaLiberadaImpideCheckoutClipAntesDeContactarProveedor()
+    {
+        using var app = App();
+        var id = app.Reserva(false);
+        app.Leer(db =>
+        {
+            var reserva = db.ReservasWeb.Single();
+            reserva.InicioUtc = DateTime.UtcNow.AddHours(1);
+            return db.SaveChanges();
+        });
+        using var cliente = app.Cliente("cliente");
+        (await cliente.PostAsync($"/api/reservas/{id}/liberar", null)).EnsureSuccessStatusCode();
+        var respuesta = await cliente.PostAsJsonAsync($"/api/reservas/{id}/checkout/clip", Datos(Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        Assert.Equal(0, app.Handler.Llamadas);
+        Assert.Equal(0, app.Leer(db => db.IntentosPagoClip.Count()));
+    }
+
+    [Fact]
     public async Task CotizacionCartaqRechazaVersionImporteYEntornoAnterioresAntesDeCobrar()
     {
         using var app = App();

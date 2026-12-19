@@ -60,3 +60,11 @@ Errores: 400 validación o falta de versión al editar; 401 sin sesión; 403 sin
 Tabla `Eventos`, índice único de slug, índices de estado/inicio y fin, restricciones de fechas/estado/textos, versión de concurrencia y auditoría en la misma escritura. Migración aditiva `20261124215554_EventosInformativos` aplicada en Supabase, sin datos iniciales. RLS y revocación de acceso directo para `anon`/`authenticated`; las consultas se realizan mediante la API.
 
 Pendientes OQ-04: cupo y unidad de inscripción, cuenta/participantes/menores, reglas de precio y pago, bloqueo temporal, asistencia, relación con líneas, cancelaciones/reprogramaciones y reporte operativo F15. La base informativa no da por resueltos esos puntos. Publicación de la API e integración de pantallas pendientes.
+
+## F34 · Imagen de eventos
+
+`POST /api/administracion/eventos/{id}/imagen` requiere Administrador activo, JWT Bearer y formulario multipart con `archivo` (JPG/PNG/WebP de hasta 5 MiB) e `idOperacion` (UUID no vacío). Respuesta 200 `{ imagenUrl, version }`. Actualizar ambos campos en el editor. Conserva el estado y los demás datos del evento.
+
+La ruta reservada es `eventos/{id:N}/{idOperacion:N}.{ext}` en el bucket público `pcp-eventos`. La política de inserción exige el mismo administrador activo, reserva pendiente y versión vigente del evento. Un fallo de Storage conserva la imagen anterior; repetir con el mismo UUID, archivo y usuario permite recuperar la operación. Una versión obsoleta o una operación reutilizada para otro contenido devuelve 409. Archivo inválido, tamaño, autorización y errores de Storage siguen el [contrato compartido](MARCAS-Y-PORTADAS.md).
+
+Migración `20261219060537_ImagenEventosYConfiguracionPremios` preparada; pendiente aplicar en Supabase y probar carga real con el frontend.

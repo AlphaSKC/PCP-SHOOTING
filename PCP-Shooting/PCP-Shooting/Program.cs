@@ -36,6 +36,7 @@ builder.Services.AddScoped<IContratacionCartaqService,ContratacionCartaqService>
 builder.Services.AddScoped<OperacionCartaqService>();
 builder.Services.AddScoped<HistorialCartaqService>();
 builder.Services.AddScoped<EquipoCartaqService>();
+builder.Services.AddScoped<LiberacionesReservaService>();
 builder.Services.AddScoped<InscripcionesEventosService>();
 builder.Services.AddScoped<IInscripcionesEventosService>(sp=>sp.GetRequiredService<InscripcionesEventosService>());
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.ContratacionCartaqOptions>().BindConfiguration("Cartaq");
@@ -43,6 +44,7 @@ builder.Services.AddScoped<IUsuariosService, UsuariosService>();
 builder.Services.AddScoped<IFidelidadService,FidelidadService>();
 builder.Services.AddScoped<ISellosPaquetesService, SellosPaquetesService>();
 builder.Services.AddScoped<IPremiosPaquetesService, PremiosPaquetesService>();
+builder.Services.AddScoped<ConfiguracionPremiosService>();
 builder.Services.AddScoped<ReservasWebService>();
 builder.Services.AddOptions<PCP_Shooting.Domain.Models.SellosPaquetesOptions>().BindConfiguration("FidelidadPaquetes")
     .Validate(o => !o.Habilitado || o.ModoPaquetes, "Selecciona ModoPaquetes antes de habilitar acreditaciones.")

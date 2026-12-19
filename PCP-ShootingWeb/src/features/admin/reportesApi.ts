@@ -18,7 +18,7 @@ import { apiDownload, apiGet, type Page, type Query } from '@/lib/api';
 
 type Report<T> = { datos: Page<T>; importeConfirmado: number | null };
 
-export type ReportKind = 'pedidos' | 'pagos' | 'membresias' | 'inventario' | 'reservas' | 'alimentos' | 'ordenes-alimentos' | 'eventos';
+export type ReportKind = 'pedidos' | 'pagos' | 'membresias' | 'inventario' | 'reservas' | 'alimentos' | 'ordenes-alimentos' | 'eventos' | 'cartaq';
 
 /** Recorre todas las páginas de un reporte (máx. 5 000 filas en pantalla). */
 async function fetchAll<T>(kind: ReportKind, query: Query): Promise<{ rows: T[]; total: number; confirmed: number | null }> {
@@ -71,6 +71,8 @@ export type ReservationRow = {
   pagoConfirmadoEnUtc: string | null;
   /** R08: asistencia, separada del estado de pago (undefined = API anterior a R08). */
   estadoAsistencia?: AttendanceState;
+  /** B07: liberada por el titular antes de pagar. */
+  liberadoEnUtc?: string | null;
   asistenciaRegistradaEnUtc?: string | null;
   asistenciaRegistradaPorId?: string | null;
   llegadaConQr?: boolean;
@@ -105,6 +107,64 @@ export type EventReportState = '' | EventReportRow['estado'];
 const eventQuery = (from: string, to: string, estado: EventReportState): Query => ({ ...utcRange(from, to), ...(estado ? { estado } : {}) });
 export const eventsReport = (from: string, to: string, estado: EventReportState) => fetchAll<EventReportRow>('eventos', eventQuery(from, to, estado));
 
+/** B04 · historial CARTAQ (membresías anteriores + contrataciones V1). REPORTES-CARTAQ.md */
+export type CartaqRow = {
+  id: string;
+  origen: 'Historica' | 'ContratacionV1';
+  usuarioId: string;
+  beneficiarioId: string | null;
+  nombreBeneficiario: string | null;
+  numeroCliente: string | null;
+  entorno: 'Production' | 'Sandbox' | null;
+  fechaReferenciaUtc: string;
+  inicioVigencia: string | null;
+  finVigenciaExclusivo: string | null;
+  tipoContratacion: 'Alta' | 'Renovacion' | null;
+  estadoContratacion: 'PendientePago' | 'PagadaPendienteActivacion' | 'PagadaPendienteDefinicion' | 'Activada' | null;
+  totalContratado: number | null;
+  pagoId: string | null;
+  pedidoId: string | null;
+  /** 0 Pendiente · 1 Confirmado · 2 Rechazado · 3 Cancelado. */
+  estadoPago: number | null;
+  importePago: number | null;
+  pagoConfirmadoEnUtc: string | null;
+  membresiaAnteriorId: string | null;
+  regularizacionId: string | null;
+  regularizadaEnProduction: boolean;
+  regularizadaEnSandbox: boolean;
+};
+/** Etiquetas compartidas (reporte y perfil). */
+export const CARTAQ_ORIGIN: Record<CartaqRow['origen'], string> = { Historica: 'Membresía anterior', ContratacionV1: 'Contratación en línea' };
+export const CARTAQ_STATE: Record<NonNullable<CartaqRow['estadoContratacion']>, string> = {
+  PendientePago: 'Pendiente de pago',
+  PagadaPendienteActivacion: 'Pagada · por activar',
+  PagadaPendienteDefinicion: 'Pagada · en revisión',
+  Activada: 'Activa',
+};
+/** Último día de la vigencia (la API da el fin exclusivo). */
+export const lastDayOfVigencia = (finExclusivo: string) => {
+  const d = new Date(`${finExclusivo}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+export type CartaqFilters = { origen: '' | CartaqRow['origen']; entorno: '' | 'Production' | 'Sandbox' };
+const cartaqQuery = (from: string, to: string, f: CartaqFilters): Query => ({ ...utcRange(from, to), ...(f.origen ? { origen: f.origen } : {}), ...(f.entorno ? { entorno: f.entorno } : {}) });
+type CartaqReport = { datos: Page<CartaqRow>; importeConfirmadoProduction: number; importeConfirmadoSandbox: number };
+
+/** B04: todas las filas del filtro (máx. 5 000 en pantalla) y los totales V1 confirmados que calcula la API, separados por entorno. */
+export async function cartaqReport(from: string, to: string, f: CartaqFilters) {
+  const rows: CartaqRow[] = [];
+  let last: CartaqReport | null = null;
+  for (let pagina = 1; pagina <= 50; pagina++) {
+    const r = await apiGet<CartaqReport>('/api/reportes/cartaq', { ...cartaqQuery(from, to, f), formato: 'json', pagina, tamanoPagina: 100 });
+    last = r;
+    rows.push(...r.datos.elementos);
+    if (rows.length >= r.datos.total || r.datos.elementos.length === 0) break;
+  }
+  return { rows, total: last?.datos.total ?? 0, production: last?.importeConfirmadoProduction ?? 0, sandbox: last?.importeConfirmadoSandbox ?? 0 };
+}
+
+
 export type FoodRow = {
   id: string;
   pedidoId: string;
@@ -132,7 +192,7 @@ export type FoodOrderRow = {
   sku: string;
   nombreProducto: string;
   creadaEnUtc: string;
-  estado: 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido';
+  estado: 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido' | 'CerradaPorFaltante';
   pagada: boolean;
   metodoCobro: 'Tarjeta' | 'Transferencia' | null;
   pagoConfirmadoEnUtc: string | null;
@@ -143,9 +203,12 @@ export type FoodOrderRow = {
   total: number;
   cantidadMerma?: number;
   cantidadReintegrada?: number;
+  /** B06. */
+  cerradaPorFaltanteEnUtc?: string | null;
+  cantidadSinExistencia?: number;
 };
 /** Base de fechas del reporte: filtra y ordena por esa fecha (excluye filas sin ella). */
-export type FoodOrderDateBase = 'Creacion' | 'Cobro' | 'Entrega' | 'NoRecogido';
+export type FoodOrderDateBase = 'Creacion' | 'Cobro' | 'Entrega' | 'NoRecogido' | 'CierrePorFaltante';
 export type FoodOrderFilters = { base: FoodOrderDateBase; estado: '' | FoodOrderRow['estado'] };
 type FoodOrderReport = {
   datos: Page<FoodOrderRow>;
@@ -189,7 +252,7 @@ export function downloadReportCsv(
   kind: ReportKind,
   from: string,
   to: string,
-  filters: { food?: FoodOrderFilters; reservations?: ReservationFilters; eventState?: EventReportState } = {},
+  filters: { food?: FoodOrderFilters; reservations?: ReservationFilters; eventState?: EventReportState; cartaq?: CartaqFilters } = {},
 ) {
   const query: Query =
     kind === 'ordenes-alimentos'
@@ -198,6 +261,8 @@ export function downloadReportCsv(
         ? reservationQuery(from, to, filters.reservations ?? { estado: '', estadoAsistencia: '' })
         : kind === 'eventos'
           ? eventQuery(from, to, filters.eventState ?? '')
+        : kind === 'cartaq'
+          ? cartaqQuery(from, to, filters.cartaq ?? { origen: '', entorno: '' })
       : kind === 'pedidos' || kind === 'alimentos'
         ? utcRange(from, to)
         : kind === 'pagos'

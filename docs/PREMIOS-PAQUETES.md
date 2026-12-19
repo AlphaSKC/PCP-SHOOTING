@@ -4,7 +4,7 @@ Backend implementado en `dev`. Continúa desactivado por defecto; frontend nuevo
 
 ## Regla y trazabilidad
 
-Diez sellos vigentes del mismo beneficiario generan un premio personal de un paquete básico 30. Se consumen primero los sellos de obtención más antigua, con ID como desempate; se conservan los sobrantes y los vencidos no cuentan. El consumo de cada lote queda enlazado al premio. El premio no desaparece cuando vence el lote de origen. No se inventó un vencimiento del premio: sigue pendiente de respuesta del cliente y debe resolverse antes de habilitarlo comercialmente.
+La configuración vigente define cuántos sellos del mismo beneficiario generan un premio personal y qué paquete se entrega (10 sellos y paquete básico 30 como configuración histórica). Se consumen primero los sellos de obtención más antigua, con ID como desempate; se conservan los sobrantes y los vencidos no cuentan. El consumo de cada lote queda enlazado al premio. El premio no desaparece cuando vence el lote de origen. No se inventó un vencimiento del premio: sigue pendiente de respuesta del cliente y debe resolverse antes de habilitarlo comercialmente.
 
 La generación se integra con la acreditación verificada de Clip/Mercado Pago, en la misma transacción de pago/sellos/premios. Solo operaciones de escritura generan premios, nunca un GET. Pago consultado/notificado de nuevo no duplica premios. Un Administrador puede convertir sellos ya acreditados desde la ruta de generación; no introduce sellos ni cambia beneficiarios. Por protección frente a cantidades excepcionales, se generan como máximo 100 premios por beneficiario/entorno en una operación; los sellos restantes se conservan y la generación administrativa puede repetirse.
 
@@ -35,7 +35,7 @@ Sesión/perfil activo en todas las rutas, respuestas no-store. Las consultas usa
 | `POST /api/fidelidad/paquetes/premios/{premioId}/canje` | Titular/tutor |
 | `POST /api/administracion/fidelidad/paquetes/premios/{premioId}/canje` | Administrador/Recepción |
 
-Premio devuelto: `id`, `clientePersonaId`, `paqueteId`, `codigoPaquete`, `nombrePaquete`, `sellosRequeridos=10`, `esPrueba`, `generadoEnUtc`, `version`, `reservaId`, `canjeadoEnUtc`. `reservaId=null` significa no canjeado; el servidor decide si el canje está habilitado. No inferir disponibilidad de canje por la tarjeta de sellos ni usar el canje anterior por visitas/QR.
+Premio devuelto: `id`, `clientePersonaId`, `paqueteId`, `codigoPaquete`, `nombrePaquete`, `sellosRequeridos` (valor al generar el premio), `esPrueba`, `generadoEnUtc`, `version`, `reservaId`, `canjeadoEnUtc`. `reservaId=null` significa no canjeado; el servidor decide si el canje está habilitado. No inferir disponibilidad de canje por la tarjeta de sellos ni usar el canje anterior por visitas/QR.
 
 Cuerpo de canje:
 
@@ -70,3 +70,15 @@ Premios/canjes exigen `ModoPaquetes=true`; generación exige un ID de paquete no
 Migración `20261210180655_PremiosYCanjesPaquetes`: tablas privadas con RLS, permisos revocados a anon/authenticated, FKs Restrict e índices únicos por premio/reserva/operación; consumo trazable, versión de premio y saldo consumido protegidos. Restricciones diferidas verifican diez sellos vigentes del mismo titular/entorno y el origen de la reserva gratis al cerrar la transacción. Recibos y fuentes históricas inmutables; reversión bloqueada con historial.
 
 Pendientes de activación: confirmar el UUID del paquete básico 30, vigencia de premios y lanzamiento/transición; publicar API y conectar las pantallas nuevas. Sin cambios en envío de mensajes ni proveedores de pago.
+
+## F35 · Configuración desde administración
+
+GET y PUT `/api/administracion/fidelidad/configuracion`, solo Administrador activo. GET devuelve `sellosRequeridos`, `paquetePremioId` (UUID o null), `nombrePaquetePremio` (texto o null), `premiosHabilitados`, `canjesHabilitados` y `version`. PUT recibe los mismos campos salvo el nombre, que se obtiene del catálogo. Los sellos deben ser un entero positivo; el paquete seleccionado debe estar activo y es obligatorio al habilitar premios. El modo por paquetes debe estar activo para habilitar premios o canjes. PUT devuelve configuración actualizada con nueva versión; 409 obliga a recargar y 400 indica datos inválidos.
+
+Antes de la primera edición se conservan los valores de entorno actuales y el umbral de 10; GET devuelve versión UUID vacío. Después del primer PUT la configuración se guarda en la tabla privada `ConfiguracionPremiosPaquetes` y prevalece sobre esos valores de entorno. Los sellos y premios existentes conservan sus datos; nuevas generaciones por pago o por la ruta administrativa usan la configuración vigente y consumen el saldo disponible según las reglas existentes. Cambiar la configuración no genera premios automáticamente. El interruptor de canje aplica también a premios anteriores.
+
+Las tres tarjetas (`GET /api/fidelidad/paquetes/yo`, `GET /api/fidelidad/paquetes/menores/{id}` y `GET /api/administracion/fidelidad/paquetes/clientes/{id}`) añaden `sellosRequeridos`, `paquetePremioId` y `nombrePaquetePremio`. Thiago puede usar esos valores en tarjeta, perfil y ficha; los interruptores continúan indicando disponibilidad efectiva.
+
+La migración inicial de F35 es `20261219060537_ImagenEventosYConfiguracionPremios`. Aplicar también `20261219063652_ConsumosPremioConfigurables` antes de usar umbrales distintos de 10.
+
+PostgreSQL valida al confirmar la transacción que la suma de consumos coincida con `sellosRequeridos` del premio generado. Un lote puede aportar más de 10 sellos. Cada consumo debe ser positivo y se comprueban saldo, titular, entorno y vigencia. Los cambios posteriores de configuración conservan el umbral y los canjes históricos. Si existen premios con umbral distinto de 10, la reversión de la corrección se bloquea para proteger el historial.

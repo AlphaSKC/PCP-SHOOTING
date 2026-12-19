@@ -1,13 +1,76 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using PCP_Shooting.Persistence.Models;
 using Xunit;
 
 namespace PCP_Shooting.Tests;
 
 public sealed class ApartadosApiTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LiberaAntesDeCheckoutConservandoHistorialYPermitiendoOtroApartado(bool conReserva)
+    {
+        using var app = new DisponibilidadTestApp();
+        using var cliente = app.ClientePara("cliente");
+        using var otro = app.ClientePara("admin");
+        var id = Guid.NewGuid();
+        var datos = Datos(app, id);
+        (await cliente.PostAsJsonAsync("/api/apartados", datos)).EnsureSuccessStatusCode();
+        var reservaId = Guid.NewGuid();
+        var cuerpoReserva = new { idOperacion = reservaId, apartadoId = id,
+            participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento = "2000-01-01" } } };
+        if (conReserva) (await cliente.PostAsJsonAsync("/api/reservas", cuerpoReserva)).EnsureSuccessStatusCode();
+        var ruta = conReserva ? $"/api/reservas/{reservaId}/liberar" : $"/api/apartados/{id}/liberar";
+        Assert.Equal(HttpStatusCode.NotFound, (await otro.PostAsync(ruta, null)).StatusCode);
+        var primera = await cliente.PostAsync(ruta, null);
+        primera.EnsureSuccessStatusCode();
+        var resultado = await primera.Content.ReadFromJsonAsync<JsonElement>();
+        var segunda = await cliente.PostAsync(ruta, null);
+        segunda.EnsureSuccessStatusCode();
+        Assert.Equal(resultado.GetRawText(), (await segunda.Content.ReadFromJsonAsync<JsonElement>()).GetRawText());
+        var apartado = await cliente.GetFromJsonAsync<JsonElement>($"/api/apartados/{id}");
+        Assert.Equal("Vencido", apartado.GetProperty("estado").GetString());
+        Assert.NotEqual(JsonValueKind.Null, apartado.GetProperty("liberadoEnUtc").ValueKind);
+        if (conReserva)
+        {
+            var reserva = await cliente.GetFromJsonAsync<JsonElement>($"/api/reservas/{reservaId}");
+            Assert.Equal("Vencida", reserva.GetProperty("estado").GetString());
+            Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsync($"/api/reservas/{reservaId}/checkout", null)).StatusCode);
+        }
+        else Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsJsonAsync("/api/reservas", cuerpoReserva)).StatusCode);
+        (await otro.PostAsJsonAsync("/api/apartados", Datos(app, Guid.NewGuid()))).EnsureSuccessStatusCode();
+        Assert.Equal(0, app.Leer(db => db.PagosReserva.Count()));
+    }
+
     private static Guid Linea(DisponibilidadTestApp app, int numero = 1) => app.Leer(db => db.LineasTiro.Single(l => l.Numero == numero).Id);
+    [Theory]
+    [InlineData(EstadoPago.Pendiente)]
+    [InlineData(EstadoPago.Rechazado)]
+    [InlineData(EstadoPago.Confirmado)]
+    public async Task NoLiberaUnaReservaConCualquierIntentoPrevio(EstadoPago estado)
+    {
+        using var app = new DisponibilidadTestApp();
+        using var cliente = app.ClientePara("cliente");
+        var apartado = Guid.NewGuid();
+        var reserva = Guid.NewGuid();
+        (await cliente.PostAsJsonAsync("/api/apartados", Datos(app, apartado))).EnsureSuccessStatusCode();
+        (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, apartadoId = apartado,
+            participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento = "2000-01-01" } } })).EnsureSuccessStatusCode();
+        app.Modificar(db =>
+        {
+            db.PagosReserva.Add(new PagoReserva { Id = Guid.NewGuid(), ReservaId = reserva, Estado = estado, Importe = 100,
+                CreadoEnUtc = app.Reloj.Ahora.UtcDateTime });
+            if (estado == EstadoPago.Confirmado) db.ReservasWeb.Single().PagoConfirmadoEnUtc = app.Reloj.Ahora.UtcDateTime;
+        });
+        Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsync($"/api/apartados/{apartado}/liberar", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsync($"/api/reservas/{reserva}/liberar", null)).StatusCode);
+        Assert.Null(app.Leer(db => db.Apartados.Single().LiberadoEnUtc));
+        Assert.Null(app.Leer(db => db.ReservasWeb.Single().LiberadoEnUtc));
+    }
+
     private static object Datos(DisponibilidadTestApp app, Guid id, Guid[]? lineas = null, string hora = "11:00:00") => new
     {
         idOperacion = id, paqueteId = app.PaqueteId, fecha = "2026-11-20", hora, lineas = lineas ?? new[] { Linea(app) },
