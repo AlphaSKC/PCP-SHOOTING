@@ -60,7 +60,7 @@ public sealed class DisponibilidadPostgresTests(PostgresEscriturasFixture fixtur
                 ActualizadoEnUtc = reloj.Ahora.UtcDateTime, Version = Guid.NewGuid() });
             await otro.SaveChangesAsync();
         });
-        var opciones = new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(baseDatos.Database.GetConnectionString())
+        var opciones = fixture.Opciones()
             .AddInterceptors(interceptor).Options;
         await using var db = new PcpShootingDbContext(opciones);
         var filtro = new ConsultaDisponibilidad { PaqueteId = paquete, Fecha = new(2026, 11, 20), Hora = new TimeOnly(11, 30) };

@@ -92,6 +92,11 @@ public sealed class OperacionesHttpPostgresTests(PostgresEscriturasFixture fixtu
         {
             Sku = Guid.NewGuid().ToString(), Nombre = "Cancelacion HTTP", Precio = 10, EsVendible = true
         });
+        await Escribir(admin, $"/api/inventario/{producto.Id}/movimientos", new RegistrarMovimiento
+        {
+            IdOperacion = Guid.NewGuid(), Tipo = TipoMovimientoInventario.Entrada,
+            VariacionCantidad = 1, Motivo = "Existencia para probar la cancelación"
+        });
         var pedido = await Escribir(propietario, "/api/pedidos", new CrearPedido
         {
             IdOperacion = Guid.NewGuid(), Partidas = new() { new PartidaPedido { ProductoId = producto.Id, Cantidad = 1 } }

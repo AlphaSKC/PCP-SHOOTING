@@ -20,9 +20,11 @@ public sealed class EventosPostgresTests(PostgresEscriturasFixture fixture) : IC
         await using (var db = fixture.CrearContext())
         {
             Assert.StartsWith("pcp_test_", await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync());
+            var restaurar = await PostgresEscriturasFixture.DesvincularAsync(db, "Eventos");
             await db.Database.ExecuteSqlRawAsync("DROP TABLE \"Eventos\"");
             foreach (var cmd in db.GetService<IMigrationsSqlGenerator>().Generate(new EventosInformativos().UpOperations, db.Model))
                 await db.Database.ExecuteSqlRawAsync(cmd.CommandText);
+            await restaurar();
             Assert.True(await db.Database.SqlQueryRaw<bool>("""
                 SELECT c.relrowsecurity AND NOT has_table_privilege('anon',c.oid,'SELECT')
                     AND NOT has_table_privilege('authenticated',c.oid,'SELECT') AS "Value"

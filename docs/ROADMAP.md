@@ -1,6 +1,10 @@
 # Roadmap compartido · PCP Shooting
 
-Última actualización: **17 de diciembre de 2026**.
+Última actualización: **19 de diciembre de 2026**.
+
+**Regresión general del backend · 19 dic.** Pasaron 891 pruebas distintas (794 locales y 97 con PostgreSQL). La ejecución conjunta cubrió 890 y se verificó por separado el vencimiento de apartados con reloj simulado. Cero fallos finales. Se excluyeron 14 casos de concurrencia.
+
+Se actualizó la comprobación del [CSV de reservas](REPORTES-RESERVAS.md#csv) para incluir `LiberadoEnUtc` y se agregó inventario al escenario de cancelación de pedidos. Las pruebas de migraciones reconstruyen las relaciones posteriores y la carga de imágenes de eventos. La suite de PostgreSQL comparte conexiones, limita a cuatro los esquemas activos de prueba y selecciona el esquema de cada sesión al abrirla. Los primeros intentos alcanzaron el límite de conexiones. Al cierre se detectaron 13 esquemas `pcp_test_*` sin relaciones cuyo origen no pudo confirmarse.
 
 **B07 / F06 · Liberación anticipada implementada en backend.** El titular puede liberar una selección vigente antes de cualquier intento de pago, incluso si ya tiene una reserva vinculada. Pendientes aplicar `20261217224940_LiberacionAnticipadaApartados`, publicar e integrar con Thiago. [Contrato](LIBERACION-APARTADOS.md)
 

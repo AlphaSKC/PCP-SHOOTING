@@ -66,7 +66,7 @@ public sealed class ApartadosPostgresTests(PostgresEscriturasFixture fixture) : 
             if (Interlocked.Increment(ref leidos) == 2) reunion.TrySetResult();
             await reunion.Task.WaitAsync(TimeSpan.FromSeconds(20));
         }
-        PcpShootingDbContext Contexto() => new(new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(anterior.Database.GetConnectionString())
+        PcpShootingDbContext Contexto() => new(fixture.Opciones()
             .AddInterceptors(new BarreraLectura(Esperar)).Options);
         await using var uno = Contexto();
         await using var dos = Contexto();
@@ -99,7 +99,7 @@ public sealed class ApartadosPostgresTests(PostgresEscriturasFixture fixture) : 
             await reunion.Task.WaitAsync(TimeSpan.FromSeconds(20));
         }
         await using var baseDatos = fixture.CrearContext();
-        PcpShootingDbContext Contexto() => new(new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(baseDatos.Database.GetConnectionString())
+        PcpShootingDbContext Contexto() => new(fixture.Opciones()
             .AddInterceptors(new BarreraLectura(Esperar)).Options);
         await using var uno = Contexto();
         await using var dos = Contexto();

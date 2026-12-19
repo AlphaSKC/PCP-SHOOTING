@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -326,34 +328,101 @@ public sealed class PostgresEscriturasFixture : IAsyncLifetime
 {
     private readonly string schema = "pcp_test_" + Guid.NewGuid().ToString("N");
     private string? connectionString;
+    private static readonly SemaphoreSlim cupos = new(4);
+    private bool tieneCupo;
+    private bool creado;
+
+    // Compartir el pool y seleccionar el esquema aislado al abrir cada sesión.
+    private sealed class EsquemaPrueba(string schema) : DbConnectionInterceptor
+    {
+        private DbCommand Seleccionar(DbConnection connection)
+        {
+            var command = connection.CreateCommand();
+            command.CommandText = $"SET search_path TO \"{schema}\"";
+            return command;
+        }
+
+        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+        {
+            using var command = Seleccionar(connection);
+            command.ExecuteNonQuery();
+        }
+
+        public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            await using var command = Seleccionar(connection);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
+    public DbContextOptionsBuilder<PcpShootingDbContext> Opciones() =>
+        new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(connectionString!)
+            .AddInterceptors(new EsquemaPrueba(schema));
 
     public PcpShootingDbContext CrearContext(IHttpContextAccessor? solicitud = null) => new(
-        new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(connectionString!).Options, solicitud);
+        Opciones().Options, solicitud);
+
+    // Al reconstruir tablas antiguas, conservar las FK agregadas por migraciones posteriores.
+    public static async Task<Func<Task>> DesvincularAsync(PcpShootingDbContext db, params string[] tablas)
+    {
+        var esquema = await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync();
+        Assert.Matches("^pcp_test_[a-f0-9]{32}$", esquema);
+        var claves = await db.Database.SqlQuery<ClaveTemporal>($"""
+            SELECT format('ALTER TABLE %I.%I DROP CONSTRAINT %I', n.nspname, t.relname, c.conname) AS "Quitar",
+                   format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s', n.nspname, t.relname, c.conname, pg_get_constraintdef(c.oid)) AS "Restaurar"
+            FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
+            JOIN pg_namespace n ON n.oid=t.relnamespace
+            JOIN pg_class destino ON destino.oid=c.confrelid AND destino.relnamespace=n.oid
+            WHERE n.nspname=current_schema() AND c.contype='f'
+              AND destino.relname::text = ANY({tablas}) AND NOT (t.relname::text = ANY({tablas}))
+            """).ToListAsync();
+        foreach (var clave in claves) await db.Database.ExecuteSqlRawAsync(clave.Quitar);
+        return async () =>
+        {
+            foreach (var clave in claves) await db.Database.ExecuteSqlRawAsync(clave.Restaurar);
+        };
+    }
+
+    private sealed record ClaveTemporal(string Quitar, string Restaurar);
 
     public async Task InitializeAsync()
     {
         if (Environment.GetEnvironmentVariable("PCP_RUN_POSTGRES_TESTS") != "1") return;
         var config = new ConfigurationBuilder().AddUserSecrets("PCP-Shooting-Postgres").Build();
         var builder = new NpgsqlConnectionStringBuilder(config.GetConnectionString("Postgres"));
-        builder.SearchPath = schema;
+        await cupos.WaitAsync();
+        tieneCupo = true;
+        builder.MaxPoolSize = 12;
         connectionString = builder.ConnectionString;
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"", connection);
         await command.ExecuteNonQueryAsync();
+        creado = true;
         await using var db = CrearContext();
         // El script generado puede contener JSON con llaves literales; ADO ejecuta el SQL sin formato compuesto.
+        command.CommandText = $"SET search_path TO \"{schema}\"";
+        await command.ExecuteNonQueryAsync();
         await using var crearTablas = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
         await crearTablas.ExecuteNonQueryAsync();
     }
 
     public async Task DisposeAsync()
     {
-        if (connectionString is null) return;
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"DROP SCHEMA \"{schema}\" CASCADE", connection);
-        await command.ExecuteNonQueryAsync();
-        NpgsqlConnection.ClearPool(connection);
+        if (!tieneCupo) return;
+        try
+        {
+            if (!creado) return;
+            await using var connection = new NpgsqlConnection(connectionString);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"DROP SCHEMA \"{schema}\" CASCADE", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            tieneCupo = false;
+            cupos.Release();
+        }
     }
 }

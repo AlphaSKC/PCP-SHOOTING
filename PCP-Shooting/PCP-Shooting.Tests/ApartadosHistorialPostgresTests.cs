@@ -36,7 +36,7 @@ public sealed class ApartadosHistorialPostgresTests(PostgresEscriturasFixture fi
         reloj.Ahora = new DateTimeOffset(original.VenceEnUtc).AddSeconds(-1);
         var corte = reloj.Ahora.UtcDateTime;
         var interceptor = new CruzarVencimiento(() => reloj.Ahora = new DateTimeOffset(original.VenceEnUtc).AddSeconds(1));
-        var opciones = new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(inicial.Database.GetConnectionString())
+        var opciones = fixture.Opciones()
             .AddInterceptors(interceptor).Options;
         var auditoria = await inicial.EventosAuditoria.CountAsync();
         await using var consulta = new PcpShootingDbContext(opciones);

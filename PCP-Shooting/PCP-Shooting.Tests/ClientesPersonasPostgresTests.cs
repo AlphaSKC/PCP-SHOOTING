@@ -21,6 +21,7 @@ public sealed class ClientesPersonasPostgresTests(PostgresEscriturasFixture fixt
         await using(var db=fixture.CrearContext())
         {
             Assert.Matches("^pcp_test_[a-f0-9]{32}$",await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync());
+            var restaurar = await PostgresEscriturasFixture.DesvincularAsync(db, "OperacionesClientesPersonas", "ClientesPersonas");
             await db.Database.ExecuteSqlRawAsync("DROP TABLE \"OperacionesClientesPersonas\",\"ClientesPersonas\"");
             // El CHECK regex contiene {8}; ejecutar el SQL sin el formato compuesto de ExecuteSqlRaw.
             await db.Database.OpenConnectionAsync();
@@ -29,6 +30,7 @@ public sealed class ClientesPersonasPostgresTests(PostgresEscriturasFixture fixt
                 await using var sql=db.Database.GetDbConnection().CreateCommand();sql.CommandText=comando.CommandText;await sql.ExecuteNonQueryAsync();
             }
             await db.Database.CloseConnectionAsync();
+            await restaurar();
             var personas=await db.Set<ClientePersona>().AsNoTracking().ToListAsync();Assert.Equal(3,personas.Count);Assert.Equal(3,personas.Select(p=>p.NumeroCliente).Distinct().Count());Assert.All(personas,p=>{Assert.Matches("^[1-9][0-9]{8}$",p.NumeroCliente);Assert.Null(p.Nacimiento);Assert.Null(p.TutorUsuarioId);});
             Assert.Equal(2,await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
