@@ -104,6 +104,8 @@ Este documento reúne el estado actual y el orden de trabajo del equipo. Las gu�
 
 **QR de reservas y eventos · verificación local.** Se reprodujeron tres HTTP 500 al generar códigos porque el proceso de pruebas no podía descifrar las claves de Windows. Cada servidor de pruebas usa ahora claves temporales propias. Pasaron las 65 pruebas de llegadas, inscripciones de eventos y perfiles, incluidas las tres afectadas. La continuidad de los QR tras reinicios en Azure sigue pendiente de validación. Ver [llegadas](LLEGADAS.md) y [eventos](EVENTOS-V1.md).
 
+**Seguridad · NU1903 resuelto en el backend.** La API referencia directamente `Microsoft.Bcl.Cryptography` 10.0.16 para corregir [CVE-2026-128145](https://github.com/advisories/GHSA-jhxf-6qff-p2jg). JwtBearer incorporaba la versión 10.0.2 a través de IdentityModel.Tokens. La API y las pruebas resuelven 10.0.16. NuGet verificó las dependencias directas y transitivas de ambos proyectos sin detectar vulnerabilidades conocidas. Pasaron 90 pruebas locales de JWT, perfiles, llegadas e inscripciones a eventos con .NET 10.0.16. Pendiente publicar y verificar el runtime de Azure.
+
 ## Cómo mantenerlo
 
 - Backend: actualizar el estado de la API, migraciones, pruebas y documentación al cerrar cada bloque.
