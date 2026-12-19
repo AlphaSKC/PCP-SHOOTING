@@ -34,7 +34,7 @@ public sealed class GuardarPaquete
 }
 
 public sealed record PaquetePublico(Guid Id, string Codigo, string Nombre, string? Descripcion, string IncluyeMarkdown,
-    string? RequisitosMarkdown, decimal? PrecioPorPersona, decimal? PrecioSocioCartaq);
+    string? RequisitosMarkdown, decimal? PrecioPorPersona, decimal? PrecioSocioCartaq, ExtraDatos[]? Extras = null);
 public sealed record ConsumiblePaqueteConsulta(Guid ProductoId, string Sku, string Nombre, int CantidadPorPersona, bool Activo);
 public sealed record PaqueteGestion(Guid Id, string Codigo, string Nombre, string? Descripcion, string IncluyeMarkdown,
     string? RequisitosMarkdown, decimal? PrecioPorPersona, decimal? PrecioSocioCartaq, bool Activo,

@@ -14,6 +14,7 @@ public sealed class Paquete
     public DateTime CreadoEnUtc { get; set; }
     public DateTime ActualizadoEnUtc { get; set; }
     public Guid Version { get; set; }
+    public ICollection<ExtraPaquete> Extras { get; } = new List<ExtraPaquete>();
     public ICollection<ConsumiblePaquete> Consumibles { get; } = new List<ConsumiblePaquete>();
 }
 

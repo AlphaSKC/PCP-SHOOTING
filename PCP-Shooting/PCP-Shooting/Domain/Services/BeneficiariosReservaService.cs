@@ -87,6 +87,8 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
                 var persona = personas.Single(p => p.NumeroCliente == numero);
                 participante.ClientePersonaId = persona.Id;
                 participante.NumeroCliente = numero;
+                Exigir(!participante.Extras.Any() || participante.CantidadPaquetes == cantidades[participante.LineaId],
+                    409, "Para cambiar unidades con extras vuelve a seleccionar el paquete.");
                 participante.CantidadPaquetes = cantidades[participante.LineaId];
                 participante.PrecioUnitarioCartaq = socios.Contains(persona.Id) ? reserva.PrecioSocioInformativo : null;
             }
@@ -122,7 +124,7 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
         {
             var precio = r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona;
             return new BeneficiarioReservaConsulta(p.LineaId, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
-                precio, precio * p.CantidadPaquetes, p.PrecioUnitarioCartaq.HasValue);
+                precio, precio * p.CantidadPaquetes + p.Extras.Sum(e => e.Precio * e.Cantidad), p.PrecioUnitarioCartaq.HasValue);
         }).ToArray(), r.Total);
     private static void Exigir(bool condicion, int status, string mensaje) { if (!condicion) throw new OperacionException(status, mensaje); }
 }

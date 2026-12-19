@@ -171,7 +171,9 @@ public sealed class MercadoPagoService(
         {
             // El pago ya fijó el importe y congela las unidades: no usar la reserva leída antes de abrir la transacción.
             var preference = await CrearPreferenciaAsync(reference, pagoExistente.Importe,
-                [("Reserva " + pagoExistente.Reserva.NombrePaquete, UnidadesReserva.Contar(pagoExistente.Reserva.Participantes.Select(p => p.CantidadPaquetes)), pagoExistente.Reserva.PrecioPorPersona)], ct, restringirMediosPago: true);
+                pagoExistente.Reserva.Participantes.Any(p => p.Extras.Any())
+                    ? [("Reserva " + pagoExistente.Reserva.NombrePaquete, 1, pagoExistente.Importe)]
+                    : [("Reserva " + pagoExistente.Reserva.NombrePaquete, UnidadesReserva.Contar(pagoExistente.Reserva.Participantes.Select(p => p.CantidadPaquetes)), pagoExistente.Reserva.PrecioPorPersona)], ct, restringirMediosPago: true);
             return await transacciones.EjecutarAsync<CheckoutMercadoPago>(async () =>
             {
                 var pago = await db.PagosReserva.SingleAsync(p => p.Id == intento, ct);

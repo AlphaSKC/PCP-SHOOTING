@@ -94,7 +94,7 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
             (r.LiberadoEnUtc != null || r.VencePagoEnUtc <= ahora) && !r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso));
         var resumen=await consulta.GroupBy(r=>1).Select(g=>new
         {
-            Confirmado=g.Sum(r=>r.PagoConfirmadoEnUtc!=null?r.Total:0m),
+            Confirmado=g.Sum(r=>r.PagoConfirmadoEnUtc!=null?r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad):0m),
             Pendientes=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.Pendiente),
             Utilizadas=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada),
             NoAsistio=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.NoAsistio)
@@ -105,7 +105,7 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
             r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                     ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-            r.Participantes.Count, r.Total, r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr,r.LiberadoEnUtc));
+            r.Participantes.Count, r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad), r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr,r.LiberadoEnUtc));
         var pagina=await CrearAsync(filas,filtro,exportar,resumen?.Confirmado??0m,ct);
         return new(pagina.Datos,resumen?.Confirmado??0m,new(resumen?.Pendientes??0,resumen?.Utilizadas??0,resumen?.NoAsistio??0));
     }

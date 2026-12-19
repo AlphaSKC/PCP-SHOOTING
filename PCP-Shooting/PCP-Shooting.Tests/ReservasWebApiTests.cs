@@ -7,6 +7,83 @@ namespace PCP_Shooting.Tests;
 
 public sealed class ReservasWebApiTests
 {
+    [Fact]
+    public async Task ExtrasCotizanPorUnidadYElCobroEnClubSeRegistraUnaVez()
+    {
+        using var app = new DisponibilidadTestApp();
+        using var admin = app.ClientePara("admin");
+        using var cliente = app.ClientePara("cliente");
+        var ruta = $"/api/administracion/paquetes/{app.PaqueteId}/extras";
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync(ruta)).StatusCode);
+        var doc = await admin.GetFromJsonAsync<JsonElement>(ruta);
+        var cambios = new { version = doc.GetProperty("version"), extras = new object[] {
+            new { nombre = "Base", precio = 0, activo = true, grupo = "Modelo", porDefecto = true },
+            new { nombre = "Especial", precio = 50, activo = true, grupo = "Modelo", orden = 1 },
+            new { nombre = "Accesorio", precio = 25, activo = true, orden = 2 }
+        }};
+        var guardado = await admin.PutAsJsonAsync(ruta, cambios);
+        Assert.True(guardado.IsSuccessStatusCode, await guardado.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(ruta, cambios)).StatusCode);
+        var opciones = (await guardado.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("extras");
+        var apartadoId = await Apartar(app, cliente);
+        var idOperacion = Guid.NewGuid();
+        object DatosExtra(int cantidad) => new { idOperacion, apartadoId, participantes = new[] {
+            new { lineaId = Linea(app), nombre = "Ana", nacimiento = "2000-01-01", cantidadPaquetes = 2,
+                extras = new[] { new { extraId = opciones[1].GetProperty("id"), cantidad } } }
+        }};
+        Assert.Equal(HttpStatusCode.BadRequest, (await cliente.PostAsJsonAsync("/api/reservas", DatosExtra(3))).StatusCode);
+        var creada = await cliente.PostAsJsonAsync("/api/reservas", DatosExtra(1));
+        Assert.True(creada.IsSuccessStatusCode, await creada.Content.ReadAsStringAsync());
+        var detalle = await creada.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(250, detalle.GetProperty("total").GetDecimal());
+        Assert.Equal(2, detalle.GetProperty("participantes")[0].GetProperty("extras").GetArrayLength());
+        Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsJsonAsync("/api/reservas", DatosExtra(2))).StatusCode);
+        var cobro = new { idOperacion = Guid.NewGuid(), participanteId = app.Leer(db => db.ParticipantesReserva.Single().Id),
+            extraId = opciones[2].GetProperty("id"), cantidad = 1, metodo = "Tarjeta", referencia = "folio" };
+        var panel = $"/api/reservas/administracion/{idOperacion}";
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(panel + "/extras", cobro)).StatusCode);
+        app.Modificar(db => db.ReservasWeb.Single().PagoConfirmadoEnUtc = app.Reloj.Ahora.UtcDateTime);
+        (await admin.PostAsJsonAsync(panel + "/extras", cobro)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync(panel + "/extras", cobro)).EnsureSuccessStatusCode();
+        Assert.Equal(250, app.Leer(db => db.ReservasWeb.Single().Total));
+        Assert.Equal(275, (await admin.GetFromJsonAsync<JsonElement>(panel)).GetProperty("total").GetDecimal());
+        var reporte = await admin.GetFromJsonAsync<JsonElement>("/api/reportes/reservas");
+        Assert.Equal(275, reporte.GetProperty("importeConfirmado").GetDecimal());
+    }
+
+    [Fact]
+    public async Task ExtrasCompartenExistenciasSinConsumirInventario()
+    {
+        using var app = new DisponibilidadTestApp();
+        using var cliente = app.ClientePara("cliente");
+        var producto = Guid.NewGuid();
+        var extra = Guid.NewGuid();
+        app.Modificar(db =>
+        {
+            db.Add(new PCP_Shooting.Persistence.Models.Producto { Id = producto, Sku = "EXTRA", Nombre = "Accesorio" });
+            db.Add(new PCP_Shooting.Persistence.Models.MovimientoInventario { Id = Guid.NewGuid(), ProductoId = producto, VariacionCantidad = 1 });
+            db.Add(new PCP_Shooting.Persistence.Models.ExtraPaquete { Id = extra, PaqueteId = app.PaqueteId,
+                ProductoId = producto, Activo = true, Nombre = "Accesorio", Precio = 10 });
+        });
+        async Task<int> Libres()
+        {
+            var dia = await cliente.GetFromJsonAsync<JsonElement>(app.Ruta() + "&hora=13:00:00");
+            return dia.GetProperty("horarios")[0].GetProperty("extras")[0].GetProperty("disponibles").GetInt32();
+        }
+        Assert.Equal(1, await Libres());
+        var apartadoId = await Apartar(app, cliente);
+        object Solicitud(int cantidad) => new { idOperacion = Guid.NewGuid(), apartadoId, participantes = new[] {
+            new { lineaId = Linea(app), nombre = "Ana", nacimiento = "2000-01-01", cantidadPaquetes = 2,
+                extras = new[] { new { extraId = extra, cantidad } } }
+        }};
+        Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsJsonAsync("/api/reservas", Solicitud(2))).StatusCode);
+        (await cliente.PostAsJsonAsync("/api/reservas", Solicitud(1))).EnsureSuccessStatusCode();
+        Assert.Equal(0, await Libres());
+        Assert.Equal(1, app.Leer(db => db.MovimientosInventario.Count()));
+        app.Reloj.Ahora = app.Reloj.Ahora.AddMinutes(11);
+        Assert.Equal(1, await Libres());
+    }
+
     private static Guid Linea(DisponibilidadTestApp app) => app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id);
     private static async Task<Guid> Apartar(DisponibilidadTestApp app, HttpClient cliente)
     {

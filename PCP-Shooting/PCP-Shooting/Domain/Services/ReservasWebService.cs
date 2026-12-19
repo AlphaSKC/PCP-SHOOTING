@@ -168,6 +168,9 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
                 Nombre = c.Producto.Nombre, CantidadPorPersona = c.CantidadPorPersona,
                 CantidadTotal = UnidadesReserva.Consumo(c.CantidadPorPersona, unidades) });
         if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime) throw new OperacionException(409, "El plazo de pago no es válido.");
+        await ExtrasReservaService.Cotizar(db, reserva, datos.Participantes, ahora, ct);
+        if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime)
+            throw new OperacionException(409, "El plazo venció al cotizar los extras.");
         db.ReservasWeb.Add(reserva);
         await db.SaveChangesAsync(ct);
         return Consulta((await Buscar(reserva.Id, ct))!);
@@ -228,6 +231,9 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             Sku = c.Producto.Sku, Nombre = c.Producto.Nombre, CantidadPorPersona = c.CantidadPorPersona, CantidadTotal = UnidadesReserva.Consumo(c.CantidadPorPersona, unidades) });
         // Revalidar el plazo después de cargar los datos, sin ampliarlo.
         if (apartado.VenceEnUtc <= reloj.GetUtcNow().UtcDateTime) throw new OperacionException(409, "El apartado venció durante la operación.");
+        await ExtrasReservaService.Cotizar(db, reserva, datos.Participantes, ahora, ct);
+        if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime)
+            throw new OperacionException(409, "El plazo venció al cotizar los extras.");
         db.ReservasWeb.Add(reserva);
         await db.SaveChangesAsync(ct);
         return Consulta((await Buscar(reserva.Id, ct))!);
@@ -244,7 +250,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         var ahora = reloj.GetUtcNow().UtcDateTime;
         return PaginacionConsulta.CrearAsync(db.ReservasWeb.AsNoTracking().Where(r => r.UsuarioId == usuarioId)
             .OrderByDescending(r => r.CreadoEnUtc).ThenBy(r => r.Id).Select(r => new ReservaWebResumen(r.Id, r.ApartadoId, r.NombrePaquete,
-                r.InicioUtc, r.VencePagoEnUtc, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
+                r.InicioUtc, r.VencePagoEnUtc, r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad), r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                     r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
                 r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio,r.LiberadoEnUtc)), filtro, ct);
     }
@@ -261,7 +267,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         if (filtro.Estado == EstadoReservaWeb.Pagada) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc != null);
         var pagina=await PaginacionConsulta.CrearAsync(consulta.OrderBy(r => r.InicioUtc).ThenBy(r => r.Id)
             .Select(r => new ReservaAdministrativaResumen(r.Id, r.UsuarioId, r.Usuario.Nombre, r.Usuario.Telefono,
-                r.NombrePaquete, r.Fecha, r.Hora, r.InicioUtc, r.Total,
+                r.NombrePaquete, r.Fecha, r.Hora, r.InicioUtc, r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad),
                 r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                     r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
                 r.Participantes.Count,r.EstadoAsistencia,r.EsCanjePremio,null,r.LiberadoEnUtc)), filtro, ct);
@@ -275,14 +281,14 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         var reserva=await db.ReservasWeb.AsNoTracking().Where(r => r.Id == id).Select(r => new ReservaAdministrativaConsulta(
             r.Id, r.UsuarioId, r.Usuario.Nombre, r.Usuario.Telefono, r.PaqueteId, r.CodigoPaquete, r.NombrePaquete, r.Fecha, r.Hora,
             r.ZonaHoraria, r.InicioUtc, r.FinActividadUtc, r.FinOcupacionUtc, r.VencePagoEnUtc, r.CreadoEnUtc,
-            r.PrecioPorPersona, r.Total, r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
+            r.PrecioPorPersona, r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad), r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso) ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
             r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteAdministrativaConsulta(p.LineaId,
                 db.LineasTiro.Where(l => l.Id == p.LineaId).Select(l => l.Numero).Single(), p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
                 p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
                 r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
-                r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
-                p.PrecioUnitarioCartaq.HasValue, p.Id)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,null,r.LiberadoEnUtc)).SingleOrDefaultAsync(ct);
+                r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes + p.Extras.Sum(e => e.Precio * e.Cantidad),
+                p.PrecioUnitarioCartaq.HasValue, p.Id, p.Extras.Select(e => new ExtraDetalle(e.ExtraId, e.Nombre, e.Precio, e.Cantidad, e.EnClub)).ToArray())).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,null,r.LiberadoEnUtc)).SingleOrDefaultAsync(ct);
         return reserva is null ? null : reserva with { CorreoCliente=await cuentas.ConsultarCorreoAsync(reserva.ClienteId,ct) };
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)
@@ -296,14 +302,14 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
     }
     private ReservaWebConsulta Consulta(ReservaWeb r) => new(r.Id, r.ApartadoId, r.PaqueteId, r.CodigoPaquete, r.NombrePaquete,
         r.DescripcionPaquete, r.IncluyeMarkdown, r.RequisitosMarkdown, r.Fecha, r.Hora, r.ZonaHoraria, r.InicioUtc, r.FinActividadUtc,
-        r.FinOcupacionUtc, r.VencePagoEnUtc, r.CreadoEnUtc, r.PrecioPorPersona, r.PrecioSocioInformativo, r.Total,
+        r.FinOcupacionUtc, r.VencePagoEnUtc, r.CreadoEnUtc, r.PrecioPorPersona, r.PrecioSocioInformativo, r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad),
         r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
             r.LiberadoEnUtc == null && r.VencePagoEnUtc > reloj.GetUtcNow().UtcDateTime || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                 ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
         r.Participantes.OrderBy(p => p.LineaId).Select(p => new ParticipanteReservaConsulta(p.LineaId, p.Nombre, p.Nacimiento, p.TutorNombre, p.TutorNacimiento,
             p.Linea.Numero, p.Linea.Nombre, p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
             r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
-            r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes,
-            p.PrecioUnitarioCartaq.HasValue)).ToArray(),
+            r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes + p.Extras.Sum(e => e.Precio * e.Cantidad),
+            p.PrecioUnitarioCartaq.HasValue, p.Extras.Select(e => new ExtraDetalle(e.ExtraId, e.Nombre, e.Precio, e.Cantidad, e.EnClub)).ToArray())).ToArray(),
         r.Consumibles.OrderBy(c => c.ProductoId).Select(c => new ConsumoReservaConsulta(c.ProductoId, c.Sku, c.Nombre, c.CantidadPorPersona, c.CantidadTotal)).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,r.LiberadoEnUtc);
 }

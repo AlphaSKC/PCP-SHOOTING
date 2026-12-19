@@ -10,11 +10,11 @@ namespace PCP_Shooting.Domain.Services;
 internal static class UnidadesReserva
 {
     public static decimal ImporteCotizado(ReservaWeb reserva) => Importe(
-        reserva.Participantes.Sum(p => Importe(p.PrecioUnitarioCartaq ?? reserva.PrecioPorPersona, p.CantidadPaquetes)), 1);
+        reserva.Participantes.Sum(p => Importe(p.PrecioUnitarioCartaq ?? reserva.PrecioPorPersona, p.CantidadPaquetes) + p.Extras.Where(e => !e.EnClub).Sum(e => e.Precio * e.Cantidad)), 1);
 
     public static void ValidarCotizacion(ReservaWeb reserva, Guid? version, decimal? importe)
     {
-        var requiereConfirmacion = reserva.Participantes.Any(p => p.CantidadPaquetes != 1 || p.ClientePersonaId.HasValue);
+        var requiereConfirmacion = reserva.Participantes.Any(p => p.CantidadPaquetes != 1 || p.Extras.Any() || p.ClientePersonaId.HasValue);
         if (requiereConfirmacion && (!version.HasValue || !importe.HasValue)
             || version.HasValue && version.Value != reserva.VersionBeneficiarios
             || importe.HasValue && importe.Value != reserva.Total)
@@ -44,6 +44,11 @@ internal static class UnidadesReserva
         // Mantener exactamente el hash anterior para solicitudes con una unidad por participante.
         if (participantes.Any(p => p.CantidadPaquetes != 1))
             original += "|unidades:" + JsonSerializer.Serialize(participantes.OrderBy(p => p.LineaId).Select(p => new { p.LineaId, p.CantidadPaquetes }));
+        if (participantes.Any(p => p.Extras == null || p.Extras.Any(e => e == null)))
+            throw new ValidationException("Indica una lista válida de extras.");
+        if (participantes.Any(p => p.Extras.Length > 0))
+            original += "|extras:" + JsonSerializer.Serialize(participantes.OrderBy(p => p.LineaId)
+                .Select(p => new { p.LineaId, Extras = p.Extras.OrderBy(e => e.ExtraId) }));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(original)));
     }
 }

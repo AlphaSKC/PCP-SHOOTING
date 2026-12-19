@@ -100,3 +100,7 @@ En PostgreSQL se leen paquete, configuración, líneas y bloqueos dentro de una 
 Es una fotografía informativa, no una garantía de capacidad futura. R03.2 ya vuelve a validar y protege la capacidad al crear el apartado; R03.3 ampliará la gestión de vencimientos y pruebas. Antes de habilitar reservas reales será obligatorio incorporar reservas confirmadas al cálculo y resolver pagos tardíos. No basta con conectar este GET para poner el flujo de reserva en producción.
 
 R03.1 no agregó tablas. Desde R03.2, la consulta requiere también la migración `ApartadosTemporales`, además de R01/R02. Las pruebas cubren HTTP, conversión horaria, margen, bloqueos globales, líneas inactivas, anticipación, grupos, cambios de configuración, lectura consistente PostgreSQL y ausencia de escrituras en el GET. El frontend permanece sin cambios hasta que el equipo conecte el endpoint.
+
+## [F36 · Extras por paquete](EXTRAS-PAQUETES.md)
+
+Los horarios web y de mostrador incluyen disponibilidad por extra. Las opciones vinculadas al mismo producto comparten existencias.

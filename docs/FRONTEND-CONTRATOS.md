@@ -238,3 +238,7 @@ Backend implementado, migración aplicada, por publicar. [Contrato de rutas, cue
 Thiago puede mostrar la matrícula en perfil/ficha, consultar y completar datos personales por `/api/clientes/yo`, gestionar menores por `/api/clientes/yo/menores` y usar las rutas asistidas correspondientes con Administrador/Recepción. Datos privados solo de la familia propia o personal autorizado; no-store, versiones e idOperacion estable en reintentos. Búsqueda por matrícula devuelve únicamente los datos mínimos del beneficiario; menores ajenos no se exponen a otros clientes/Barra.
 
 **No cambiar todavía los cuerpos de reserva/pedido:** la asignación de paquetes y fidelidad por pago corresponde al siguiente contrato F32.3.2. Las rutas actuales de fidelidad siguen usando el UUID de usuario y el modelo anterior; no enviarles clienteId de persona/menor ni la matrícula. Frontend sin modificaciones en este bloque.
+
+## [F36 · Extras por paquete](EXTRAS-PAQUETES.md)
+
+Thiago puede integrar catálogo, cupos por horario, selección por participante y cobros presenciales. Tras registrar un cobro, recargar el detalle.

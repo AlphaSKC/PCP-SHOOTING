@@ -77,6 +77,7 @@ public sealed class PagoReserva
 
 public sealed class ParticipanteReserva
 {
+    public ICollection<ExtraReserva> Extras { get; } = new List<ExtraReserva>();
     public decimal? PrecioUnitarioCartaq { get; set; }
     public int CantidadPaquetes { get; set; } = 1;
     public Guid? ClientePersonaId { get; set; }

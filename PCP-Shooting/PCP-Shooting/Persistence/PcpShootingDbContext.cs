@@ -164,6 +164,21 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.Entity<Producto>().HasOne(p => p.CategoriaTienda).WithMany().HasForeignKey(p => p.CategoriaTiendaId);
         modelBuilder.Entity<Producto>().HasOne(p => p.Marca).WithMany().HasForeignKey(p => p.MarcaId);
         modelBuilder.ApplyConfiguration(new EventoConfiguration());
+        modelBuilder.Entity<ExtraPaquete>(e =>
+        {
+            e.ToTable("ExtrasPaquete", t => t.HasCheckConstraint("CK_Extra_Precio", "\"Precio\" >= 0"));
+            e.Property(x => x.Precio).HasPrecision(12, 2);
+            e.HasOne<Paquete>().WithMany(p => p.Extras).HasForeignKey(x => x.PaqueteId);
+            e.HasOne<Producto>().WithMany().HasForeignKey(x => x.ProductoId);
+        });
+        modelBuilder.Entity<ExtraReserva>(e =>
+        {
+            e.ToTable("ExtrasReserva", t => t.HasCheckConstraint("CK_ExtraReserva_Valores", "\"Cantidad\" > 0 AND \"Precio\" >= 0"));
+            e.Property(x => x.Precio).HasPrecision(12, 2);
+            e.HasOne(x => x.Participante).WithMany(p => p.Extras).HasForeignKey(x => x.ParticipanteId);
+            e.HasIndex(x => x.ProductoId);
+        });
+        modelBuilder.Entity<ParticipanteReserva>().Navigation(p => p.Extras).AutoInclude();
         modelBuilder.ApplyConfiguration(new SolicitudContactoConfiguration());
         modelBuilder.ApplyConfiguration(new ConfiguracionContenidoSitioConfiguration());
         var galeria = new GaleriaConfiguration();

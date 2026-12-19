@@ -104,6 +104,7 @@ public sealed class DisponibilidadService(PcpShootingDbContext db, IOperacionSer
             resultado.Add(new TurnoDisponibilidad(hora, inicio, finActividad, finOcupacion,
                 libres >= filtro.Personas, libres, mapa));
         }
+        await ExtrasReservaService.Disponibilidad(db, filtro.PaqueteId.Value, resultado, ahora.UtcDateTime, ct);
         return respuesta;
     }
 }

@@ -111,3 +111,7 @@ Ejemplo con una tarifa general de $100 y CARTAQ de $70. Dos unidades de una pers
 - La asignación devuelve una nueva versión. El checkout de Clip requiere el importe y la versión confirmados para reservas con beneficiarios. Un importe o versión anterior, o un entorno distinto al de la tarifa aplicada, devuelve 409 antes de crear un intento. Un reintento idempotente de asignación devuelve el recibo original. Los recibos previos a B01 pueden devolver campos nuevos nulos.
 - Los cobros con tarifa CARTAQ usan Clip. Mercado Pago conserva el flujo anterior para cotizaciones generales.
 - Los pagos previos se conservan con su importe original y los canjes gratuitos muestran precio y subtotal cero. Los sellos se acreditan por las unidades guardadas.
+
+## [F36 · Extras por paquete](EXTRAS-PAQUETES.md)
+
+El subtotal agrega los extras por cantidad a precio completo tras calcular la tarifa base o CARTAQ. Las personas con extras conservan sus unidades al asignar beneficiarios.
