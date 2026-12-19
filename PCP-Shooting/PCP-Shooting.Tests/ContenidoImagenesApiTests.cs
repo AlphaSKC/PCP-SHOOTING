@@ -69,6 +69,30 @@ public sealed class ContenidoImagenesApiTests
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/blog/portada-prueba")).StatusCode);
     }
 
+    [Fact]
+    public async Task EventoImagenGuardaVersionYPermiteReintento()
+    {
+        using var app = new App(); using var admin = app.Cliente("admin"); using var cliente = app.Cliente("cliente");
+        var creado = await admin.PostAsJsonAsync("/api/administracion/eventos", EventosApiTests.Datos("evento-f34", imagen: null));
+        creado.EnsureSuccessStatusCode();
+        var evento = await creado.Content.ReadFromJsonAsync<JsonElement>();
+        var id = evento.GetProperty("id").GetGuid();
+        var ruta = $"/api/administracion/eventos/{id}/imagen"; var operacion = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Subir(cliente, ruta, operacion)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await Subir(admin, ruta, Guid.NewGuid(), "foto.svg", "image/svg+xml", "<svg/>"u8.ToArray())).StatusCode);
+        app.Storage.Fallar = true;
+        Assert.Equal(HttpStatusCode.BadGateway, (await Subir(admin, ruta, operacion)).StatusCode);
+        var respuesta = await Subir(admin, ruta, operacion); respuesta.EnsureSuccessStatusCode();
+        var imagen = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("eventos/", imagen.GetProperty("imagenUrl").GetString());
+        Assert.NotEqual(evento.GetProperty("version").GetGuid(), imagen.GetProperty("version").GetGuid());
+        Assert.Equal(HttpStatusCode.OK, (await Subir(admin, ruta, operacion)).StatusCode);
+        Assert.Equal(2, app.Storage.Intentos);
+        var guardado = await admin.GetFromJsonAsync<JsonElement>($"/api/administracion/eventos/{id}");
+        Assert.Equal(imagen.GetProperty("imagenUrl").GetString(), guardado.GetProperty("imagenUrl").GetString());
+        Assert.Equal(imagen.GetProperty("version").GetGuid(), guardado.GetProperty("version").GetGuid());
+        Assert.Equal("Borrador", guardado.GetProperty("estado").GetString());
+    }
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("cliente", HttpStatusCode.Forbidden)]

@@ -13,6 +13,36 @@ namespace PCP_Shooting.Tests;
 public sealed class PremiosPaquetesTests
 {
     [Fact]
+    public async Task ConfiguracionPremiosCambiaUmbralSinModificarPremiosAnteriores()
+    {
+        var paquete = Guid.NewGuid(); using var app = App(paquete);
+        var (persona, pago, _) = Preparar(app, paquete, 16);
+        using var admin = app.Cliente("admin"); using var cliente = app.Cliente("cliente");
+        const string ruta = "/api/administracion/fidelidad/configuracion";
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync(ruta)).StatusCode);
+        var inicial = await admin.GetFromJsonAsync<ConfiguracionPremiosConsulta>(ruta);
+        Assert.Equal(10, inicial!.SellosRequeridos);
+        (await admin.PostAsync($"/api/administracion/fidelidad/paquetes/pagos/{pago}/conciliacion", null)).EnsureSuccessStatusCode();
+        var nuevoPaquete = Guid.NewGuid();
+        app.Leer(db => { db.Paquetes.Add(new Paquete { Id = nuevoPaquete, Codigo = "NUEVO", Nombre = "Nuevo premio", IncluyeMarkdown = "Paquete", Activo = true }); return db.SaveChanges(); });
+        var datos = new ActualizarConfiguracionPremios(3, nuevoPaquete, true, false, inicial.Version);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.PutAsJsonAsync(ruta, datos)).StatusCode);
+        var actualizado = await admin.PutAsJsonAsync(ruta, datos);
+        Assert.True(actualizado.IsSuccessStatusCode, await actualizado.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(ruta, datos)).StatusCode);
+        var tarjeta = await cliente.GetFromJsonAsync<JsonElement>("/api/fidelidad/paquetes/yo");
+        Assert.Equal(3, tarjeta.GetProperty("sellosRequeridos").GetInt32());
+        Assert.Equal(nuevoPaquete, tarjeta.GetProperty("paquetePremioId").GetGuid());
+        Assert.Equal("Nuevo premio", tarjeta.GetProperty("nombrePaquetePremio").GetString());
+        Assert.False(tarjeta.GetProperty("canjesHabilitados").GetBoolean());
+        Assert.Equal(6, tarjeta.GetProperty("vigentes").GetInt64());
+        (await admin.PostAsync($"/api/administracion/fidelidad/paquetes/clientes/{persona}/premios/generacion", null)).EnsureSuccessStatusCode();
+        var premios = app.Leer(db => db.Set<PremioPaquete>().ToArray());
+        Assert.Single(premios, p => p.PaqueteId == paquete && p.SellosRequeridos == 10);
+        Assert.Equal(2, premios.Count(p => p.PaqueteId == nuevoPaquete && p.SellosRequeridos == 3));
+        Assert.Equal(16, app.Leer(db => db.Set<LoteSellosPaquete>().Single().Consumidos));
+    }
+    [Fact]
     public async Task GeneracionConsumePrimeroSellosAntiguosYElPremioNoDesapareceAlVencerSuOrigen()
     {
         var paquete = Guid.NewGuid(); using var app = App(paquete); var (persona, pago, _) = Preparar(app, paquete, 7);

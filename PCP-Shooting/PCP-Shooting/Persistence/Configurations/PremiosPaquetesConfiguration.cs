@@ -7,7 +7,7 @@ public sealed class PremiosPaquetesConfiguration : IEntityTypeConfiguration<Prem
 {
     public void Configure(EntityTypeBuilder<PremioPaquete> b)
     {
-        b.ToTable("PremiosPaquetes", t => t.HasCheckConstraint("CK_PremioPaquete_Sellos", "\"SellosRequeridos\" = 10"));
+        b.ToTable("PremiosPaquetes", t => t.HasCheckConstraint("CK_PremioPaquete_Sellos", "\"SellosRequeridos\" > 0"));
         b.HasKey(p => p.Id); b.Property(p => p.Id).ValueGeneratedNever();
         b.Property(p => p.Version).IsConcurrencyToken();
         b.Property(p => p.CodigoPaquete).HasMaxLength(80); b.Property(p => p.NombrePaquete).HasMaxLength(200);

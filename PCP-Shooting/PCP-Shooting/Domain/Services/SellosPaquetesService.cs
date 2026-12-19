@@ -61,7 +61,7 @@ public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccione
             PaqueteId = reserva.PaqueteId, CodigoPaquete = reserva.CodigoPaquete, NombrePaquete = reserva.NombrePaquete,
             Cantidad = participante.CantidadPaquetes, ObtenidoEnUtc = obtenido, VenceEnUtc = vence
         });
-        if (premios is not null && options.Value.PremiosHabilitados) {
+        if (premios is not null && (await ConfiguracionPremiosService.LeerAsync(db, options.Value, ct)).PremiosHabilitados) {
             await db.SaveChangesAsync(ct);
             foreach (var persona in ids) await premios.GenerarAsync(persona, ct);
         }
@@ -112,9 +112,10 @@ public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccione
             .Select(l => new LoteSellosConsulta(l.Id, l.Acreditacion.ReservaId, l.AcreditacionId, l.PaqueteId, l.CodigoPaquete, l.NombrePaquete,
                 l.Cantidad, l.Consumidos, l.Cantidad - l.Consumidos, l.ObtenidoEnUtc, l.VenceEnUtc,
                 l.Consumidos == l.Cantidad ? "Consumido" : l.VenceEnUtc <= ahora ? "Vencido" : "Vigente")), filtro, ct);
+        var cfg = await ConfiguracionPremiosService.LeerAsync(db, options.Value, ct);
         return new(persona.Id, persona.NumeroCliente, options.Value.Habilitado, total, vigentes, vencidos, usados, historial,
-            options.Value.ModoPaquetes && options.Value.PremiosHabilitados,
-            options.Value.ModoPaquetes && options.Value.CanjesHabilitados);
+            options.Value.ModoPaquetes && cfg.PremiosHabilitados,
+            options.Value.ModoPaquetes && cfg.CanjesHabilitados, cfg.SellosRequeridos, cfg.PaquetePremioId, cfg.NombrePaquetePremio);
     }
 
     private async Task Autorizar(Guid actor, bool operativa, CancellationToken ct, bool soloAdmin = false) => Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p => p.Id == actor && p.Activo

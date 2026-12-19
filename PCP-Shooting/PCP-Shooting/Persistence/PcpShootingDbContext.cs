@@ -178,6 +178,18 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         var reservas = new ReservaWebConfiguration();
         modelBuilder.ApplyConfiguration(new PCP_Shooting.Persistence.Configurations.BeneficiariosReservaConfiguration());
         var sellosPaquetes = new PCP_Shooting.Persistence.Configurations.SellosPaquetesConfiguration();
+        modelBuilder.Entity<ConfiguracionPremiosPaquetes>(e =>
+        {
+            e.ToTable("ConfiguracionPremiosPaquetes", t =>
+            {
+                t.HasCheckConstraint("CK_ConfiguracionPremios_Unica", "\"Id\" = 'bc3016a4-3d3b-46fd-9a6c-350000000001'::uuid");
+                t.HasCheckConstraint("CK_ConfiguracionPremios_Sellos", "\"SellosRequeridos\" > 0");
+            });
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedNever();
+            e.Property(c => c.Version).IsConcurrencyToken();
+            e.HasOne<Paquete>().WithMany().HasForeignKey(c => c.PaquetePremioId).OnDelete(DeleteBehavior.Restrict);
+        });
         var premiosPaquetes = new PremiosPaquetesConfiguration();
         modelBuilder.ApplyConfiguration<PremioPaquete>(premiosPaquetes);
         modelBuilder.ApplyConfiguration<ConsumoSellosPremio>(premiosPaquetes);

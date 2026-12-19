@@ -17,8 +17,8 @@ public sealed class PremiosPaquetesService(PcpShootingDbContext db, ITransaccion
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public async Task GenerarAsync(Guid persona, CancellationToken ct)
     {
-        var cfg = options.Value;
-        if (!cfg.ModoPaquetes || !cfg.PremiosHabilitados) return;
+        var cfg = await ConfiguracionPremiosService.LeerAsync(db, options.Value, ct);
+        if (!options.Value.ModoPaquetes || !cfg.PremiosHabilitados) return;
         Exigir(!db.Database.IsRelational() || db.Database.CurrentTransaction != null, 409, "La generación requiere una transacción.");
         var paquete = await db.Paquetes.AsNoTracking().SingleOrDefaultAsync(p => p.Id == cfg.PaquetePremioId, ct);
         Exigir(paquete != null, 409, "Configura el paquete básico 30 antes de generar premios.");
@@ -29,14 +29,14 @@ public sealed class PremiosPaquetesService(PcpShootingDbContext db, ITransaccion
         // Las pruebas nunca completan una recompensa real mezclándose con pagos comerciales.
         foreach (var grupo in lotes.GroupBy(l => l.Acreditacion.EsPrueba))
         {
-            if (grupo.Key && !cfg.PermitirSandbox) continue;
+            if (grupo.Key && !options.Value.PermitirSandbox) continue;
             var pendientes = grupo.ToList();
-            var cantidad = Math.Min(100, pendientes.Sum(l => (long)l.Cantidad - l.Consumidos) / 10);
+            var cantidad = Math.Min(100, pendientes.Sum(l => (long)l.Cantidad - l.Consumidos) / cfg.SellosRequeridos);
             for (var n = 0; n < cantidad; n++)
             {
                 var premio = new PremioPaquete { Id = Guid.NewGuid(), ClientePersonaId = persona, PaqueteId = paquete!.Id,
-                    CodigoPaquete = paquete.Codigo, NombrePaquete = paquete.Nombre, GeneradoEnUtc = ahora, EsPrueba = grupo.Key };
-                db.Add(premio); var faltan = 10;
+                    CodigoPaquete = paquete.Codigo, NombrePaquete = paquete.Nombre, GeneradoEnUtc = ahora, EsPrueba = grupo.Key, SellosRequeridos = cfg.SellosRequeridos };
+                db.Add(premio); var faltan = cfg.SellosRequeridos;
                 foreach (var lote in pendientes.Where(l => l.Consumidos < l.Cantidad))
                 {
                     var tomar = Math.Min(faltan, lote.Cantidad - lote.Consumidos); lote.Consumidos += tomar; faltan -= tomar;
@@ -88,7 +88,7 @@ public sealed class PremiosPaquetesService(PcpShootingDbContext db, ITransaccion
                 Exigir(operativa || persona.UsuarioId == actor || persona.TutorUsuarioId == actor, 404, "Premio inexistente.");
                 var anterior = await Recuperar(actor, premioId, datos.IdOperacion, hash, ct);
                 if (anterior != null) return anterior;
-                Exigir(options.Value.ModoPaquetes && options.Value.CanjesHabilitados, 409, "El canje de premios no está habilitado.");
+                Exigir(options.Value.ModoPaquetes && (await ConfiguracionPremiosService.LeerAsync(db, options.Value, ct)).CanjesHabilitados, 409, "El canje de premios no está habilitado.");
                 Exigir(!premio!.EsPrueba || options.Value.PermitirSandbox, 409, "Este premio solo puede canjearse en pruebas habilitadas.");
                 Exigir(premio.Canje == null && premio.Version == datos.Version, 409, "El premio ya fue canjeado o cambió; actualiza la tarjeta.");
                 var titular = persona.UsuarioId ?? persona.TutorUsuarioId;

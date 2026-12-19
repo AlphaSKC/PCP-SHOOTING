@@ -14,5 +14,5 @@ public sealed record LoteSellosConsulta(Guid Id, Guid ReservaId, Guid PagoReserv
     string NombrePaquete, int Cantidad, int Consumidos, int Disponibles, DateTime ObtenidoEnUtc, DateTime VenceEnUtc, string Estado);
 public sealed record SaldoSellosPaquetesConsulta(Guid ClientePersonaId, string NumeroCliente, bool ProgramaHabilitado,
     long TotalObtenidos, long Vigentes, long Vencidos, long Consumidos, PaginaConsulta<LoteSellosConsulta> Historial,
-    bool PremiosHabilitados=false, bool CanjesHabilitados=false);
+    bool PremiosHabilitados=false, bool CanjesHabilitados=false, int SellosRequeridos=10, Guid? PaquetePremioId=null, string? NombrePaquetePremio=null);
 public sealed record AcreditacionSellosConsulta(Guid PagoReservaId, bool Acreditado, int Unidades);

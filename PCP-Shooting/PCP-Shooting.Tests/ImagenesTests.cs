@@ -162,6 +162,7 @@ public sealed class ImagenesTests
     [Theory]
     [InlineData("marcas", "pcp-marcas")]
     [InlineData("blog", "pcp-blog")]
+    [InlineData("eventos", "pcp-eventos")]
     [InlineData("galeria", "pcp-galeria")]
     [InlineData("tienda", "pcp-tienda")]
     [InlineData("portadas", "pcp-portadas")]
