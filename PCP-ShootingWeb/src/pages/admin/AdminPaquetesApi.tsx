@@ -479,7 +479,15 @@ export default function AdminPaquetesApi() {
                   {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
                   {/* F36: los extras se guardan aparte (lista completa con su versión); requieren el paquete creado. */}
                   {editing.id ? (
-                    <PackageExtrasSection packageId={editing.id} canEdit={canEdit} onDirtyChange={setExtrasDirty} />
+                    // La versión de los extras es la del paquete: al guardar el paquete se recargan con la versión nueva.
+                    <PackageExtrasSection key={editing.version ?? 'nuevo'} packageId={editing.id} canEdit={canEdit}
+                      onDirtyChange={setExtrasDirty}
+                      onVersion={(version) => {
+                        setEditing((e) => e && { ...e, version });
+                        setBaseline((b) => (b ? JSON.stringify({ ...JSON.parse(b), version }) : b));
+                        void load();
+                      }}
+                    />
                   ) : (
                     <p className={styles.muted}>Crea el paquete para agregarle extras con costo (tipo de rifle, mira, etc.).</p>
                   )}

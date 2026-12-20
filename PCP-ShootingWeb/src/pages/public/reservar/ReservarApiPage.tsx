@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, ButtonLink, Checkbox, ChoiceCard, EmptyState, FormAlert, LineMap, PageHero, QuantityStepper, StepBar, TextField, type ShootingLine } from '@/components/ui';
 import { IconFile } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -7,7 +7,7 @@ import { BeneficiaryPicker, lockedName, type SelfPerson } from '@/features/reser
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
 import { ExtrasPicker } from '@/features/reservas/components/ExtrasPicker';
 import { defaultExtras, extraFromApi, extrasCost, normalizeExtras, stockProblem, takenByOthers, type ExtraStock, type PackageExtra } from '@/features/reservas/extrasApi';
-import { getMyPerson, listMyMinors, type Person } from '@/features/clientes/api';
+import { getMyPerson, listMyMinors, saveMyBirth, type Person } from '@/features/clientes/api';
 import { DayPicker, TimePicker } from '@/features/reservas/components/SlotPickers';
 import { WizardActions } from '@/features/reservas/components/WizardActions';
 import { peopleLabel, shortDay } from '@/features/reservas/format';
@@ -130,6 +130,13 @@ export default function ReservarApiPage() {
   const { user, status: authStatus } = useAuth();
   const [d, setD] = useState<Draft>(loadDraft);
   const packages = useAsync(getApiPackages, []);
+  // Enlace desde Nosotros/Inicio (`/reservar?paquete=<id>`): llega con ese paquete elegido en el paso 1.
+  const [params] = useSearchParams();
+  const wanted = params.get('paquete');
+  useEffect(() => {
+    if (!wanted || !packages.data?.some((p) => p.id === wanted)) return;
+    setD((s) => (s.step === 0 && !s.packageId ? { ...s, packageId: wanted } : s));
+  }, [wanted, packages.data]);
 
   const update = useCallback((c: Partial<Draft>) => setD((s) => ({ ...s, ...c })), []);
   const goTo = useCallback((step: number) => {
@@ -605,6 +612,15 @@ function StepParticipants(props: {
     try {
       created = await createReservation({ operationId: op, holdId: hold.id, participants: d.participants });
       if (created.estado !== 'PendientePago') return setError('El apartado ya venció. Vuelve a elegir tus líneas.');
+      // El titular reservó para sí sin fecha en su perfil: se guarda para no volver a pedirla (sin frenar la reserva).
+      const mine = d.participants.find((x) => x.beneficiary?.mode === 'self' && x.birth);
+      if (me && !me.birth && mine) {
+        try {
+          setMe(await saveMyBirth({ operationId: crypto.randomUUID(), version: me.version, birth: mine.birth }));
+        } catch {
+          /* No es requisito de la reserva: si falla, se vuelve a pedir la próxima vez. */
+        }
+      }
       // F32.3.2: con todos los números, se asignan ANTES de ir al pago (después ya no se puede).
       onReserved(pickerOn && allAssigned(d.participants) ? await assign(created) : created);
     } catch (e) {
@@ -647,7 +663,7 @@ function StepParticipants(props: {
           )}
           {error && <FormAlert>{error}</FormAlert>}
           <div className={styles.inlineActions}>
-            <Button variant="ghost" loading={releasing} disabled={sending} onClick={() => void release()}>
+            <Button variant="secondary" loading={releasing} disabled={sending} onClick={() => void release()}>
               Liberar mis líneas
             </Button>
           </div>
@@ -680,7 +696,16 @@ function StepParticipants(props: {
                     hint={lockedName(p) ? 'Tomado de su número de cliente.' : undefined}
                     onChange={(e) => setP(i, { name: e.target.value })}
                   />
-                  <TextField label="Fecha de nacimiento" type="date" max={hold.fecha} value={p.birth} onChange={(e) => setP(i, { birth: e.target.value })} />
+                  <TextField
+                    label="Fecha de nacimiento"
+                    type="date"
+                    max={hold.fecha}
+                    value={p.birth}
+                    // El titular («Yo») usa la fecha de su perfil; si aún no la tiene, se guarda al reservar.
+                    readOnly={p.beneficiary?.mode === 'self' && Boolean(me?.birth)}
+                    hint={p.beneficiary?.mode === 'self' ? (me?.birth ? 'Tomada de tu perfil.' : 'Se guardará en tu perfil para tus próximas reservas.') : undefined}
+                    onChange={(e) => setP(i, { birth: e.target.value })}
+                  />
                   {minor && (
                     <>
                       <TextField label="Nombre del tutor" maxLength={150} value={p.tutorName} onChange={(e) => setP(i, { tutorName: e.target.value })} />

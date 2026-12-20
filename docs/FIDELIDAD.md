@@ -119,4 +119,6 @@ Sellos por QR y canje real ya tienen implementación transaccional y pruebas Pos
 
 `llegadasIntegradas` depende de la disponibilidad del adaptador de responsivas; con la implementación actual es false. Premios nacidos durante esta llegada esperan otra; una visita QR posterior el mismo día habilita premios anteriores, aunque el máximo diario impida sumar un nuevo sello. Una llegada manual cuenta como visita pero no suma sellos ni habilita premios. No se implementan reversiones de utilización; por tanto no se inventa cómo deshacer un premio ya entregado.
 
+**F37.** Las tarjetas admiten `textoPremio` personalizado y el premio puede ser un paquete exclusivo (`soloPremio`). Ver [reglas de presentación y canje](PREMIOS-PAQUETES.md).
+
 **F35:** el programa por paquetes permite configurar umbral de sellos, paquete de premio e interruptores desde Administración. Las tarjetas devuelven los valores vigentes y cada premio conserva su configuración histórica. Ver [contrato de configuración y premios](PREMIOS-PAQUETES.md#f35--configuración-desde-administración).

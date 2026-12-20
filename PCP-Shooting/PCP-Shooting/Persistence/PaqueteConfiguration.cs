@@ -24,7 +24,7 @@ public sealed class PaqueteConfiguration : IEntityTypeConfiguration<Paquete>, IE
             tabla.HasCheckConstraint("CK_Paquete_Codigo", "\"Codigo\" ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'");
             tabla.HasCheckConstraint("CK_Paquete_Textos", "length(trim(\"Nombre\")) > 0 AND length(trim(\"IncluyeMarkdown\")) > 0");
             tabla.HasCheckConstraint("CK_Paquete_Precios", "(\"PrecioPorPersona\" IS NULL OR \"PrecioPorPersona\" >= 0) AND (\"PrecioSocioCartaq\" IS NULL OR \"PrecioSocioCartaq\" >= 0)");
-            tabla.HasCheckConstraint("CK_Paquete_Activo", "NOT \"Activo\" OR (\"PrecioPorPersona\" IS NOT NULL AND \"PrecioPorPersona\" > 0 AND (\"PrecioSocioCartaq\" IS NULL OR \"PrecioSocioCartaq\" > 0))");
+            tabla.HasCheckConstraint("CK_Paquete_Activo", "CASE WHEN \"SoloPremio\" THEN \"PrecioPorPersona\" IS NOT NULL AND \"PrecioPorPersona\" = 0 AND \"PrecioSocioCartaq\" IS NULL ELSE NOT \"Activo\" OR (\"PrecioPorPersona\" IS NOT NULL AND \"PrecioPorPersona\" > 0 AND (\"PrecioSocioCartaq\" IS NULL OR \"PrecioSocioCartaq\" > 0)) END");
         });
     }
 

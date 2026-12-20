@@ -56,7 +56,9 @@ Las consultas de indicadores, cantidad y detalle usan una misma transacción de 
 
 `formato=csv` conserva las **14 columnas anteriores, con el mismo orden**, y añade al final:
 
-`EstadoAsistencia, AsistenciaRegistradaEnUtc, AsistenciaRegistradaPorId, LlegadaConQr`.
+`EstadoAsistencia, AsistenciaRegistradaEnUtc, AsistenciaRegistradaPorId, LlegadaConQr, LiberadoEnUtc`.
+
+`LiberadoEnUtc` indica cuándo el titular liberó anticipadamente la reserva. La celda queda vacía si no hubo liberación.
 
 Archivo `reporte-reservas.csv`, UTF-8 con BOM, comas, celdas entre comillas, escape de comillas y protección contra fórmulas. Estados por nombre y fechas UTC ISO; actor/fecha pendientes quedan vacíos. No incluye nacimiento, nombres de participantes/tutores, firmas ni documentos.
 

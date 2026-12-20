@@ -115,7 +115,7 @@ export function ClientPackageLoyalty({ personId, userId, name, readOnly = false 
           {state.rewards !== null && !readOnly && state.me.rewardsEnabled !== false && (
             <div className={styles.generate}>
               <p className={shared.muted}>
-                Los premios se generan solos al confirmarse un pago. Si el cliente ya juntó 10 sellos vigentes antes de activar los premios, puedes generarlos aquí (no agrega sellos).
+                Los premios se generan solos al confirmarse un pago. Si el cliente ya juntó {state.me.required} sellos vigentes antes de activar los premios (o el umbral cambió), puedes generarlos aquí (no agrega sellos).
               </p>
               <Button variant="secondary" loading={generating} onClick={() => void generate()}>
                 Generar premios pendientes

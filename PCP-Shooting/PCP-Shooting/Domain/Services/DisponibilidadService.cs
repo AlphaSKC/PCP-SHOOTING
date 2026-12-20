@@ -35,7 +35,11 @@ public sealed class DisponibilidadService(PcpShootingDbContext db, IOperacionSer
         // Misma instantánea para paquete, horarios, líneas y bloqueos durante esta consulta.
         await using var lectura = db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct) : null;
-        if (await paquetes.ConsultarPublicoAsync(filtro.PaqueteId.Value, ct) is null)
+        if (await paquetes.ConsultarPublicoAsync(filtro.PaqueteId.Value, ct) is null &&
+            !await db.Paquetes.AnyAsync(p => p.Id == filtro.PaqueteId && p.Activo && p.SoloPremio &&
+                p.Consumibles.All(c => c.Producto.Activo && c.Producto.Categoria == CategoriaProducto.Consumible && !c.Producto.EsVendible) &&
+                (db.Set<ConfiguracionPremiosPaquetes>().Any(cfg => cfg.PaquetePremioId == p.Id) ||
+                 db.Set<PremioPaquete>().Any(r => r.PaqueteId == p.Id && r.Canje == null)), ct))
             throw new OperacionException(404, "Paquete inexistente o no disponible en el catálogo.");
         var configuracion = await operacion.ConsultarConfiguracionAsync(ct);
         var fecha = filtro.Fecha.Value;

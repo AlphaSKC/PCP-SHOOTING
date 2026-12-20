@@ -133,12 +133,45 @@ public sealed class PremiosPaquetesTests
         Assert.Equal(3, (await cliente.GetFromJsonAsync<JsonElement>("/api/fidelidad/paquetes/yo")).GetProperty("vigentes").GetInt64());
     }
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CanjeReservaGratisConBeneficiarioSinCargoNiSellosYReplayUnico(bool mostrador)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task CanjeReservaGratisConBeneficiarioSinCargoNiSellosYReplayUnico(bool mostrador, bool exclusivo)
     {
         var paquete = Guid.NewGuid(); using var app = App(paquete); var (_, pago, linea) = Preparar(app, paquete, 10);
         using var admin = app.Cliente("admin");
+        if (exclusivo)
+        {
+            const string gestion = "/api/administracion/paquetes";
+            var productoId = app.Leer(db => db.Paquetes.Where(p => p.Id == paquete).SelectMany(p => p.Consumibles).Single().ProductoId);
+            var datosPaquete = new { consumibles = new[] { new { productoId, cantidadPorPersona = 1 } }, codigo = "SOLO", nombre = "Cortesía", incluyeMarkdown = "Sesión", activo = true, soloPremio = true, precioPorPersona = 0 };
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(gestion, datosPaquete with { precioPorPersona = 10 })).StatusCode);
+            var alta = await admin.PostAsJsonAsync(gestion, datosPaquete);
+            alta.EnsureSuccessStatusCode();
+            var oculto = await alta.Content.ReadFromJsonAsync<PaqueteGestion>();
+            Assert.True(oculto!.SoloPremio);
+            Assert.False(oculto.VisibleEnCatalogo);
+            Assert.Equal(0m, oculto.PrecioPorPersona);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/paquetes/{oculto.Id}")).StatusCode);
+            const string rutaCfg = "/api/administracion/fidelidad/configuracion";
+            var cfg = new ActualizarConfiguracionPremios(10, oculto.Id, true, true, Guid.Empty, "  Sesión VIP  ");
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(rutaCfg, cfg with { TextoPremio = new string('x', 121) })).StatusCode);
+            (await admin.PutAsJsonAsync(rutaCfg, cfg)).EnsureSuccessStatusCode();
+            Assert.Equal("Sesión VIP", (await admin.GetFromJsonAsync<ConfiguracionPremiosConsulta>(rutaCfg))!.TextoPremio);
+            using var titular = app.Cliente("cliente");
+            var tarjeta = await titular.GetFromJsonAsync<JsonElement>("/api/fidelidad/paquetes/yo");
+            Assert.Equal("Sesión VIP", tarjeta.GetProperty("textoPremio").GetString());
+            var turno = new { idOperacion = Guid.NewGuid(), paqueteId = oculto.Id, fecha = "2026-12-11", hora = "11:00:00", lineas = new[] { linea } };
+            Assert.Equal(HttpStatusCode.NotFound, (await titular.PostAsJsonAsync("/api/apartados", turno)).StatusCode);
+            var venta = new { turno.idOperacion, turno.paqueteId, turno.fecha, turno.hora, clienteId = PerfilesFactory.ClienteId,
+                participantes = new[] { new { lineaId = linea, nombre = "Titular", nacimiento = "2000-01-01" } } };
+            Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/reservas/mostrador", venta)).StatusCode);
+            var vigente = await admin.GetFromJsonAsync<ConfiguracionPremiosConsulta>(rutaCfg);
+            var limpiar = await admin.PutAsJsonAsync(rutaCfg, cfg with { Version = vigente!.Version, TextoPremio = " " });
+            limpiar.EnsureSuccessStatusCode();
+            Assert.Null((await limpiar.Content.ReadFromJsonAsync<ConfiguracionPremiosConsulta>())!.TextoPremio);
+        }
         (await admin.PostAsync($"/api/administracion/fidelidad/paquetes/pagos/{pago}/conciliacion", null)).EnsureSuccessStatusCode();
         var premio = app.Leer(db => db.Set<PremioPaquete>().Single());
         using var cliente = app.Cliente(mostrador ? "recepcion" : "cliente");
@@ -148,6 +181,7 @@ public sealed class PremiosPaquetesTests
         var replay = await cliente.PostAsJsonAsync(ruta, datos); replay.EnsureSuccessStatusCode();
         Assert.Equal(await response.Content.ReadAsStringAsync(), await replay.Content.ReadAsStringAsync());
         var reserva = app.Leer(db => db.ReservasWeb.Single(r => r.EsCanjePremio));
+        if (exclusivo) Assert.Equal(0m, reserva.PrecioPorPersona);
         Assert.Equal(0, reserva.Total); Assert.NotNull(reserva.PagoConfirmadoEnUtc); Assert.Equal(mostrador, reserva.EsMostrador);
         Assert.Equal(PerfilesFactory.ClienteId, reserva.UsuarioId);
         Assert.Equal(premio.ClientePersonaId, app.Leer(db => db.ParticipantesReserva.Single(p => p.ReservaId == reserva.Id).ClientePersonaId));

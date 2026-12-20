@@ -1016,6 +1016,10 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<int>("SellosRequeridos")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TextoPremio")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<Guid>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
@@ -3532,6 +3536,9 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasMaxLength(10000)
                         .HasColumnType("character varying(10000)");
 
+                    b.Property<bool>("SoloPremio")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
@@ -3545,7 +3552,7 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("Paquetes", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Paquete_Activo", "NOT \"Activo\" OR (\"PrecioPorPersona\" IS NOT NULL AND \"PrecioPorPersona\" > 0 AND (\"PrecioSocioCartaq\" IS NULL OR \"PrecioSocioCartaq\" > 0))");
+                            t.HasCheckConstraint("CK_Paquete_Activo", "CASE WHEN \"SoloPremio\" THEN \"PrecioPorPersona\" IS NOT NULL AND \"PrecioPorPersona\" = 0 AND \"PrecioSocioCartaq\" IS NULL ELSE NOT \"Activo\" OR (\"PrecioPorPersona\" IS NOT NULL AND \"PrecioPorPersona\" > 0 AND (\"PrecioSocioCartaq\" IS NULL OR \"PrecioSocioCartaq\" > 0)) END");
 
                             t.HasCheckConstraint("CK_Paquete_Codigo", "\"Codigo\" ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'");
 
@@ -4178,7 +4185,7 @@ namespace PCP_Shooting.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ReservaWeb_Liberacion", "\"LiberadoEnUtc\" IS NULL OR (\"LiberadoEnUtc\" >= \"CreadoEnUtc\" AND \"LiberadoEnUtc\" < \"VencePagoEnUtc\" AND \"PagoConfirmadoEnUtc\" IS NULL AND NOT \"EsCanjePremio\")");
 
-                            t.HasCheckConstraint("CK_ReservaWeb_Precios", "\"PrecioPorPersona\" > 0 AND ((NOT \"EsCanjePremio\" AND \"Total\" > 0) OR (\"EsCanjePremio\" AND \"Total\" = 0 AND \"PagoConfirmadoEnUtc\" IS NOT NULL)) AND (\"PrecioSocioInformativo\" IS NULL OR \"PrecioSocioInformativo\" > 0)");
+                            t.HasCheckConstraint("CK_ReservaWeb_Precios", "(\"PrecioPorPersona\" > 0 OR (\"EsCanjePremio\" AND \"PrecioPorPersona\" = 0)) AND ((NOT \"EsCanjePremio\" AND \"Total\" > 0) OR (\"EsCanjePremio\" AND \"Total\" = 0 AND \"PagoConfirmadoEnUtc\" IS NOT NULL)) AND (\"PrecioSocioInformativo\" IS NULL OR \"PrecioSocioInformativo\" > 0)");
 
                             t.HasCheckConstraint("CK_ReservaWeb_Tiempos", "\"FinActividadUtc\" > \"InicioUtc\" AND \"FinOcupacionUtc\" >= \"FinActividadUtc\" AND \"VencePagoEnUtc\" > \"CreadoEnUtc\"");
 

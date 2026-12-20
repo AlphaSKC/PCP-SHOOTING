@@ -26,6 +26,10 @@ public sealed class PremiosPaquetesPostgresTests(PostgresEscriturasFixture fixtu
         await Sql("ALTER TABLE \"ReservasWeb\" ADD CONSTRAINT \"CK_ReservaWeb_Precios\" CHECK (\"PrecioPorPersona\">0 AND \"Total\">0);");
         foreach (var c in db.GetService<IMigrationsSqlGenerator>().Generate(new PremiosYCanjesPaquetes().UpOperations, db.Model)) await Sql(c.CommandText);
         foreach (var sql in new LibroSellosPaquetes().UpOperations.OfType<SqlOperation>()) await Sql(sql.Sql);
+        var f37 = new F37PaquetesSoloPremio();
+        foreach (var operaciones in new[] { f37.DownOperations, f37.UpOperations })
+            foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(operaciones, db.Model))
+                await Sql(comando.CommandText);
         var reloj = new RelojDisponibilidad(DateTimeOffset.Parse("2026-12-10T15:00:00Z")); var ahora = reloj.GetUtcNow().UtcDateTime;
         var usuario = new PerfilUsuario { Id = Guid.NewGuid(), Nombre = "Titular" };
         var admin = new PerfilUsuario { Id = Guid.NewGuid(), Nombre = "Administrador", Rol = RolUsuario.Administrador };
@@ -57,12 +61,15 @@ public sealed class PremiosPaquetesPostgresTests(PostgresEscriturasFixture fixtu
         await Sql("DROP TRIGGER fallo_premio ON \"ConsumosSellosPremios\";");
         await tx.EjecutarAsync(Confirmar, default); db.ChangeTracker.Clear();
         var premio = await db.Set<PremioPaquete>().SingleAsync(); Assert.Equal(10, (await db.Set<LoteSellosPaquete>().SingleAsync()).Consumidos);
+        await db.Paquetes.Where(p => p.Id == paquete.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(p => p.SoloPremio, true).SetProperty(p => p.PrecioPorPersona, 0m));
         var datos = new CanjearPremioPaquete { IdOperacion = Guid.NewGuid(), Version = premio.Version, LineaId = linea.Id, Fecha = new(2026,12,11), Hora = new(11,0), Nacimiento = new(2000,1,1) };
         await Sql("CREATE TRIGGER fallo_canje BEFORE INSERT ON \"CanjesPremiosPaquetes\" FOR EACH ROW EXECUTE FUNCTION fallo_premio();");
         await Assert.ThrowsAsync<DbUpdateException>(() => premios.CanjearAsync(usuario.Id, premio.Id, false, datos, default)); db.ChangeTracker.Clear();
         Assert.Single(await db.ReservasWeb.ToListAsync()); Assert.Empty(await db.Set<CanjePremioPaquete>().ToListAsync());
         await Sql("DROP TRIGGER fallo_canje ON \"CanjesPremiosPaquetes\"; DROP FUNCTION fallo_premio();");
         var canje = await premios.CanjearAsync(usuario.Id, premio.Id, false, datos, default);
+        Assert.Equal(0m, (await db.ReservasWeb.SingleAsync(r => r.EsCanjePremio)).PrecioPorPersona);
         Assert.Equal(canje.Reserva.Id, (await premios.CanjearAsync(usuario.Id, premio.Id, false, datos, default)).Reserva.Id);
         Assert.Equal(0, canje.Reserva.Total); Assert.True(canje.Reserva.EsCanjePremio); Assert.Equal(2, await db.ReservasWeb.CountAsync());
         Assert.Single(await db.PagosReserva.ToListAsync()); Assert.Single(await db.Set<PremioPaquete>().ToListAsync());

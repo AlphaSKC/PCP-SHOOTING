@@ -28,7 +28,7 @@ public sealed class PaquetesConcurrenciaPostgresTests(PostgresEscriturasFixture 
             await new EscriturasService(otro, new TransaccionesPersistence(otro)).GuardarProductoAsync(productoId,
                 new GuardarProducto { Sku = sku, Nombre = "Material reclasificado", Categoria = CategoriaProducto.SinClasificar }, default);
         });
-        var opciones = new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(baseDatos.Database.GetConnectionString())
+        var opciones = fixture.Opciones()
             .AddInterceptors(interceptor).Options;
         await using var db = new PcpShootingDbContext(opciones);
         await Assert.ThrowsAsync<ValidationException>(() => new PaquetesService(db, TimeProvider.System, new TransaccionesPersistence(db)).GuardarAsync(null,

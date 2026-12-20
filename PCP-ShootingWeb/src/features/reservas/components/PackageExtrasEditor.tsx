@@ -148,7 +148,18 @@ export function PackageExtrasEditor({ value, onChange, readOnly = false, product
 }
 
 /** F36 · sección «Extras» del paquete en el panel: carga y guarda con la API (lista completa + versión). */
-export function PackageExtrasSection({ packageId, canEdit, onDirtyChange }: { packageId: string; canEdit: boolean; onDirtyChange?: (dirty: boolean) => void }) {
+export function PackageExtrasSection({
+  packageId,
+  canEdit,
+  onDirtyChange,
+  onVersion,
+}: {
+  packageId: string;
+  canEdit: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  /** La versión de los extras es la del paquete: al guardar, el editor del paquete toma la nueva. */
+  onVersion?: (version: string) => void;
+}) {
   const [doc, setDoc] = useState<ExtrasDoc | null>(null);
   const [saved, setSaved] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | 'pending' | 'error'>('loading');
@@ -190,6 +201,7 @@ export function PackageExtrasSection({ packageId, canEdit, onDirtyChange }: { pa
       const d = await savePackageExtras(packageId, doc);
       setDoc(d);
       setSaved(JSON.stringify(d.extras));
+      onVersion?.(d.version);
       toast.success('Extras guardados. Ya se ofrecen al reservar este paquete.');
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'No pudimos guardar los extras.');

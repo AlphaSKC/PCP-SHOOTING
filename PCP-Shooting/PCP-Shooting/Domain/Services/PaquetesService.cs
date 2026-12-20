@@ -12,7 +12,7 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class PaquetesService(PcpShootingDbContext db, TimeProvider reloj, ITransaccionesPersistence transacciones) : IPaquetesService
 {
-    private IQueryable<Paquete> Publicos() => db.Paquetes.AsNoTracking().Where(p => p.Activo && p.PrecioPorPersona > 0 &&
+    private IQueryable<Paquete> Publicos() => db.Paquetes.AsNoTracking().Where(p => !p.SoloPremio && p.Activo && p.PrecioPorPersona > 0 &&
         (p.PrecioSocioCartaq == null || p.PrecioSocioCartaq > 0) &&
         p.Consumibles.All(c => c.Producto.Activo && c.Producto.Categoria == CategoriaProducto.Consumible && !c.Producto.EsVendible));
 
@@ -48,7 +48,9 @@ public sealed class PaquetesService(PcpShootingDbContext db, TimeProvider reloj,
             throw new ValidationException("El nombre y lo que incluye el paquete son obligatorios.");
         if (!PrecioValido(datos.PrecioPorPersona) || !PrecioValido(datos.PrecioSocioCartaq))
             throw new ValidationException("Los precios deben ser positivos o cero, con hasta dos decimales y dentro del límite permitido.");
-        if (datos.Activo && (!(datos.PrecioPorPersona > 0) || datos.PrecioSocioCartaq is <= 0))
+        if (datos.SoloPremio && (datos.PrecioPorPersona is > 0 || datos.PrecioSocioCartaq != null))
+            throw new ValidationException("Un paquete exclusivo para premios no admite precio de venta ni tarifa CARTAQ.");
+        if (!datos.SoloPremio && datos.Activo && (!(datos.PrecioPorPersona > 0) || datos.PrecioSocioCartaq is <= 0))
             throw new ValidationException("Un paquete activo requiere precio general positivo y tarifa CARTAQ positiva cuando esté configurada.");
         if (datos.Consumibles.Any(c => c is null)) throw new ValidationException("Cada consumible debe contener un producto y una cantidad.");
         foreach (var consumible in datos.Consumibles)
@@ -78,7 +80,8 @@ public sealed class PaquetesService(PcpShootingDbContext db, TimeProvider reloj,
         paquete.Descripcion = datos.Descripcion?.Trim();
         paquete.IncluyeMarkdown = datos.IncluyeMarkdown.Trim();
         paquete.RequisitosMarkdown = datos.RequisitosMarkdown?.Trim();
-        paquete.PrecioPorPersona = datos.PrecioPorPersona;
+        paquete.SoloPremio = datos.SoloPremio;
+        paquete.PrecioPorPersona = datos.SoloPremio ? 0m : datos.PrecioPorPersona;
         paquete.PrecioSocioCartaq = datos.PrecioSocioCartaq;
         paquete.Activo = datos.Activo;
         paquete.ActualizadoEnUtc = reloj.GetUtcNow().UtcDateTime;
@@ -126,10 +129,10 @@ public sealed class PaquetesService(PcpShootingDbContext db, TimeProvider reloj,
 
     private static readonly Expression<Func<Paquete, PaqueteGestion>> Gestion = p => new(
         p.Id, p.Codigo, p.Nombre, p.Descripcion, p.IncluyeMarkdown, p.RequisitosMarkdown, p.PrecioPorPersona, p.PrecioSocioCartaq, p.Activo,
-        p.Activo && p.PrecioPorPersona > 0 && (p.PrecioSocioCartaq == null || p.PrecioSocioCartaq > 0) &&
+        !p.SoloPremio && p.Activo && p.PrecioPorPersona > 0 && (p.PrecioSocioCartaq == null || p.PrecioSocioCartaq > 0) &&
             p.Consumibles.All(c => c.Producto.Activo && c.Producto.Categoria == CategoriaProducto.Consumible && !c.Producto.EsVendible),
         p.CreadoEnUtc, p.ActualizadoEnUtc, p.Version, p.Consumibles.OrderBy(c => c.Producto.Sku).Select(c =>
-            new ConsumiblePaqueteConsulta(c.ProductoId, c.Producto.Sku, c.Producto.Nombre, c.CantidadPorPersona, c.Producto.Activo)).ToList());
+            new ConsumiblePaqueteConsulta(c.ProductoId, c.Producto.Sku, c.Producto.Nombre, c.CantidadPorPersona, c.Producto.Activo)).ToList(), p.SoloPremio);
 
     private static void Validar(object datos) => Validator.ValidateObject(datos, new ValidationContext(datos), true);
 }

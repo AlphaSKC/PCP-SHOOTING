@@ -1,5 +1,7 @@
 # R04.1 · Reservaciones web
 
+**F37.** Los paquetes `soloPremio` rechazan apartados (404) y ventas normales de mostrador (409 si el turno es consultable). Únicamente el [canje](PREMIOS-PAQUETES.md) permite `precioPorPersona=0`, con total cero y pago confirmado. Los canjes de paquetes comerciales mantienen el precio de referencia y total cero.
+
 **Ampliación administrativa · 15 dic:** lista `GET /api/reservas/administracion` y detalle `GET /api/reservas/administracion/{id}` incluyen `correoCliente` (string o `null`), leído del titular actual en Supabase Auth. Solo Administrador/Recepción; no se agrega a reservas públicas/propias ni al correo de los participantes. [Contrato para Thiago](FRONTEND-CONTRATOS.md#solicitudes-de-thiago--fidelidad-y-correo-en-reservas--15-dic-2026). Sin migración ni variables nuevas.
 
 El cliente autenticado transforma un apartado propio vigente en una reserva pendiente de pago. No se amplía el plazo: `vencePagoEnUtc` conserva `venceEnUtc` del apartado. Al vencer se devuelve `Vencida` y la disponibilidad libera las líneas mediante la expiración lógica del apartado original.

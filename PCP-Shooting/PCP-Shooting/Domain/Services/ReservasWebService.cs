@@ -143,19 +143,20 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             throw new OperacionException(409, "La selección ya no está disponible.");
         var paquete = await db.Paquetes.AsNoTracking().Include(p => p.Consumibles).ThenInclude(c => c.Producto).AsSingleQuery()
             .SingleOrDefaultAsync(p => p.Id == datos.PaqueteId, ct) ?? throw new OperacionException(404, "Paquete inexistente.");
-        if (!paquete.Activo || !(paquete.PrecioPorPersona > 0) || paquete.Consumibles.Any(c => !c.Producto.Activo ||
+        if (!paquete.Activo || (paquete.SoloPremio ? beneficiario is null : !(paquete.PrecioPorPersona > 0)) || paquete.Consumibles.Any(c => !c.Producto.Activo ||
                 c.Producto.Categoria != CategoriaProducto.Consumible || c.Producto.EsVendible))
             throw new OperacionException(409, "El paquete no está disponible para reservar.");
         var unidades = UnidadesReserva.Contar(datos.Participantes.Select(p => p.CantidadPaquetes));
-        var total = UnidadesReserva.Importe(paquete.PrecioPorPersona!.Value, unidades);
+        var precio = paquete.PrecioPorPersona.GetValueOrDefault();
+        var total = beneficiario != null ? 0m : UnidadesReserva.Importe(precio, unidades);
         var reserva = new ReservaWeb
         {
             Id = datos.IdOperacion, ApartadoId = null, EsMostrador = operativa, UsuarioId = datos.ClienteId, CreadoPorId = actorId,
             EsCanjePremio = beneficiario != null, PagoConfirmadoEnUtc = beneficiario != null ? ahora : null,
             PaqueteId = paquete.Id, PaqueteVersion = paquete.Version, CodigoPaquete = paquete.Codigo, NombrePaquete = paquete.Nombre,
             DescripcionPaquete = paquete.Descripcion, IncluyeMarkdown = paquete.IncluyeMarkdown, RequisitosMarkdown = paquete.RequisitosMarkdown,
-            SolicitudHash = hash, PrecioPorPersona = paquete.PrecioPorPersona.Value, PrecioSocioInformativo = paquete.PrecioSocioCartaq,
-            Total = beneficiario != null ? 0 : total, Fecha = datos.Fecha.Value, Hora = datos.Hora.Value, ZonaHoraria = disponibilidadTurno.ZonaHoraria,
+            SolicitudHash = hash, PrecioPorPersona = precio, PrecioSocioInformativo = paquete.PrecioSocioCartaq,
+            Total = total, Fecha = datos.Fecha.Value, Hora = datos.Hora.Value, ZonaHoraria = disponibilidadTurno.ZonaHoraria,
             InicioUtc = turno.InicioUtc, FinActividadUtc = turno.FinActividadUtc, FinOcupacionUtc = turno.FinOcupacionUtc,
             VencePagoEnUtc = ahora.AddMinutes(config.ApartadoPagoMinutos), CreadoEnUtc = ahora
         };
@@ -211,7 +212,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             throw new OperacionException(409, "La selección ya no está disponible.");
         var paquete = await db.Paquetes.AsNoTracking().Include(p => p.Consumibles).ThenInclude(c => c.Producto).AsSingleQuery()
             .SingleAsync(p => p.Id == apartado.PaqueteId, ct);
-        if (!paquete.Activo || paquete.Version != apartado.PaqueteVersion || !(paquete.PrecioPorPersona > 0) ||
+        if (!paquete.Activo || paquete.SoloPremio || paquete.Version != apartado.PaqueteVersion || !(paquete.PrecioPorPersona > 0) ||
             paquete.Consumibles.Any(c => !c.Producto.Activo || c.Producto.Categoria != CategoriaProducto.Consumible || c.Producto.EsVendible))
             throw new OperacionException(409, "El paquete cambió o no está disponible. Revisa el catálogo y crea otro apartado.");
         var unidades = UnidadesReserva.Contar(datos.Participantes.Select(p => p.CantidadPaquetes));

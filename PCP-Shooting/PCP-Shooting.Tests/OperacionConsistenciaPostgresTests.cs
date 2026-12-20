@@ -31,7 +31,7 @@ public sealed class OperacionConsistenciaPostgresTests(PostgresEscriturasFixture
                 }).ToList()
             }, default);
         });
-        var opciones = new DbContextOptionsBuilder<PcpShootingDbContext>().UseNpgsql(baseDatos.Database.GetConnectionString())
+        var opciones = fixture.Opciones()
             .AddInterceptors(interceptor).Options;
         await using var consulta = new PcpShootingDbContext(opciones);
         var resultado = await new OperacionService(consulta, TimeProvider.System).ConsultarConfiguracionAsync(default);

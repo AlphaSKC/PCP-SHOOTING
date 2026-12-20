@@ -203,6 +203,7 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
             e.HasKey(c => c.Id);
             e.Property(c => c.Id).ValueGeneratedNever();
             e.Property(c => c.Version).IsConcurrencyToken();
+            e.Property(c => c.TextoPremio).HasMaxLength(120);
             e.HasOne<Paquete>().WithMany().HasForeignKey(c => c.PaquetePremioId).OnDelete(DeleteBehavior.Restrict);
         });
         var premiosPaquetes = new PremiosPaquetesConfiguration();

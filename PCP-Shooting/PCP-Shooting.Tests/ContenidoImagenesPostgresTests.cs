@@ -40,6 +40,10 @@ public sealed class ContenidoImagenesPostgresTests(PostgresEscriturasFixture fix
         }).ToArray();
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(actualizaciones, db.Model))
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
+        var imagenEvento = new ImagenEventosYConfiguracionPremios().UpOperations
+            .Where(o => o is ITableMigrationOperation { Table: "CargasImagenContenido" }).ToArray();
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(imagenEvento, db.Model))
+            await db.Database.ExecuteSqlRawAsync(comando.CommandText);
         Assert.Equal(6,await db.MarcasAliadas.CountAsync());
         Assert.Equal(2,await db.Database.SqlQueryRaw<int>("""
             SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
