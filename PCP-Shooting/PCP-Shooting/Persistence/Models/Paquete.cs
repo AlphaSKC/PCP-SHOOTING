@@ -10,6 +10,7 @@ public sealed class Paquete
     public string? RequisitosMarkdown { get; set; }
     public decimal? PrecioPorPersona { get; set; }
     public decimal? PrecioSocioCartaq { get; set; }
+    public bool SoloPremio { get; set; }
     public bool Activo { get; set; }
     public DateTime CreadoEnUtc { get; set; }
     public DateTime ActualizadoEnUtc { get; set; }

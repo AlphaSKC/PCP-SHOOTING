@@ -49,6 +49,7 @@ Si un consumible está vinculado a un paquete, no se puede cambiar a otra catego
   "precioPorPersona": null,
   "precioSocioCartaq": null,
   "activo": false,
+  "soloPremio": false,
   "consumibles": [
     {
       "productoId": "REEMPLAZAR-POR-ID-DEL-CONSUMIBLE",
@@ -65,7 +66,7 @@ Reglas:
 - Código obligatorio, único incluso en paquetes desactivados, hasta 80 caracteres. Admite letras ASCII, números y guiones simples entre palabras; se guarda en mayúsculas.
 - Nombre obligatorio, hasta 200 caracteres. Descripción opcional, hasta 4000. Incluye Markdown obligatorio y requisitos Markdown opcionales, hasta 10000 caracteres cada uno. El frontend debe renderizar Markdown de forma segura, sin insertar HTML sin sanitizar.
 - Los precios se almacenan como `numeric(12,2)`: máximo `9999999999.99`, no negativos y hasta dos decimales. `null` indica pendiente, distinto de cero.
-- Paquetes inactivos admiten precios pendientes o cero durante desarrollo/configuración. Para activar, el precio general debe ser positivo y el precio CARTAQ también cuando se especifique. No se interpreta cero como una reserva gratuita.
+- Paquetes inactivos admiten precios pendientes o cero durante desarrollo/configuración. Para activar un paquete de venta, el precio general debe ser positivo y el precio CARTAQ también cuando se especifique. No se interpreta cero como una reserva gratuita.
 - `precioSocioCartaq=null` significa que no hay tarifa especial configurada; R04 deberá usar la general. La aplicación efectiva de tarifa especial requiere comprobar membresía vigente en el servidor; no se decide por un parámetro enviado desde React. R02 guarda la tarifa, no calcula ni cobra una reserva.
 - Consumibles: hasta 100 referencias únicas a productos de categoría 4, cantidad entera entre 1 y 100000 por persona. No se aceptan productos de otras categorías. Para activar el paquete, los consumibles relacionados deben estar activos.
 - Se permite una composición vacía para preparar el catálogo o para un paquete que no utilice consumibles. Administrador debe completarla según las definiciones del cliente antes de publicar el catálogo real; la API no inventa cantidades.
@@ -74,9 +75,9 @@ Reglas:
 
 ## Catálogo público y datos internos
 
-Un paquete es visible cuando está activo, tiene precios de publicación válidos y todos sus consumibles siguen activos, son internos y no vendibles. El detalle público expone código, nombre, descripción, lo que incluye, requisitos y precios. No expone referencias de inventario, SKU, cantidades internas, versiones ni fechas de administración.
+Un paquete es visible cuando `soloPremio=false`, está activo, tiene precios de publicación válidos y todos sus consumibles siguen activos, son internos y no vendibles. El detalle público expone código, nombre, descripción, lo que incluye, requisitos y precios. No expone referencias de inventario, SKU, cantidades internas, versiones ni fechas de administración.
 
-La gestión devuelve además `activo`, `visibleEnCatalogo`, fechas, `version` y `consumibles` con producto ID, SKU, nombre, cantidad por persona y estado. Un paquete puede tener `activo=true` y `visibleEnCatalogo=false` si después se desactiva un componente. `visibleEnCatalogo` **no representa stock disponible ni un horario reservable**.
+La gestión devuelve además `activo`, `soloPremio`, `visibleEnCatalogo`, fechas, `version` y `consumibles` con producto ID, SKU, nombre, cantidad por persona y estado. Un paquete puede tener `activo=true` y `visibleEnCatalogo=false` si después se desactiva un componente. `visibleEnCatalogo` **no representa stock disponible ni un horario reservable**.
 
 Guardar/editar/publicar un paquete no genera movimientos de inventario. R06 descontará consumibles una sola vez al registrar la llegada. R03/R04 deberán validar disponibilidad y conservar una copia de precio y composición al reservar para que una edición posterior no cambie lo contratado.
 
@@ -87,6 +88,12 @@ Guardar/editar/publicar un paquete no genera movimientos de inventario. R06 desc
 No cambia los estados de pedidos o pagos. Las pruebas verifican creación, sustitución de componentes, ausencia de descuentos prematuros, publicación, permisos, precisión, auditoría, concurrencia y ejecución de la migración en PostgreSQL temporal.
 
 El frontend sigue con su demostración: mapear `nombre/descripcion/incluyeMarkdown/precioPorPersona/precioSocioCartaq/activo/consumibles` y conservar la versión al editar. Los precios pendientes se muestran como pendientes, no como cero. No habilitar todavía un checkout real: reservas, apartados y Mercado Pago corresponden a R03–R05.
+
+## F37 · Paquetes exclusivos para premios
+
+POST y PUT de gestión aceptan `soloPremio` (booleano, por defecto `false`). Enviar el indicador en cada edición. Con `true`, omitir `precioPorPersona` o enviar null o cero. Se guarda cero. Omitir `precioSocioCartaq` o enviar null. Una tarifa CARTAQ o un precio distinto de cero da 400. Para volver a vender el paquete activo, enviar `soloPremio=false` y precio positivo.
+
+Un paquete exclusivo activo aparece en gestión con `visibleEnCatalogo=false`. Ocultarlo en ventas de mostrador y ofrecerlo en el selector de [premios](PREMIOS-PAQUETES.md) junto con los paquetes de venta activos. Conserva las validaciones de consumibles.
 
 ## [F36 · Extras por paquete](EXTRAS-PAQUETES.md)
 

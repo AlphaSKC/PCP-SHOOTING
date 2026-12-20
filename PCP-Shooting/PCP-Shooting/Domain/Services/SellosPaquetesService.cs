@@ -115,7 +115,7 @@ public sealed class SellosPaquetesService(PcpShootingDbContext db, ITransaccione
         var cfg = await ConfiguracionPremiosService.LeerAsync(db, options.Value, ct);
         return new(persona.Id, persona.NumeroCliente, options.Value.Habilitado, total, vigentes, vencidos, usados, historial,
             options.Value.ModoPaquetes && cfg.PremiosHabilitados,
-            options.Value.ModoPaquetes && cfg.CanjesHabilitados, cfg.SellosRequeridos, cfg.PaquetePremioId, cfg.NombrePaquetePremio);
+            options.Value.ModoPaquetes && cfg.CanjesHabilitados, cfg.SellosRequeridos, cfg.PaquetePremioId, cfg.NombrePaquetePremio, cfg.TextoPremio);
     }
 
     private async Task Autorizar(Guid actor, bool operativa, CancellationToken ct, bool soloAdmin = false) => Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p => p.Id == actor && p.Activo

@@ -71,13 +71,21 @@ Migración `20261210180655_PremiosYCanjesPaquetes`: tablas privadas con RLS, per
 
 Pendientes de activación: confirmar el UUID del paquete básico 30, vigencia de premios y lanzamiento/transición; publicar API y conectar las pantallas nuevas. Sin cambios en envío de mensajes ni proveedores de pago.
 
+## F37 · Nombre del premio y paquetes exclusivos
+
+En el PUT de F35, `textoPremio` admite de 1 a 120 caracteres tras quitar espacios exteriores. Omitirlo, enviar null o dejarlo en blanco borra el texto. Una longitud mayor devuelve 400. GET, PUT y las tres tarjetas devuelven el valor vigente. Mostrar `textoPremio` si existe y, en su ausencia, mantener «<nombrePaquetePremio> gratis». El nombre real del paquete y los premios emitidos se conservan.
+
+En Administración, elegir cualquier paquete activo, incluidos los marcados [soloPremio](PAQUETES.md). Consultar [disponibilidad](DISPONIBILIDAD.md) con el ID del paquete del premio emitido. Usar las mismas rutas de canje personal y asistido. Cambiar el paquete de la configuración conserva el canje de premios previos si su paquete sigue activo y válido.
+
+Aplicar `20261220023319_F37PaquetesSoloPremio` antes de publicar. Los paquetes existentes conservan `soloPremio=false`. La reversión exige resolver antes los paquetes activos y canjes con precio cero que incumplan las restricciones anteriores.
+
 ## F35 · Configuración desde administración
 
-GET y PUT `/api/administracion/fidelidad/configuracion`, solo Administrador activo. GET devuelve `sellosRequeridos`, `paquetePremioId` (UUID o null), `nombrePaquetePremio` (texto o null), `premiosHabilitados`, `canjesHabilitados` y `version`. PUT recibe los mismos campos salvo el nombre, que se obtiene del catálogo. Los sellos deben ser un entero positivo; el paquete seleccionado debe estar activo y es obligatorio al habilitar premios. El modo por paquetes debe estar activo para habilitar premios o canjes. PUT devuelve configuración actualizada con nueva versión; 409 obliga a recargar y 400 indica datos inválidos.
+GET y PUT `/api/administracion/fidelidad/configuracion`, solo Administrador activo. GET devuelve `sellosRequeridos`, `paquetePremioId` (UUID o null), `nombrePaquetePremio` (texto o null), `textoPremio` (texto o null), `premiosHabilitados`, `canjesHabilitados` y `version`. PUT recibe los mismos campos salvo `nombrePaquetePremio`, que se obtiene del catálogo. Los sellos deben ser un entero positivo; el paquete seleccionado debe estar activo y es obligatorio al habilitar premios. El modo por paquetes debe estar activo para habilitar premios o canjes. PUT devuelve configuración actualizada con nueva versión; 409 obliga a recargar y 400 indica datos inválidos.
 
 Antes de la primera edición se conservan los valores de entorno actuales y el umbral de 10; GET devuelve versión UUID vacío. Después del primer PUT la configuración se guarda en la tabla privada `ConfiguracionPremiosPaquetes` y prevalece sobre esos valores de entorno. Los sellos y premios existentes conservan sus datos; nuevas generaciones por pago o por la ruta administrativa usan la configuración vigente y consumen el saldo disponible según las reglas existentes. Cambiar la configuración no genera premios automáticamente. El interruptor de canje aplica también a premios anteriores.
 
-Las tres tarjetas (`GET /api/fidelidad/paquetes/yo`, `GET /api/fidelidad/paquetes/menores/{id}` y `GET /api/administracion/fidelidad/paquetes/clientes/{id}`) añaden `sellosRequeridos`, `paquetePremioId` y `nombrePaquetePremio`. Thiago puede usar esos valores en tarjeta, perfil y ficha; los interruptores continúan indicando disponibilidad efectiva.
+Las tres tarjetas (`GET /api/fidelidad/paquetes/yo`, `GET /api/fidelidad/paquetes/menores/{id}` y `GET /api/administracion/fidelidad/paquetes/clientes/{id}`) añaden `sellosRequeridos`, `paquetePremioId`, `nombrePaquetePremio` y `textoPremio`. Thiago puede usar esos valores en tarjeta, perfil y ficha; los interruptores continúan indicando disponibilidad efectiva.
 
 La migración inicial de F35 es `20261219060537_ImagenEventosYConfiguracionPremios`. Aplicar también `20261219063652_ConsumosPremioConfigurables` antes de usar umbrales distintos de 10.
 

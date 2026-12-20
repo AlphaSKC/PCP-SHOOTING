@@ -10,12 +10,12 @@ No requiere sesión para consultar. La creación de reservas requiere cuenta y v
 
 | Parámetro | Regla |
 | --- | --- |
-| `paqueteId` | UUID obligatorio, no vacío; debe corresponder a un paquete visible en el catálogo público. |
+| `paqueteId` | UUID obligatorio, no vacío; admite paquetes visibles y los premios exclusivos descritos abajo. |
 | `fecha` | Obligatoria, `yyyy-MM-dd`, fecha local del club. |
 | `hora` | Opcional, hora local `HH:mm` o `HH:mm:ss`; debe coincidir exactamente con un turno configurado, sin segundos adicionales. Si se envía, devuelve solo ese turno. |
 | `personas` | Opcional, 1 por defecto, entre 1 y 15. No asigna líneas: comprueba que existan suficientes líneas individuales libres. |
 
-Parámetros inválidos devuelven 400 con Problem Details. Paquetes inexistentes, desactivados o que ya no sean visibles devuelven 404, aplicando las reglas de [PAQUETES.md](PAQUETES.md). No se confía en parámetros adicionales para mostrar paquetes ocultos o saltarse la anticipación.
+Parámetros inválidos devuelven 400 con Problem Details. Salvo la excepción de F37, los paquetes inexistentes, desactivados u ocultos devuelven 404, aplicando las reglas de [PAQUETES.md](PAQUETES.md). En F37, tanto la consulta web como la de mostrador permiten consultar horarios por ID de un paquete activo con `soloPremio=true` y consumibles válidos si está seleccionado en la configuración guardada o existe un premio pendiente de ese paquete. La consulta no verifica titularidad. El canje sí la verifica. Se mantienen los horarios y la anticipación de cada canal. No se confía en parámetros adicionales para mostrar paquetes ocultos o saltarse la anticipación.
 
 ## Respuesta
 

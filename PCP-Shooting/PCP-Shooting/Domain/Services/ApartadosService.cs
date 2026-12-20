@@ -66,6 +66,8 @@ public sealed class ApartadosService(PcpShootingDbContext db, IDisponibilidadSer
             if (!Coincide(existente, usuarioId, datos)) throw new OperacionException(409, "El ID de operación ya fue utilizado para otra selección.");
             return Consulta(existente);
         }
+        if (await db.Paquetes.AnyAsync(p => p.Id == datos.PaqueteId && p.SoloPremio, ct))
+            throw new OperacionException(404, "Paquete no disponible para apartar.");
         var estado = await disponibilidad.ConsultarAsync(new ConsultaDisponibilidad
         {
             PaqueteId = datos.PaqueteId, Fecha = datos.Fecha, Hora = datos.Hora, Personas = datos.Lineas.Count

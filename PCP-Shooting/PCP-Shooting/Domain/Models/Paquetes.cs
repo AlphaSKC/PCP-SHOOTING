@@ -28,6 +28,7 @@ public sealed class GuardarPaquete
     [StringLength(10000)] public string? RequisitosMarkdown { get; init; }
     public decimal? PrecioPorPersona { get; init; }
     public decimal? PrecioSocioCartaq { get; init; }
+    public bool SoloPremio { get; init; }
     public bool Activo { get; init; }
     public Guid? Version { get; init; }
     [Required, MaxLength(100)] public List<ConsumiblePaqueteDatos> Consumibles { get; init; } = new();
@@ -39,4 +40,4 @@ public sealed record ConsumiblePaqueteConsulta(Guid ProductoId, string Sku, stri
 public sealed record PaqueteGestion(Guid Id, string Codigo, string Nombre, string? Descripcion, string IncluyeMarkdown,
     string? RequisitosMarkdown, decimal? PrecioPorPersona, decimal? PrecioSocioCartaq, bool Activo,
     bool VisibleEnCatalogo, DateTime CreadoEnUtc, DateTime ActualizadoEnUtc, Guid Version,
-    IReadOnlyList<ConsumiblePaqueteConsulta> Consumibles);
+    IReadOnlyList<ConsumiblePaqueteConsulta> Consumibles, bool SoloPremio = false);
