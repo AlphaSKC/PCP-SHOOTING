@@ -2,7 +2,10 @@ import { Link } from 'react-router';
 import logoWhite from '@/assets/logo-pcp-blanco.png';
 import { useContenidoSitio } from '@/features/contenido/ContenidoProvider';
 import { DATA_SOURCE } from '@/lib/api';
-import { ButtonAnchor, ButtonLink, PageHero, Photo, SectionHeading } from '@/components/ui';
+import { ButtonAnchor, ButtonLink, PageHero, Photo, SectionHeading, Skeleton } from '@/components/ui';
+import { getApiPackages, markdownItems, type ApiPackage } from '@/features/reservas/reservasApi';
+import { useAsync } from '@/features/reservas/useAsync';
+import { formatMXN } from '@/lib/format';
 import { IconPlay, IconQuote } from '@/components/icons/icons';
 import { activities, stats, testimonial } from '@/data/club';
 import styles from './NosotrosPage.module.css';
@@ -56,6 +59,9 @@ export default function NosotrosPage() {
             }
             hideActionOnMobile
           />
+          {DATA_SOURCE === 'api' ? (
+            <PackageModes />
+          ) : (
           <div className={styles.modeGrid}>
             {activities.map((a) => (
               <article key={a.id} className={styles.mode}>
@@ -76,6 +82,7 @@ export default function NosotrosPage() {
               </article>
             ))}
           </div>
+          )}
           <ButtonLink to="/reservar" size="lg" fullWidth className={styles.mobileOnlyFlex}>
             Reservar línea
           </ButtonLink>
@@ -123,5 +130,55 @@ export default function NosotrosPage() {
         </section>
       </div>
     </>
+  );
+}
+
+/** Fotos provisionales de tiro (CC0) que se reparten entre las tarjetas hasta tener la foto de cada paquete. */
+const MODE_PHOTOS = activities.map((a) => a.imageUrl ?? null);
+const money = (n: number) => formatMXN(n).replace(' MXN', '');
+
+/**
+ * «¿Cómo quieres disparar hoy?» con los paquetes reales (`GET /api/paquetes`): precio, qué incluye y enlace que abre
+ * Reservar con ese paquete elegido. Sin paquetes publicados la sección lo dice (no se inventan actividades).
+ */
+function PackageModes() {
+  const { data, loading, error } = useAsync(getApiPackages, []);
+  if (loading)
+    return (
+      <div className={styles.modeGrid} aria-busy="true">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} height={420} radius={16} />
+        ))}
+      </div>
+    );
+  if (error || !data?.length)
+    return <p className={styles.modeDesc}>{error ? 'No pudimos cargar las actividades. Intenta de nuevo en un momento.' : 'Pronto publicaremos nuestras actividades para reservar en línea.'}</p>;
+  return (
+    <div className={styles.modeGrid}>
+      {data.map((p: ApiPackage, i) => {
+        const items = markdownItems(p.incluyeMarkdown);
+        const extras = (p.extras ?? []).filter((e) => e.activo !== false && e.precio > 0).length;
+        return (
+          <article key={p.id} className={`${styles.mode} ${styles.modeLinked}`}>
+            <div className={styles.modePhoto}>
+              <Photo src={MODE_PHOTOS[i % MODE_PHOTOS.length] ?? undefined} alt="" />
+            </div>
+            <div className={styles.modeBody}>
+              <span className={styles.modeLevel}>
+                {p.precioPorPersona != null ? `${money(p.precioPorPersona)} por persona` : 'Precio por confirmar'}
+                {p.precioSocioCartaq != null ? ` · socio ${money(p.precioSocioCartaq)}` : ''}
+              </span>
+              <h3 className={styles.modeName}>{p.nombre}</h3>
+              <p className={styles.modeDesc}>{p.descripcion?.trim() || (items.length ? items.join(' · ') : 'Pregunta al club qué incluye.')}</p>
+              {p.descripcion?.trim() && items.length > 0 && <p className={styles.modeDesc}>Incluye: {items.join(' · ')}</p>}
+              {extras > 0 && <p className={styles.modeDesc}>Extras opcionales al reservar.</p>}
+              <Link to={`/reservar?paquete=${encodeURIComponent(p.id)}`} className={`${styles.modeLink} ${styles.cardLink}`}>
+                Reservar {p.nombre} →
+              </Link>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }

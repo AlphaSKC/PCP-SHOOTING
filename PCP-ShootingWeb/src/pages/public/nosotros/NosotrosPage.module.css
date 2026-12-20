@@ -53,9 +53,10 @@
   scroll-margin-top: 24px;
 }
 
+/* auto-fill conserva las columnas vacías: con 1 o 2 paquetes cada tarjeta mantiene su tamaño (no se estira). */
 .modeGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 20px;
 }
 
@@ -382,5 +383,34 @@
   .safetyActions,
   .safetyActions > * {
     width: 100%;
+  }
+}
+
+/* Paquetes reales: toda la tarjeta abre Reservar con ese paquete elegido. */
+.modeLinked {
+  position: relative;
+}
+
+.modeLinked:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+@media (max-width: 767px) {
+  /* En celular el texto del enlace no se ve (tarjeta compacta), pero la tarjeta completa sigue siendo el enlace. */
+  .modeLinked .cardLink {
+    display: block;
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    margin: 0;
+    color: transparent;
+    overflow: hidden;
   }
 }

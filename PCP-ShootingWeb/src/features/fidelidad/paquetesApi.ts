@@ -7,7 +7,7 @@
  * Solo «Vigente» cuenta al saldo. La API todavía NO tiene premios ni canje: no se infieren premios del saldo.
  * Ruta no publicada → `null` = «pendiente».
  */
-import { ApiError, apiGet, type Page } from '@/lib/api';
+import { ApiError, apiGet, apiPut, type Page } from '@/lib/api';
 
 /** Sellos para el premio (regla del cliente: 10 paquetes → paquete básico 30 gratis; el canje aún no existe en la API). */
 export const STAMPS_FOR_REWARD = 10;
@@ -36,6 +36,9 @@ export type PackageStamps = {
   /** 15 dic: generación y canje de premios activos en el servidor (undefined = API anterior). */
   rewardsEnabled?: boolean;
   redeemEnabled?: boolean;
+  /** F35: sellos para el premio y premio vigentes (respaldo: 10 y «Paquete básico 30 gratis» si la API no los manda). */
+  required: number;
+  rewardName: string;
   total: number;
   valid: number;
   expired: number;
@@ -65,6 +68,9 @@ type BalanceDto = {
   programaHabilitado: boolean;
   premiosHabilitados?: boolean;
   canjesHabilitados?: boolean;
+  sellosRequeridos?: number;
+  paquetePremioId?: string | null;
+  nombrePaquetePremio?: string | null;
   totalObtenidos: number;
   vigentes: number;
   vencidos: number;
@@ -74,12 +80,17 @@ type BalanceDto = {
 
 const STATES: LotState[] = ['Vigente', 'Vencido', 'Consumido'];
 
+/** Texto del premio: «<paquete> gratis»; null = el club aún no elige paquete; undefined = API anterior a F35. */
+export const rewardLabel = (name: string | null | undefined) => (name === undefined ? REWARD_NAME : name ? `${name} gratis` : 'Premio por definir');
+
 const toBalance = (d: BalanceDto): PackageStamps => ({
   personId: d.clientePersonaId,
   number: d.numeroCliente,
   enabled: d.programaHabilitado,
   rewardsEnabled: d.premiosHabilitados,
   redeemEnabled: d.canjesHabilitados,
+  required: d.sellosRequeridos && d.sellosRequeridos > 0 ? d.sellosRequeridos : STAMPS_FOR_REWARD,
+  rewardName: rewardLabel(d.nombrePaquetePremio),
   total: Number(d.totalObtenidos) || 0,
   valid: Number(d.vigentes) || 0,
   expired: Number(d.vencidos) || 0,
@@ -123,3 +134,53 @@ export function expiringSoon(b: PackageStamps): { count: number; firstUtc: strin
 
 const clubDay = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Cancun' });
 export const stampDay = (iso: string) => clubDay.format(new Date(iso)).replace('.', '');
+
+/* ---------- F35 · configuración del premio (solo Administrador) ---------- */
+
+export type LoyaltyConfig = {
+  required: number;
+  rewardPackageId: string | null;
+  rewardPackageName: string | null;
+  rewardsEnabled: boolean;
+  redeemEnabled: boolean;
+  version: string;
+};
+type LoyaltyConfigDto = {
+  sellosRequeridos: number;
+  paquetePremioId: string | null;
+  nombrePaquetePremio: string | null;
+  premiosHabilitados: boolean;
+  canjesHabilitados: boolean;
+  version: string;
+};
+const CONFIG_PATH = '/api/administracion/fidelidad/configuracion';
+const toConfig = (d: LoyaltyConfigDto): LoyaltyConfig => ({
+  required: d.sellosRequeridos,
+  rewardPackageId: d.paquetePremioId,
+  rewardPackageName: d.nombrePaquetePremio,
+  rewardsEnabled: d.premiosHabilitados,
+  redeemEnabled: d.canjesHabilitados,
+  version: d.version,
+});
+
+/** null = la ruta no está publicada. */
+export async function getLoyaltyConfig(): Promise<LoyaltyConfig | null> {
+  try {
+    return toConfig(await apiGet<LoyaltyConfigDto>(CONFIG_PATH));
+  } catch (e) {
+    if (e instanceof ApiError && e.missingRoute) return null;
+    throw e;
+  }
+}
+
+/** Cambia la configuración para los premios nuevos (los ya generados conservan la suya). 409 = recargar; 400 = datos inválidos. */
+export const saveLoyaltyConfig = async (c: LoyaltyConfig) =>
+  toConfig(
+    await apiPut<LoyaltyConfigDto>(CONFIG_PATH, {
+      sellosRequeridos: c.required,
+      paquetePremioId: c.rewardPackageId,
+      premiosHabilitados: c.rewardsEnabled,
+      canjesHabilitados: c.redeemEnabled,
+      version: c.version,
+    }),
+  );

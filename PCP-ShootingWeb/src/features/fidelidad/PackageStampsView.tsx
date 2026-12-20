@@ -1,13 +1,13 @@
 import { ListPager, StatusBadge } from '@/components/ui';
 import { usePaged } from '@/lib/usePaged';
 import { LoyaltyCard } from './LoyaltyCard';
-import { EXPIRING_DAYS, REWARD_NAME, STAMPS_FOR_REWARD, expiringSoon, stampDay, type PackageStamps } from './paquetesApi';
+import { EXPIRING_DAYS, expiringSoon, stampDay, type PackageStamps } from './paquetesApi';
 import type { Reward } from './premiosApi';
 import styles from './PackageStampsView.module.css';
 
 /**
  * F32.3.4 · Tarjeta por paquetes pagados: casillas con los sellos vigentes, conteos y compras con su vencimiento.
- * F32.3.5: los premios los genera el servidor (10 sellos vigentes → 1 premio, consume los sellos). Aquí solo se anuncia:
+ * F32.3.5: los premios los genera el servidor (los sellos que pida la configuración F35 → 1 premio, consume los sellos). Aquí solo se anuncia:
  * `rewards` = lista del beneficiario (null = ruta no publicada). No se infiere un premio a partir del saldo.
  */
 export function PackageStampsView({
@@ -26,7 +26,7 @@ export function PackageStampsView({
 }) {
   const soon = expiringSoon(b);
   const paged = usePaged(b.lots, pageSize);
-  const full = b.valid >= STAMPS_FOR_REWARD;
+  const full = b.valid >= b.required;
   const ready = rewards?.filter((r) => !r.reservationId).length ?? 0;
   const status =
     ready > 0
@@ -41,9 +41,9 @@ export function PackageStampsView({
     <div className={styles.view}>
       <LoyaltyCard
         unit="paquetes"
-        required={STAMPS_FOR_REWARD}
-        stamps={Math.min(b.valid, STAMPS_FOR_REWARD)}
-        reward={REWARD_NAME}
+        required={b.required}
+        stamps={Math.min(b.valid, b.required)}
+        reward={b.rewardName}
         holder={holder}
         inactive={!b.enabled}
         statusText={status}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { Button, ButtonLink, DataTable, EmptyState, FormAlert, SelectField, TextareaField, TextField, type Column } from '@/components/ui';
+import { Button, ButtonLink, DataTable, EmptyState, FormAlert, SelectField, Switch, TextareaField, TextField, type Column } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   DAY_NAMES,
@@ -40,7 +40,9 @@ import {
 } from '@/features/admin/avisosConfigApi';
 import { when } from '@/features/admin/format';
 import { LoyaltyCard } from '@/features/fidelidad/LoyaltyCard';
-import { REWARD_NAME, STAMPS_FOR_REWARD, getMyPackageStamps } from '@/features/fidelidad/paquetesApi';
+import { REWARD_NAME, STAMPS_FOR_REWARD, getLoyaltyConfig, getMyPackageStamps, rewardLabel, saveLoyaltyConfig, type LoyaltyConfig } from '@/features/fidelidad/paquetesApi';
+import { listPackages, type PackageDraft } from '@/features/admin/paquetesApi';
+import { toast } from '@/lib/toast';
 import { AdminBody, Section } from '@/features/admin/ui';
 import { ApiError } from '@/lib/api';
 import { cx } from '@/lib/format';
@@ -634,27 +636,70 @@ function TemplatesSection() {
   );
 }
 
-/* ---------------- Tarjeta por paquetes (F32.3.4) ---------------- */
+/* ---------------- Tarjeta por paquetes (F32.3.4) + premio configurable (F35) ---------------- */
 
 /**
- * Programa vigente: 1 sello por paquete pagado. Se activa en el servidor (no hay configuración por API);
- * el estado se lee de la tarjeta propia. Si la API aún no lo tiene, se muestra la configuración anterior por visitas.
+ * Programa vigente: 1 sello por paquete pagado. F35: el Administrador elige cuántos sellos dan premio, qué paquete se
+ * regala y si se generan y canjean premios (aplica a premios nuevos; los generados conservan su configuración).
+ * Sin la ruta F35 (404) se muestra solo el estado que traen las tarjetas.
  */
 function LoyaltyProgramSection() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [enabled, setEnabled] = useState<boolean | null | undefined>(undefined);
-  // F32.3.5: premios y canje se encienden por separado en el servidor (undefined = la API no lo informa).
-  const [flags, setFlags] = useState<{ rewards?: boolean; redeem?: boolean }>({});
+  const [card, setCard] = useState<{ required: number; reward: string; rewards?: boolean; redeem?: boolean } | null>(null);
+  const [config, setConfig] = useState<LoyaltyConfig | null | undefined>(undefined);
+  const [draft, setDraft] = useState<LoyaltyConfig | null>(null);
+  const [packages, setPackages] = useState<PackageDraft[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const loadConfig = useCallback(async () => {
+    try {
+      const c = isAdmin ? await getLoyaltyConfig() : null;
+      setConfig(c);
+      setDraft(c);
+    } catch (e) {
+      setConfig(null);
+      toast.error(errorText(e, 'No pudimos cargar la configuración del premio.'));
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
     void getMyPackageStamps(1).then(
       (b) => {
         setEnabled(b ? b.enabled : null);
-        if (b) setFlags({ rewards: b.rewardsEnabled, redeem: b.redeemEnabled });
+        if (b) setCard({ required: b.required, reward: b.rewardName, rewards: b.rewardsEnabled, redeem: b.redeemEnabled });
       },
       () => setEnabled(null),
     );
-  }, []);
+    void loadConfig();
+    if (isAdmin) void listPackages().then((l) => setPackages(l.filter((p) => p.active && p.id)), () => setPackages([]));
+  }, [loadConfig, isAdmin]);
+
+  async function save() {
+    if (!draft) return;
+    if (!Number.isInteger(draft.required) || draft.required < 1) return toast.error('Los sellos para el premio deben ser un número entero mayor a 0.');
+    if (draft.rewardsEnabled && !draft.rewardPackageId) return toast.error('Elige el paquete que se regala antes de activar los premios.');
+    setSaving(true);
+    try {
+      const saved = await saveLoyaltyConfig(draft);
+      setConfig(saved);
+      setDraft(saved);
+      toast.success('Premio actualizado. Aplica a los premios nuevos; los ya generados conservan el suyo.');
+    } catch (e) {
+      toast.error(errorText(e, 'No pudimos guardar la configuración del premio.'));
+      if (e instanceof ApiError && e.status === 409) await loadConfig();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (enabled === undefined || config === undefined) return null;
   const onOff = (v: boolean | undefined) => (v === undefined ? 'sin dato' : v ? 'activos' : 'pausados');
-  if (enabled === undefined) return null;
+  const dirty = Boolean(config && draft) && JSON.stringify(config) !== JSON.stringify(draft);
+  const previewRequired = draft?.required && draft.required > 0 ? Math.min(draft.required, 30) : (card?.required ?? STAMPS_FOR_REWARD);
+  const previewReward = draft ? rewardLabel(packages.find((p) => p.id === draft.rewardPackageId)?.name ?? draft.rewardPackageName) : (card?.reward ?? REWARD_NAME);
+
   return (
     <Section title="Tarjeta de fidelidad">
       {enabled === null ? (
@@ -662,20 +707,54 @@ function LoyaltyProgramSection() {
           <strong>Tarjeta de fidelidad: pendiente.</strong> La API publicada todavía no tiene la tarjeta por paquetes (F32.3.4).
         </p>
       ) : (
-        <>
-          <p className={shared.muted}>
-            <strong>Estado: {enabled ? 'activa' : 'apagada (lanzamiento pendiente)'}.</strong> Cada paquete pagado suma un sello a quien lo usa (también a los menores),
-            y cada sello vence a los 6 meses. Al juntar {STAMPS_FOR_REWARD}: <strong>{REWARD_NAME}</strong>.
-          </p>
-          <p className={shared.muted}>
-            <strong>Premios: {onOff(flags.rewards)} · Canje: {onOff(flags.redeem)}.</strong> Con premios activos, al juntar los sellos se genera el premio; con el canje activo, el cliente lo cambia por una reserva gratis desde su perfil (o Recepción desde la ficha del cliente).
-          </p>
-          <p className={shared.muted}>
-            El programa, el paquete que se regala y estos interruptores se configuran en el servidor (los cambia Kevin). Las tarjetas de cada cliente se ven en Clientes → ficha.
-          </p>
-        </>
+        <p className={shared.muted}>
+          <strong>Estado: {enabled ? 'activa' : 'apagada (lanzamiento pendiente)'}.</strong> Cada paquete pagado suma un sello a quien lo usa (también a los menores),
+          y cada sello vence a los 6 meses.
+        </p>
       )}
-      <LoyaltyCard unit="paquetes" required={STAMPS_FOR_REWARD} stamps={4} reward={REWARD_NAME} badge="Vista previa · ejemplo" />
+
+      {draft ? (
+        <div className={shared.stack}>
+          <div className={shared.grid2}>
+            <TextField
+              label="Sellos para el premio"
+              hint="Cuántos paquetes pagados hay que juntar."
+              inputMode="numeric"
+              value={String(draft.required || '')}
+              onChange={(e) => setDraft({ ...draft, required: Number(e.target.value.replace(/\D/g, '')) || 0 })}
+            />
+            <SelectField
+              label="Paquete que se regala"
+              value={draft.rewardPackageId ?? ''}
+              onChange={(e) => setDraft({ ...draft, rewardPackageId: e.target.value || null })}
+              options={[
+                { value: '', label: 'Sin definir' },
+                ...packages.map((p) => ({ value: p.id!, label: p.name })),
+                ...(draft.rewardPackageId && !packages.some((p) => p.id === draft.rewardPackageId)
+                  ? [{ value: draft.rewardPackageId, label: `${draft.rewardPackageName ?? 'Paquete'} (inactivo)` }]
+                  : []),
+              ]}
+            />
+          </div>
+          <Switch label="Generar premios al juntar los sellos" showLabel checked={draft.rewardsEnabled} onChange={(v) => setDraft({ ...draft, rewardsEnabled: v })} />
+          <Switch label="Permitir canjear premios por una reserva gratis" showLabel checked={draft.redeemEnabled} onChange={(v) => setDraft({ ...draft, redeemEnabled: v })} />
+          <p className={shared.muted}>Los cambios aplican a los premios nuevos: los ya generados conservan su paquete y sus sellos. Pausar el canje también pausa los premios ya generados.</p>
+          <div>
+            <Button loading={saving} disabled={!dirty} onClick={() => void save()}>
+              Guardar premio
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className={shared.muted}>
+          <strong>
+            Premios: {onOff(card?.rewards)} · Canje: {onOff(card?.redeem)}.
+          </strong>{' '}
+          {isAdmin ? 'La configuración del premio todavía no está publicada en la API (F35): por ahora la cambia Kevin en el servidor.' : 'Solo un Administrador cambia el premio.'}
+        </p>
+      )}
+      <p className={shared.muted}>Las tarjetas de cada cliente se ven en Clientes → ficha.</p>
+      <LoyaltyCard unit="paquetes" required={previewRequired} stamps={Math.min(4, previewRequired)} reward={previewReward} badge="Vista previa · ejemplo" />
     </Section>
   );
 }
