@@ -47,13 +47,21 @@ type AdminDocDto = { documento: DocDto; referenciaAprobacionCliente: string | nu
 const toAdminDoc = (d: AdminDocDto): AdminWaiverDoc => ({ ...toDoc(d.documento), approvalRef: d.referenciaAprobacionCliente, createdUtc: d.creadoEnUtc, createdBy: d.creadoPorId });
 
 /** F38: un documento activo por tipo (`doc` = selección común heredada). */
-export type ActiveDoc = { version: string; doc: WaiverDoc | null; adults: WaiverDoc | null; minors: WaiverDoc | null };
-type ActiveDto = { version: string; documento: DocDto | null; adultos?: DocDto | null; menores?: DocDto | null };
+export type ActiveDoc = {
+  version: string;
+  doc: WaiverDoc | null;
+  adults: WaiverDoc | null;
+  minors: WaiverDoc | null;
+  /** F41: false = los adultos no firman (decisión del cliente, valor por defecto del servidor). */
+  adultsRequired: boolean;
+};
+type ActiveDto = { version: string; documento: DocDto | null; adultos?: DocDto | null; menores?: DocDto | null; adultosRequierenResponsiva?: boolean };
 const toActive = (r: ActiveDto): ActiveDoc => ({
   version: r.version,
   doc: r.documento ? toDoc(r.documento) : null,
   adults: r.adultos ? toDoc(r.adultos) : null,
   minors: r.menores ? toDoc(r.menores) : null,
+  adultsRequired: r.adultosRequierenResponsiva === true,
 });
 
 export async function getActiveWaiver(): Promise<ActiveDoc> {
@@ -99,13 +107,15 @@ export async function setActiveWaiver(version: string, audience: 'Adultos' | 'Me
 
 /* ---------- Estado por reserva ---------- */
 
-export type WaiverState = 'Pendiente' | 'Firmada' | 'Revisada' | 'Rechazada' | 'DatosCambiados';
+/** F41: `NoRequiere` = adulto exento (decisión del cliente). */
+export type WaiverState = 'Pendiente' | 'Firmada' | 'Revisada' | 'Rechazada' | 'DatosCambiados' | 'NoRequiere';
 export const WAIVER_LABEL: Record<WaiverState, string> = {
   Pendiente: 'Falta firmar',
   Firmada: 'Firmada · por revisar',
   Revisada: 'Aprobada',
   Rechazada: 'Rechazada · firmar de nuevo',
   DatosCambiados: 'Datos cambiaron · firmar de nuevo',
+  NoRequiere: 'No requiere',
 };
 export const WAIVER_TONE: Record<WaiverState, 'success' | 'warning' | 'danger' | 'neutral' | 'info'> = {
   Pendiente: 'warning',
@@ -113,8 +123,9 @@ export const WAIVER_TONE: Record<WaiverState, 'success' | 'warning' | 'danger' |
   Revisada: 'success',
   Rechazada: 'danger',
   DatosCambiados: 'danger',
+  NoRequiere: 'neutral',
 };
-const STATES: WaiverState[] = ['Pendiente', 'Firmada', 'Revisada', 'Rechazada', 'DatosCambiados'];
+const STATES: WaiverState[] = ['Pendiente', 'Firmada', 'Revisada', 'Rechazada', 'DatosCambiados', 'NoRequiere'];
 
 /** F38: campo que el firmante debe llenar (clave con punto = objeto anidado, p. ej. `contactoEmergencia.nombre`). */
 export type WaiverField = { key: string; label: string; required: boolean; maxLength: number };
@@ -353,4 +364,5 @@ export function strokesProblem(strokes: Stroke[]): string | null {
  * Un participante se trata como adulto si su documento es de adultos, o si no tiene documento y sí hay carta de menores
  * activa (entonces la falta de documento es por ser mayor de edad). Pendiente F41 en la API para que no bloquee su llegada.
  */
-export const isAdultParticipant = (p: WaiverParticipant, minorsActive: boolean) => p.doc?.audience === 'Adultos' || (!p.doc && minorsActive);
+export const isAdultParticipant = (p: WaiverParticipant, minorsActive: boolean) =>
+  p.state === 'NoRequiere' || p.doc?.audience === 'Adultos' || (!p.doc && minorsActive);

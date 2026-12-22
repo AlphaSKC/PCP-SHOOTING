@@ -43,6 +43,10 @@ export type AdminReservationDetail = AdminReservation & {
   participants: { laneId: string; lane: number; name: string; birth: string; tutorName: string | null; tutorBirth: string | null; number: string | null; quantity: number; unitPrice: number | null; subtotal: number | null; cartaq: boolean; participantId: string | null; personId: string | null; extras: { name: string; price: number; quantity: number; atClub: boolean }[] }[];
   /** F32.3.2: versión para asignar beneficiarios. */
   beneficiariesVersion: string | null;
+  /** F40: quién aceptó el reglamento, cuándo y qué enlace se le mostró (null = sin registro: reservas anteriores y canjes). */
+  rulesAcceptedBy: string | null;
+  rulesAcceptedUtc: string | null;
+  rulesUrl: string | null;
 };
 
 type ApiSummary = {
@@ -71,6 +75,9 @@ type ApiDetail = Omit<ApiSummary, 'cantidadParticipantes'> & {
   creadoEnUtc: string;
   participantes: { lineaId: string; numeroLinea: number; nombre: string; nacimiento: string; tutorNombre: string | null; tutorNacimiento: string | null; numeroCliente?: string | null; cantidadPaquetes?: number; precioUnitario?: number | null; subtotal?: number | null; aplicaTarifaCartaq?: boolean | null; participanteId?: string | null; clientePersonaId?: string | null; extras?: { extraId: string; nombre: string; precio: number; cantidad?: number; enClub?: boolean }[] | null }[];
   versionBeneficiarios?: string;
+  reglamentoAceptadoPorId?: string | null;
+  reglamentoAceptadoEnUtc?: string | null;
+  reglamentoUrl?: string | null;
 };
 
 const toSummary = (r: ApiSummary): AdminReservation => ({
@@ -111,6 +118,9 @@ export async function getReservationDetail(id: string): Promise<AdminReservation
     payDeadlineUtc: r.vencePagoEnUtc,
     createdUtc: r.creadoEnUtc,
     beneficiariesVersion: r.versionBeneficiarios ?? null,
+    rulesAcceptedBy: r.reglamentoAceptadoPorId ?? null,
+    rulesAcceptedUtc: r.reglamentoAceptadoEnUtc ?? null,
+    rulesUrl: r.reglamentoUrl ?? null,
     participants: r.participantes
       .map((p) => ({ laneId: p.lineaId, lane: p.numeroLinea, name: p.nombre, birth: p.nacimiento, tutorName: p.tutorNombre, tutorBirth: p.tutorNacimiento, number: p.numeroCliente ?? null, quantity: p.cantidadPaquetes ?? 1, unitPrice: p.precioUnitario ?? null, subtotal: p.subtotal ?? null, cartaq: p.aplicaTarifaCartaq === true, participantId: p.participanteId ?? null, personId: p.clientePersonaId ?? null, extras: (p.extras ?? []).map((x) => ({ name: x.nombre, price: x.precio, quantity: x.cantidad ?? 1, atClub: Boolean(x.enClub) })) }))
       .sort((a, b) => a.lane - b.lane),
@@ -135,9 +145,12 @@ export function createCounterReservation(input: {
   date: string;
   time: string;
   participants: Participant[];
+  /** F40: el personal confirma que el cliente conoce y acepta el reglamento (sin esto la API responde 400). */
+  acceptedRules: boolean;
 }) {
   return apiPost<{ id: string; vencePagoEnUtc: string; total: number; estado: ReservationState }>('/api/reservas/mostrador', {
     idOperacion: input.operationId,
+    aceptaReglamento: input.acceptedRules,
     clienteId: input.clientId,
     paqueteId: input.packageId,
     fecha: input.date,
