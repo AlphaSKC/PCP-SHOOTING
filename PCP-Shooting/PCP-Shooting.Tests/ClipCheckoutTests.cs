@@ -121,6 +121,77 @@ public sealed class ClipCheckoutTests
         Assert.Equal(0, app.Leer(db => db.IntentosPagoClip.Count()));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SandboxAisladoConPlantillaYReintentoSeguro(bool cambiarDestino)
+    {
+        using var app = App();
+        var reserva = app.Reserva(false);
+        var config = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CorreoReservaOptions>>().Value;
+        config.ModoPruebas = config.Habilitado = true;
+        config.ApiKey = "simulada";
+        config.SitioUrl = "https://pcp-shooting.vercel.app";
+        config.DestinatarioPruebas = "pruebas@example.test";
+        config.RemitentePruebas = "onboarding@resend.dev";
+        app.Leer(db =>
+        {
+            db.ReservasWeb.Single().NombrePaquete = "Básico <script> & VIP";
+            return db.SaveChanges();
+        });
+        var intento = Guid.NewGuid();
+        var remoto = Guid.NewGuid();
+        app.Handler.Responder = _ => Respuesta(remoto, intento, true);
+        using var cliente = app.Cliente("cliente");
+        var ruta = $"/api/reservas/{reserva}/checkout/clip";
+        (await cliente.PostAsJsonAsync(ruta, Datos(intento))).EnsureSuccessStatusCode();
+        Assert.True(app.Leer(db => db.Set<CorreoReservaPagada>().Single().EsPrueba));
+        var mensajes = new List<string>();
+        app.Handler.Responder = request =>
+        {
+            Assert.Equal("https://api.resend.com/emails", request.RequestUri!.AbsoluteUri);
+            mensajes.Add(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            return mensajes.Count == 1 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : MercadoPagoApiTests.AppPago.Json(new { id = Guid.NewGuid() });
+        };
+        async Task Ciclo()
+        {
+            using var scope = app.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<CorreoReservaService>().EjecutarCicloAsync(default);
+        }
+        config.ModoPruebas = false;
+        await Ciclo();
+        config.ModoPruebas = true;
+        var destino = config.DestinatarioPruebas;
+        config.DestinatarioPruebas = "";
+        await Ciclo();
+        Assert.Empty(mensajes);
+        config.DestinatarioPruebas = destino;
+        await Ciclo();
+        using var json = JsonDocument.Parse(Assert.Single(mensajes));
+        var cuerpo = json.RootElement;
+        Assert.Equal(destino, Assert.Single(cuerpo.GetProperty("to").EnumerateArray()).GetString());
+        Assert.Equal("onboarding@resend.dev", cuerpo.GetProperty("from").GetString());
+        Assert.StartsWith("[PRUEBA]", cuerpo.GetProperty("subject").GetString());
+        Assert.Contains("Sin cobro real", cuerpo.GetProperty("text").GetString());
+        var html = cuerpo.GetProperty("html").GetString();
+        Assert.Contains("&lt;script&gt; &amp; VIP", html);
+        Assert.Contains("Participantes: 1", html);
+        Assert.Contains($"{config.SitioUrl}/reservar/confirmacion/{reserva:D}", html);
+        Assert.DoesNotContain("cliente@example.test", mensajes[0]);
+        app.Leer(db =>
+        {
+            db.Set<CorreoReservaPagada>().Single().ProximoIntentoEnUtc = DateTime.UtcNow.AddMinutes(-1);
+            return db.SaveChanges();
+        });
+        if (cambiarDestino) config.DestinatarioPruebas = "nuevo@example.test";
+        await Ciclo();
+        Assert.Equal(cambiarDestino ? 1 : 2, mensajes.Count);
+        if (!cambiarDestino) Assert.Equal(mensajes[0], mensajes[1]);
+        Assert.Equal(cambiarDestino ? ResultadoCorreoReserva.SinDestinatario : ResultadoCorreoReserva.Aceptado,
+            app.Leer(db => db.Set<CorreoReservaPagada>().Single().Resultado));
+    }
+
     private static MercadoPagoApiTests.AppPago App() => new(s => s.Configure<ClipSandboxOptions>(o => {
         o.Enabled = true; o.CheckoutEnabled = true; o.ApiKey = "test_public"; o.SecretKey = "private-test";
     }));

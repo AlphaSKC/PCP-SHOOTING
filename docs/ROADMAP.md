@@ -2,7 +2,9 @@
 
 Última actualización: **22 de diciembre de 2026**.
 
-**F39 · Backend implementado.** Pasaron 800 pruebas locales y una de carta en PostgreSQL. Se excluyó concurrencia. [Carta por secciones](ALIMENTOS.md) y [validación de edad](ORDENES-ALIMENTOS.md) en ambas rutas de compra digital. Migración `20261222184424_F39CartaAlimentos` probada en ambos sentidos en un esquema aislado de PostgreSQL. Pendientes aplicar la migración en el entorno compartido, publicar, validar con Thiago y marcar los productos +18 antes de ofrecerlos.
+**B05.1 · Clip Sandbox y plantilla HTML implementados.** [Contrato](CORREO-RESERVA-PAGADA.md) y [guía de producción](CONFIGURACION-PRODUCCION.md). Pasaron 802 pruebas locales sin concurrencia y una prueba de migración PostgreSQL. Checkout y reintentos simulados. Resend aceptó una muestra HTML con datos ficticios. Pendientes aplicar `20261222185923_B051CorreoClipSandbox`, publicar, configurar Azure y validar una reserva Sandbox de Vercel hasta Outlook con el titular autenticado. Producción requiere dominio verificado y credenciales definitivas.
+
+**F39 · Backend implementado.** Pasaron 800 pruebas locales y una de carta en PostgreSQL. Se excluyó concurrencia. [Carta por secciones](ALIMENTOS.md) y [validación de edad](ORDENES-ALIMENTOS.md) en ambas rutas de compra digital. Migración `20261222184424_F39CartaAlimentos` probada en ambos sentidos en un esquema aislado de PostgreSQL. Kevin confirmó que aplicó la migración. Pendientes publicar, validar con Thiago y marcar los productos +18 antes de ofrecerlos.
 
 **F37 · Backend implementado.** Los [paquetes exclusivos](PAQUETES.md) admiten canje personal y asistido sin venta ni apartado. La [configuración y las tarjetas](PREMIOS-PAQUETES.md) incluyen `textoPremio`. Pasaron 796 pruebas locales y la prueba de premios con PostgreSQL en esquema aislado, incluida la migración de ida y vuelta. Sin pruebas de concurrencia. EF sin cambios pendientes de modelo. Pendientes aplicar `20261220023319_F37PaquetesSoloPremio`, publicar e integrar con Thiago.
 

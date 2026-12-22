@@ -1271,6 +1271,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime>("CreadoEnUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("EsPrueba")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Intentos")
                         .HasColumnType("integer");
 

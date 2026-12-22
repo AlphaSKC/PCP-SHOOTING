@@ -1,5 +1,9 @@
 # Clip · Checkout de reservas y pedidos · 8 dic 2026
 
+## B05.1 · Avisos de prueba
+
+El checkout de reservas conserva su contrato. Una aprobación Sandbox verificada puede generar un [correo de prueba](CORREO-RESERVA-PAGADA.md) al buzón configurado por el servidor. La respuesta de pago no acredita entrega del correo. El enlace requiere la sesión del titular. [Configuración por entorno](CONFIGURACION-PRODUCCION.md).
+
 ## Estado y alcance
 
 Kevin confirmó tokenización, un pago manual de $100 MXN tras 3DS y después **una reserva pagada desde el flujo integrado Sandbox**. La nueva revisión simplifica la experiencia: formulario automático y un botón Pagar; consulta automática del resultado sin botón de diagnóstico. Preparada selección explícita Sandbox/Production, sin activar ni realizar cobros reales. **Pendiente publicar esta revisión de interfaz y validar también un pedido integrado. Producción no ha sido validada con dinero real.**
