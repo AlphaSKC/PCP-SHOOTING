@@ -28,6 +28,7 @@ public sealed class CorreoReservaTests
             s.AddSingleton<ISupabaseUsuariosPersistence>(cuentas);
             s.Configure<CorreoReservaOptions>(c =>
             {
+                c.Habilitado = c.ModoPruebas = false;
                 c.ApiKey = "clave-de-prueba";
                 c.SitioUrl = "https://club.example.test";
             });
@@ -64,12 +65,19 @@ public sealed class CorreoReservaTests
         await Ciclo();
         Assert.Empty(solicitudes);
         configuracion.SitioUrl = "https://club.example.test";
+        configuracion.ModoPruebas = true;
+        configuracion.DestinatarioPruebas = "pruebas@example.test";
+        await Ciclo();
+        Assert.Empty(solicitudes);
+        configuracion.ModoPruebas = false;
         await Ciclo();
         Assert.Single(solicitudes);
         Assert.Null(app.Leer(db => db.Set<CorreoReservaPagada>().Single().Resultado));
         using var json = JsonDocument.Parse(solicitudes[0].Cuerpo);
         Assert.Equal("cliente@example.test", json.RootElement.GetProperty("to")[0].GetString());
         Assert.Contains($"https://club.example.test/reservar/confirmacion/{id:D}", json.RootElement.GetProperty("text").GetString());
+        Assert.DoesNotContain("[PRUEBA]", json.RootElement.GetProperty("subject").GetString());
+        Assert.Contains("Ver mi reservación", json.RootElement.GetProperty("html").GetString());
         Assert.Contains("13:30", json.RootElement.GetProperty("text").GetString());
         await Ciclo();
         Assert.Single(solicitudes);

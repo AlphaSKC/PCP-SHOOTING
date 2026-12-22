@@ -1,3 +1,4 @@
+import { MINOR_WAIVER_MARKDOWN, MINOR_WAIVER_TITLE } from './textos';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, FormAlert, ListPager, StatusBadge, Switch, TextField } from '@/components/ui';
 import { IconEye, IconPlus } from '@/components/icons/icons';
@@ -35,6 +36,8 @@ export function AdminWaiverDocs() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<AdminWaiverDoc | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Cambia al cargar una plantilla para que el editor muestre el texto nuevo.
+  const [editorKey, setEditorKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const op = useRef<{ sig: string; id: string } | null>(null);
@@ -243,7 +246,22 @@ export function AdminWaiverDocs() {
             {msg && <FormAlert>{msg}</FormAlert>}
             <TextField label="Código de la versión" hint="Único. Ej. demo-1, oficial-2027-01." maxLength={80} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />
             <TextField label="Título" maxLength={200} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            <RichTextEditor label="Texto de la carta" hint="Es lo que el cliente lee antes de firmar." minHeight={260} maxLength={60000} value={draft.markdown} onChange={(markdown) => setDraft({ ...draft, markdown })} />
+            <div className={shared.stack}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setDraft({ ...draft, code: draft.code || 'menores-oficial-1', title: MINOR_WAIVER_TITLE, markdown: MINOR_WAIVER_MARKDOWN });
+                  setEditorKey((k) => k + 1);
+                }}
+              >
+                Cargar texto del cliente (menores de edad)
+              </Button>
+              <p className={shared.muted}>
+                Texto entregado por el club el 21 dic. Es solo para menores: mientras la API tenga un único documento activo para todos (F38 pendiente), activarlo
+                haría que los adultos también firmen la carta de menores.
+              </p>
+            </div>
+            <RichTextEditor key={editorKey} label="Texto de la carta" hint="Es lo que el cliente lee antes de firmar." minHeight={260} maxLength={60000} value={draft.markdown} onChange={(markdown) => setDraft({ ...draft, markdown })} />
             <Switch label="Texto oficial aprobado por el cliente" showLabel checked={draft.official} onChange={(official) => setDraft({ ...draft, official })} />
             {draft.official ? (
               <TextField

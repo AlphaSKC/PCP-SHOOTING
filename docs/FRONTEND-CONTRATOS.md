@@ -1,5 +1,13 @@
 # Ampliaciones para frontend
 
+## E01–E04 · Correos
+
+[Guía para Thiago](PLANTILLAS-CORREO.md) con archivos, asuntos, variables, botones y pruebas de aceptación. E01–E03 usan la sintaxis de Supabase. E04 se integra en el backend de reservas.
+
+## F39 · Carta de alimentos
+
+[Gestión y carta pública](ALIMENTOS.md) incluyen `seccion`, `ordenCarta` y `soloMayores`. Mostrar el motivo del 409 de [pedidos](ORDENES-ALIMENTOS.md) cuando falte la fecha de nacimiento o no se cumpla la edad mínima. En mostrador, indicar al personal que compruebe la identificación.
+
 ## B07 · Liberar apartado
 
 Usar POST `/api/apartados/{id}/liberar` o POST `/api/reservas/{id}/liberar` antes de iniciar el checkout. La respuesta e historial permiten identificar una liberación por `liberadoEnUtc`. [Contrato](LIBERACION-APARTADOS.md).
@@ -24,9 +32,13 @@ El detalle administrativo de reserva incluye `participanteId`. Recepción usa es
 
 Al confirmar beneficiarios, usar `total` y `version` devueltos por el PUT. Cada elemento de `asignaciones` trae `precioUnitario`, `subtotal` y `aplicaTarifaCartaq`. Los detalles web y administrativo devuelven el mismo desglose en `participantes`, junto con `total` y `versionBeneficiarios`. Mostrar el total guardado y bloquear el inicio de checkout hasta que el comprador confirme el importe actualizado. Enviar `importeEsperado` y `versionReserva` al checkout de Clip. Ante un 409 de cotización, recargar el detalle antes de intentar pagar. [Contrato de cantidades, cotización y compatibilidad](UNIDADES-PAQUETES.md#tarifa-cartaq-por-beneficiario).
 
+## F38 · Responsivas por participante
+
+[Contrato y ejemplo de firma](RESPONSIVAS-BASE.md). Thiago debe enviar `aplicaA` y `lugar` al crear la versión. La plantilla del PDF corresponde únicamente a `Menores`. Configurar cada tipo por separado, leer `participantes[].documento` y construir `datos` con `camposRequeridos`. Mostrar los datos privados en el detalle de revisión. No habilitar llegada si falta una carta oficial o su revisión.
+
 ## R06.3 · base de responsivas · 15 dic 2026
 
-[Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. Cliente debe entregar texto oficial y conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.
+[Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. Pendiente definir el documento de adultos y la conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.
 
 ## Eventos V1 · inscripciones y pagos · 15 dic 2026
 

@@ -24,6 +24,8 @@ type ApiPackage = {
   precioPorPersona: number | null;
   precioSocioCartaq: number | null;
   activo: boolean;
+  /** F37: paquete exclusivo para premios (no se vende ni aparece al reservar). */
+  soloPremio?: boolean;
   visibleEnCatalogo: boolean;
   actualizadoEnUtc: string;
   version: string;
@@ -43,6 +45,8 @@ export type PackageDraft = {
   price: string;
   memberPrice: string;
   active: boolean;
+  /** F37: solo para premios de fidelidad (sin precio; no se vende). */
+  rewardOnly: boolean;
   visible: boolean;
   updatedAt: string | null;
   consumables: PackageConsumable[];
@@ -63,6 +67,7 @@ const toDraft = (p: ApiPackage): PackageDraft => ({
   price: priceText(p.precioPorPersona),
   memberPrice: priceText(p.precioSocioCartaq),
   active: p.activo,
+  rewardOnly: Boolean(p.soloPremio),
   visible: p.visibleEnCatalogo,
   updatedAt: p.actualizadoEnUtc,
   consumables: p.consumibles.map((c) => ({ productId: c.productoId, name: c.nombre, perPerson: String(c.cantidadPorPersona), active: c.activo })),
@@ -79,6 +84,7 @@ export const emptyPackage = (): PackageDraft => ({
   price: '',
   memberPrice: '',
   active: false,
+  rewardOnly: false,
   visible: false,
   updatedAt: null,
   consumables: [],
@@ -131,11 +137,11 @@ export function validatePackage(d: PackageDraft): string | null {
   const price = parsePrice(d.price);
   const member = parsePrice(d.memberPrice);
   if (price === undefined || member === undefined) return 'Los precios deben ser números con hasta 2 decimales.';
-  if (d.active) {
+  if (d.active && !d.rewardOnly) {
     if (!price) return 'Para activar el paquete, el precio por persona debe ser mayor a 0.';
     if (member === 0) return 'El precio CARTAQ debe ser mayor a 0 o quedar vacío.';
-    if (d.consumables.some((c) => !c.active)) return 'Para activar el paquete, todos sus consumibles deben estar activos.';
   }
+  if (d.active && d.consumables.some((c) => !c.active)) return 'Para activar el paquete, todos sus consumibles deben estar activos.';
   const ids = d.consumables.map((c) => c.productId);
   if (new Set(ids).size !== ids.length) return 'Cada consumible solo puede aparecer una vez.';
   for (const c of d.consumables) {
@@ -152,9 +158,11 @@ export async function savePackage(d: PackageDraft): Promise<string> {
     descripcion: d.description.trim() || null,
     incluyeMarkdown: d.includes.trim(),
     requisitosMarkdown: d.requirements.trim() || null,
-    precioPorPersona: parsePrice(d.price) ?? null,
-    precioSocioCartaq: parsePrice(d.memberPrice) ?? null,
+    // F37: un paquete solo para premios va sin precios (la API guarda 0 y rechaza tarifa CARTAQ).
+    precioPorPersona: d.rewardOnly ? null : (parsePrice(d.price) ?? null),
+    precioSocioCartaq: d.rewardOnly ? null : (parsePrice(d.memberPrice) ?? null),
     activo: d.active,
+    soloPremio: d.rewardOnly,
     consumibles: d.consumables.map((c) => ({ productoId: c.productId, cantidadPorPersona: Number(c.perPerson) })),
   };
   if (d.id) {

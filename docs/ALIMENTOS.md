@@ -20,7 +20,7 @@ Filtros del listado:
 - `busqueda`: hasta 150 caracteres; busca en SKU, nombre y descripción sin distinguir mayúsculas.
 - `precioMinimo` y `precioMaximo`: inclusivos, opcionales, no negativos; mínimo no puede superar máximo.
 
-No se permite seleccionar otra categoría ni incluir ocultos a través de este contrato. Orden por nombre, SKU y UUID ascendentes. Respuesta `{ elementos, total, pagina, tamanoPagina }`; total corresponde a todos los resultados filtrados. Carta vacía y página fuera del conjunto devuelven 200 con lista vacía. Los filtros inválidos devuelven 400.
+No se permite seleccionar otra categoría ni incluir ocultos a través de este contrato. Orden por `ordenCarta` ascendente (null al final), después nombre, SKU y UUID ascendentes. El orden se aplica antes de paginar. Respuesta `{ elementos, total, pagina, tamanoPagina }`; total corresponde a todos los resultados filtrados. Carta vacía y página fuera del conjunto devuelven 200 con lista vacía. Los filtros inválidos devuelven 400.
 
 Cada elemento y el detalle comparten esta forma (ejemplo ilustrativo):
 
@@ -29,6 +29,9 @@ Cada elemento y el detalle comparten esta forma (ejemplo ilustrativo):
   "id": "bc292a54-df06-4cd3-8d37-bf6733dcf253",
   "sku": "ALI-AGUA",
   "nombre": "Agua",
+  "seccion": "Bebidas",
+  "ordenCarta": 10,
+  "soloMayores": false,
   "descripcion": "Agua embotellada",
   "precio": 25.00,
   "imagenUrl": "https://example.com/agua.webp",
@@ -43,6 +46,20 @@ Precio procede del producto; el catálogo no aplica ni define tarifas nuevas. Im
 Las existencias se calculan desde los movimientos de inventario actuales; ausencia de movimientos equivale a cero. Agotado significa saldo menor o igual a cero. Consultar no aparta ni descuenta stock y no garantiza existencias al intentar una compra posterior. Las respuestas llevan `Cache-Control: no-store`; una pantalla abierta debe volver a consultar para reflejar cambios.
 
 El DTO público omite mínimos de inventario, auditoría, datos de empleados y configuración administrativa. El catálogo general `/api/productos?categoria=1&esVendible=true` sigue funcionando; `/api/alimentos` ofrece un contrato fijo de carta, y su detalle incluye precio/stock sin depender de una segunda consulta del listado.
+
+## F39 · Secciones y restricciones de edad
+
+Los campos siguientes se aceptan al crear y editar alimentos (`categoria=1`). Se devuelven en la gestión, el listado de la carta y su detalle por SKU.
+
+| Campo | Regla |
+|---|---|
+| `seccion` | Texto de hasta 60 caracteres. Se recortan los espacios exteriores. Vacío, omitido o null deja el producto sin sección. |
+| `ordenCarta` | Entero de 32 bits opcional. Omitir o enviar null deja el producto al final. |
+| `soloMayores` | Booleano. Por defecto false al crear. En la edición de un alimento, omitirlo o enviar null conserva la restricción. Enviar false explícitamente para retirarla. |
+
+Otras categorías rechazan con 400 una sección no vacía, un orden asignado o una restricción activa. Al cambiar de alimento a otra categoría, enviar null, null y false para limpiar los datos. El catálogo general conserva su orden habitual.
+
+Agrupar por sección respetando la primera aparición y mostrar «+18» cuando corresponda. Ver [reglas para pedidos digitales y mostrador](ORDENES-ALIMENTOS.md). Aplicar `20261222184424_F39CartaAlimentos` antes de publicar. El club captura los 16 productos del menú y marca las bebidas y promociones con alcohol. Los productos existentes comienzan sin sección ni orden y sin restricción.
 
 ## Gestión existente
 

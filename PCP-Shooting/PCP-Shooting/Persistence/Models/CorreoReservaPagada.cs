@@ -4,6 +4,7 @@ public enum ResultadoCorreoReserva { Aceptado, Vencido, SinDestinatario, Rechaza
 
 public sealed class CorreoReservaPagada
 {
+    public bool EsPrueba { get; set; }
     public Guid Id { get; set; }
     public ReservaWeb Reserva { get; set; } = null!;
     public DateTime CreadoEnUtc { get; set; }

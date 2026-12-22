@@ -386,3 +386,32 @@
     width: 100%;
   }
 }
+
+/* F39: secciones de la carta (Cervezas, Snacks, Barbacoa…). */
+.menuSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menuSection + .menuSection {
+  margin-top: 24px;
+}
+
+.sectionTitle {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--color-link);
+}
+
+.adultTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}

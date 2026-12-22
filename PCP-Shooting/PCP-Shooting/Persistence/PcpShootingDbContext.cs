@@ -130,6 +130,9 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.Entity<LoteImportacionProductos>().HasOne<PerfilUsuario>().WithMany().HasForeignKey(l=>l.ActorId);
         modelBuilder.Entity<LoteImportacionProductos>().HasIndex(l=>new{l.ActorId,l.CreadoEnUtc});
         modelBuilder.ApplyConfiguration(new OpcionProductoConfiguration());
+        modelBuilder.Entity<Producto>().Property(p => p.Seccion).HasMaxLength(60);
+        modelBuilder.Entity<Producto>().ToTable(t => t.HasCheckConstraint("CK_Producto_Carta",
+            "\"Categoria\" = 1 OR (\"Seccion\" IS NULL AND \"OrdenCarta\" IS NULL AND NOT \"SoloMayores\")"));
         modelBuilder.Entity<Producto>().Property(p=>p.NombreOpcion).HasMaxLength(40);
         modelBuilder.Entity<Producto>().Property(p=>p.VersionOpciones).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
         modelBuilder.Entity<Producto>().ToTable(t=>t.HasCheckConstraint("CK_Producto_Opciones","\"NombreOpcion\" IS NULL OR (NOT \"UsaTallas\" AND \"Categoria\" IN (0,2,3) AND length(trim(\"NombreOpcion\"))>0)"));

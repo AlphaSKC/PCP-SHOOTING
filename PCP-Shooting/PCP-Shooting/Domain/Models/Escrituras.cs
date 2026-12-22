@@ -14,6 +14,9 @@ public sealed class GuardarProducto
     public Guid? MarcaId { get; init; }
     [Url, StringLength(2048)] public string? ImagenUrl { get; init; }
     [StringLength(10000)] public string? NotasMarkdown { get; init; }
+    [StringLength(60)] public string? Seccion { get; init; }
+    public int? OrdenCarta { get; init; }
+    public bool? SoloMayores { get; init; }
     public bool EsVendible { get; init; }
     public bool? UsaTallas { get; init; }
     public decimal? Precio { get; init; }

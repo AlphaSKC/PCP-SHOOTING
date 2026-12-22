@@ -45,6 +45,8 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
                 var producto=await db.Productos.AsNoTracking().SingleOrDefaultAsync(p=>p.Id==partida.ProductoId,ct);
                 Exigir(producto is {Activo:true,EsVendible:true,Categoria:CategoriaProducto.Alimento,UsaTallas:false} &&
                     producto.Precio is >0 and <=9999999999.99m && decimal.Round(producto.Precio.Value,2)==producto.Precio,409,"Solo se pueden pedir alimentos disponibles con precio válido.");
+                if (!mostrador && producto!.SoloMayores)
+                    await EdadCarta.ValidarAsync(db, actor, ahora, ct);
                 Exigir(await Stock(partida.ProductoId,ct)>=partida.Cantidad,409,"Existencias insuficientes para solicitar uno de los alimentos.");
                 orden.Detalles.Add(new DetalleOrdenAlimentos {Id=Guid.NewGuid(),OrdenId=orden.Id,ProductoId=producto!.Id,
                     Sku=producto.Sku,Nombre=producto.Nombre,Cantidad=partida.Cantidad,CantidadApartada=partida.Cantidad,PrecioUnitario=producto.Precio!.Value});

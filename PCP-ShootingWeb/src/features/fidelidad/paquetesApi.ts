@@ -71,6 +71,8 @@ type BalanceDto = {
   sellosRequeridos?: number;
   paquetePremioId?: string | null;
   nombrePaquetePremio?: string | null;
+  /** F37: nombre del premio escrito por el club (si viene, se muestra tal cual). */
+  textoPremio?: string | null;
   totalObtenidos: number;
   vigentes: number;
   vencidos: number;
@@ -90,7 +92,7 @@ const toBalance = (d: BalanceDto): PackageStamps => ({
   rewardsEnabled: d.premiosHabilitados,
   redeemEnabled: d.canjesHabilitados,
   required: d.sellosRequeridos && d.sellosRequeridos > 0 ? d.sellosRequeridos : STAMPS_FOR_REWARD,
-  rewardName: rewardLabel(d.nombrePaquetePremio),
+  rewardName: d.textoPremio?.trim() || rewardLabel(d.nombrePaquetePremio),
   total: Number(d.totalObtenidos) || 0,
   valid: Number(d.vigentes) || 0,
   expired: Number(d.vencidos) || 0,
@@ -141,6 +143,8 @@ export type LoyaltyConfig = {
   required: number;
   rewardPackageId: string | null;
   rewardPackageName: string | null;
+  /** F37: nombre libre del premio (1–120); vacío = «<paquete> gratis». */
+  rewardText: string;
   rewardsEnabled: boolean;
   redeemEnabled: boolean;
   version: string;
@@ -149,6 +153,7 @@ type LoyaltyConfigDto = {
   sellosRequeridos: number;
   paquetePremioId: string | null;
   nombrePaquetePremio: string | null;
+  textoPremio?: string | null;
   premiosHabilitados: boolean;
   canjesHabilitados: boolean;
   version: string;
@@ -158,6 +163,7 @@ const toConfig = (d: LoyaltyConfigDto): LoyaltyConfig => ({
   required: d.sellosRequeridos,
   rewardPackageId: d.paquetePremioId,
   rewardPackageName: d.nombrePaquetePremio,
+  rewardText: d.textoPremio ?? '',
   rewardsEnabled: d.premiosHabilitados,
   redeemEnabled: d.canjesHabilitados,
   version: d.version,
@@ -179,6 +185,7 @@ export const saveLoyaltyConfig = async (c: LoyaltyConfig) =>
     await apiPut<LoyaltyConfigDto>(CONFIG_PATH, {
       sellosRequeridos: c.required,
       paquetePremioId: c.rewardPackageId,
+      textoPremio: c.rewardText.trim() || null,
       premiosHabilitados: c.rewardsEnabled,
       canjesHabilitados: c.redeemEnabled,
       version: c.version,

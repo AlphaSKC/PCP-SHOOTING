@@ -32,7 +32,8 @@ public sealed record EstadoPagoClip(Guid Id, Guid? PaymentId, decimal Importe, s
 /// <summary>Conserva un intento durable y su entorno antes del único POST al proveedor.</summary>
 public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesPersistence tx,
     IHttpClientFactory clients, IOptions<ClipSandboxOptions> options, ClipSandboxService clip,
-    IEscriturasService escrituras, TimeProvider reloj, ISellosPaquetesService? sellos = null, IContratacionCartaqService? cartaq = null, IInscripcionesEventosService? eventos=null)
+    IEscriturasService escrituras, TimeProvider reloj, ISellosPaquetesService? sellos = null, IContratacionCartaqService? cartaq = null, IInscripcionesEventosService? eventos=null,
+    IOptions<CorreoReservaOptions>? correo = null)
 {
     private void Habilitado()
     {
@@ -213,7 +214,13 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     var reserva = await db.ReservasWeb.SingleAsync(r => r.Id == actual.ReservaId, ct);
                     if (reserva.EstadoAsistencia != EstadoAsistenciaReserva.Pendiente) { actual.Estado = EstadoIntentoClip.Revision; return true; }
                     pago.Estado = EstadoPago.Confirmado; pago.ConfirmadoEnUtc ??= reloj.GetUtcNow().UtcDateTime;
-                    CorreoReservaService.Encolar(db, reserva, pago);
+                    if (actual.Entorno == EntornoClip.Sandbox && pago.EsPrueba)
+                    {
+                        if (correo?.Value is { Habilitado: true, ModoPruebas: true } pruebas && pruebas.ConfiguracionValida())
+                            CorreoReservaService.Encolar(db, reserva, pago, sandbox: true);
+                    }
+                    else if (actual.Entorno == EntornoClip.Production && !pago.EsPrueba)
+                        CorreoReservaService.Encolar(db, reserva, pago);
                     reserva.PagoConfirmadoEnUtc ??= pago.ConfirmadoEnUtc;
                     if (sellos is not null) await sellos.AcreditarPagoAsync(pago, ct);
                     actual.AplicadoEnUtc = pago.ConfirmadoEnUtc; actual.AutenticacionUrl = null;

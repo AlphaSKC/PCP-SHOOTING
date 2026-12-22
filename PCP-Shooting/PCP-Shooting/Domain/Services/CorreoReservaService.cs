@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Mail;
 using System.Text;
@@ -13,11 +12,16 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class CorreoReservaOptions
 {
+    public bool ModoPruebas { get; set; }
+    public string DestinatarioPruebas { get; set; } = "";
+    public string RemitentePruebas { get; set; } = "onboarding@resend.dev";
     public bool Habilitado { get; set; }
     public string ApiKey { get; set; } = "";
     public string SitioUrl { get; set; } = "";
 
-    public bool ConfiguracionValida() => !string.IsNullOrWhiteSpace(ApiKey) && !ApiKey.Any(char.IsWhiteSpace)
+    public bool ConfiguracionValida() => (!ModoPruebas ||
+            (RemitentePruebas == "onboarding@resend.dev" && CorreoReservaService.DireccionValida(DestinatarioPruebas)))
+        && !string.IsNullOrWhiteSpace(ApiKey) && !ApiKey.Any(char.IsWhiteSpace)
         && Uri.TryCreate(SitioUrl, UriKind.Absolute, out var sitio) && sitio.Scheme == Uri.UriSchemeHttps
         && !sitio.IsLoopback && sitio.HostNameType == UriHostNameType.Dns && sitio.Host.Contains('.')
         && sitio.AbsolutePath == "/" && sitio.Query.Length == 0 && sitio.Fragment.Length == 0 && sitio.UserInfo.Length == 0;
@@ -28,15 +32,14 @@ public sealed class CorreoReservaService(PcpShootingDbContext db, ISupabaseUsuar
 {
     private static readonly Uri Resend = new("https://api.resend.com/emails");
     private static readonly TimeSpan VigenciaAviso = TimeSpan.FromHours(23);
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-MX");
 
-    internal static void Encolar(PcpShootingDbContext db, ReservaWeb reserva, PagoReserva pago)
+    internal static void Encolar(PcpShootingDbContext db, ReservaWeb reserva, PagoReserva pago, bool sandbox = false)
     {
-        if (pago.EsPrueba || reserva.EsCanjePremio || reserva.PagoConfirmadoEnUtc.HasValue
+        if (pago.EsPrueba != sandbox || (sandbox && !pago.EsClip) || reserva.EsCanjePremio || reserva.PagoConfirmadoEnUtc.HasValue
             || pago.Estado != EstadoPago.Confirmado || pago.ConfirmadoEnUtc is not DateTime confirmado) return;
         db.Add(new CorreoReservaPagada
         {
-            Id = reserva.Id, Version = Guid.NewGuid(),
+            Id = reserva.Id, EsPrueba = sandbox, Version = Guid.NewGuid(),
             CreadoEnUtc = confirmado, ProximoIntentoEnUtc = confirmado
         });
     }
@@ -47,7 +50,8 @@ public sealed class CorreoReservaService(PcpShootingDbContext db, ISupabaseUsuar
         if (!config.Habilitado || !config.ConfiguracionValida()) return;
         var ahora = reloj.GetUtcNow().UtcDateTime;
         var ids = await db.Set<CorreoReservaPagada>().AsNoTracking()
-            .Where(c => c.Resultado == null && c.ProximoIntentoEnUtc <= ahora)
+            .Where(c => c.Resultado == null && c.ProximoIntentoEnUtc <= ahora &&
+                (c.EsPrueba == config.ModoPruebas || c.CreadoEnUtc <= ahora - VigenciaAviso))
             .OrderBy(c => c.ProximoIntentoEnUtc).ThenBy(c => c.Id).Take(10)
             .Select(c => c.Id).ToArrayAsync(ct);
         foreach (var id in ids)
@@ -63,7 +67,7 @@ public sealed class CorreoReservaService(PcpShootingDbContext db, ISupabaseUsuar
     private async Task ProcesarAsync(Guid id, CorreoReservaOptions config, CancellationToken ct)
     {
         var ahora = reloj.GetUtcNow().UtcDateTime;
-        var correo = await db.Set<CorreoReservaPagada>().Include(c => c.Reserva)
+        var correo = await db.Set<CorreoReservaPagada>().Include(c => c.Reserva).ThenInclude(r => r.Participantes)
             .SingleOrDefaultAsync(c => c.Id == id && c.Resultado == null && c.ProximoIntentoEnUtc <= ahora, ct);
         if (correo is null) return;
         if (ahora >= correo.CreadoEnUtc + VigenciaAviso)
@@ -71,28 +75,31 @@ public sealed class CorreoReservaService(PcpShootingDbContext db, ISupabaseUsuar
             await CerrarAsync(correo, ResultadoCorreoReserva.Vencido, ct);
             return;
         }
-        var para = await cuentas.ConsultarCorreoAsync(correo.Reserva.UsuarioId, ct);
-        if (!DireccionValida(para) || await cuentas.BuscarCuentaConfirmadaAsync(para!, ct) != correo.Reserva.UsuarioId)
+        if (correo.EsPrueba != config.ModoPruebas) return;
+        var para = correo.EsPrueba ? config.DestinatarioPruebas : await cuentas.ConsultarCorreoAsync(correo.Reserva.UsuarioId, ct);
+        if (!DireccionValida(para) || (!correo.EsPrueba && await cuentas.BuscarCuentaConfirmadaAsync(para!, ct) != correo.Reserva.UsuarioId))
         {
             await CerrarAsync(correo, ResultadoCorreoReserva.SinDestinatario, ct);
             return;
         }
         if (correo.MensajeJson is null)
         {
-            var de = await db.ConfiguracionAvisos.AsNoTracking().Where(a => a.Id == ConfiguracionAvisos.IdUnico)
+            var de = correo.EsPrueba ? config.RemitentePruebas : await db.ConfiguracionAvisos.AsNoTracking().Where(a => a.Id == ConfiguracionAvisos.IdUnico)
                 .Select(a => a.NotifyEmail).SingleOrDefaultAsync(ct);
             if (!DireccionValida(de))
             {
                 await PosponerAsync(correo, ahora.AddMinutes(15), ct);
                 return;
             }
-            correo.MensajeJson = CrearMensaje(correo.Reserva, config.SitioUrl, de!, para!);
+            correo.MensajeJson = PlantillaReserva.Crear(correo.Reserva, config.SitioUrl, de!, para!, correo.EsPrueba);
         }
         else
         {
             using var original = JsonDocument.Parse(correo.MensajeJson);
             var destino = original.RootElement.GetProperty("to")[0].GetString();
-            if (!string.Equals(para, destino, StringComparison.Ordinal))
+            if (!string.Equals(para, destino, StringComparison.Ordinal) ||
+                (correo.EsPrueba && (original.RootElement.GetProperty("to").GetArrayLength() != 1 ||
+                    original.RootElement.GetProperty("from").GetString() != config.RemitentePruebas)))
             {
                 await CerrarAsync(correo, ResultadoCorreoReserva.SinDestinatario, ct);
                 return;
@@ -143,23 +150,8 @@ public sealed class CorreoReservaService(PcpShootingDbContext db, ISupabaseUsuar
         await PosponerAsync(correo, reloj.GetUtcNow().UtcDateTime.AddMinutes(minutos), ct);
     }
 
-    private static bool DireccionValida(string? correo) => correo is { Length: <= 254 }
+    internal static bool DireccionValida(string? correo) => correo is { Length: <= 254 }
         && MailAddress.TryCreate(correo, out var direccion) && direccion.Address == correo;
-
-    private static string CrearMensaje(ReservaWeb reserva, string sitio, string de, string para)
-    {
-        var folio = reserva.Id.ToString("N")[..8].ToUpperInvariant();
-        var enlace = new Uri(new Uri(sitio), $"/reservar/confirmacion/{reserva.Id:D}");
-        var mensaje = $"""
-            Tu reserva {folio} quedó pagada.
-
-            Fecha: {reserva.Fecha.ToString("dd 'de' MMMM 'de' yyyy", Cultura)}
-            Hora: {reserva.Hora.ToString("HH:mm", Cultura)} (hora local del club)
-
-            Consulta el detalle con tu cuenta en {enlace}
-            """;
-        return JsonSerializer.Serialize(new { from = de, to = new[] { para }, subject = $"PCP Shooting · Reserva {folio} pagada", text = mensaje });
-    }
 
     private Task PosponerAsync(CorreoReservaPagada correo, DateTime cuando, CancellationToken ct)
     {

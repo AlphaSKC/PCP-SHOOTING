@@ -7,6 +7,7 @@ namespace PCP_Shooting.Domain.Models;
 
 public class FiltroProductos : FiltroPagina, IValidatableObject
 {
+    internal bool OrdenarPorCarta { get; init; }
     [StringLength(150)]
     public string? Busqueda { get; init; }
 
@@ -58,6 +59,9 @@ public sealed record ProductoCatalogo(Guid Id, string Sku, string Nombre, string
     bool UsaTallas = false, IReadOnlyList<ExistenciaTalla>? Tallas = null,
     CategoriaTiendaReferencia? CategoriaTienda = null, MarcaTiendaReferencia? Marca = null)
 {
+    public string? Seccion { get; init; }
+    public int? OrdenCarta { get; init; }
+    public bool SoloMayores { get; init; }
     public DateTime? CreadoEnUtc { get; init; }
     public string? NombreOpcion { get; init; }
     public Guid VersionOpciones { get; init; }
@@ -71,6 +75,9 @@ public sealed record ProductoGestion(Guid Id, string Sku, string Nombre, string?
     string? ImagenUrl = null, string? NotasMarkdown = null, bool UsaTallas = false, IReadOnlyList<ExistenciaTalla>? Tallas = null,
     Guid? CategoriaTiendaId = null, Guid? MarcaId = null)
 {
+    public string? Seccion { get; init; }
+    public int? OrdenCarta { get; init; }
+    public bool SoloMayores { get; init; }
     public DateTime? CreadoEnUtc { get; init; }
     public string? NombreOpcion { get; init; }
     public Guid VersionOpciones { get; init; }

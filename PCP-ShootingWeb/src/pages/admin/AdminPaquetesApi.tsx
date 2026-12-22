@@ -187,7 +187,9 @@ export default function AdminPaquetesApi() {
   }
 
   const stateBadge = (p: PackageDraft) =>
-    p.visible ? (
+    p.rewardOnly ? (
+      p.active ? <StatusBadge tone="info">Solo premio</StatusBadge> : <StatusBadge status="pausado" />
+    ) : p.visible ? (
       <StatusBadge tone="success">Visible al reservar</StatusBadge>
     ) : p.active ? (
       <StatusBadge tone="warning">Activo · oculto</StatusBadge>
@@ -207,8 +209,8 @@ export default function AdminPaquetesApi() {
         </span>
       ),
     },
-    { key: 'price', header: 'Por persona', strong: true, render: (p) => priceLabel(p.price) },
-    { key: 'member', header: 'Socio CARTAQ', render: (p) => (p.memberPrice ? priceLabel(p.memberPrice) : 'Precio general') },
+    { key: 'price', header: 'Por persona', strong: true, render: (p) => (p.rewardOnly ? 'Sin precio' : priceLabel(p.price)) },
+    { key: 'member', header: 'Socio CARTAQ', render: (p) => (p.rewardOnly ? '—' : p.memberPrice ? priceLabel(p.memberPrice) : 'Precio general') },
     { key: 'cons', header: 'Consumibles', hideOnMobile: true, render: (p) => p.consumables.map((c) => `${c.name} ×${c.perPerson}`).join(', ') || '—' },
     { key: 'status', header: 'Estado', render: stateBadge },
     {
@@ -297,7 +299,7 @@ export default function AdminPaquetesApi() {
                     </div>
                     <div>
                       <dt>Precio por persona</dt>
-                      <dd>{priceLabel(viewed.price)}</dd>
+                      <dd>{viewed.rewardOnly ? 'Solo premio (sin precio)' : priceLabel(viewed.price)}</dd>
                     </div>
                     <div>
                       <dt>Socio CARTAQ</dt>
@@ -396,6 +398,18 @@ export default function AdminPaquetesApi() {
                       value={editing.requirements}
                       onChange={(requirements) => setEditing((e) => e && { ...e, requirements })}
                     />
+                    <Switch
+                      label="Solo para premios (no se vende)"
+                      showLabel
+                      checked={editing.rewardOnly}
+                      disabled={!canEdit}
+                      onChange={(rewardOnly) => setEditing({ ...editing, rewardOnly, ...(rewardOnly ? { price: '', memberPrice: '' } : {}) })}
+                    />
+                    {editing.rewardOnly ? (
+                      <p className={styles.muted}>
+                        No aparece en Reservar, en la portada ni en el mostrador y no lleva precio: solo se usa como premio de la tarjeta de fidelidad (elígelo en Configuración → Tarjeta de fidelidad). Al canjearlo, el cliente elige día, hora y línea.
+                      </p>
+                    ) : (
                     <div className={styles.grid2}>
                       <TextField
                         label="Precio por persona"
@@ -412,6 +426,7 @@ export default function AdminPaquetesApi() {
                         onChange={(e) => setEditing({ ...editing, memberPrice: e.target.value.replace(/[^\d.,]/g, '') })}
                       />
                     </div>
+                    )}
 
                     <div>
                       <p className={styles.muted}>Consumibles por persona (se descontarán del inventario al registrar la llegada)</p>
@@ -469,7 +484,7 @@ export default function AdminPaquetesApi() {
                     </div>
 
                     <Switch
-                      label="Activo (se puede elegir al reservar)"
+                      label={editing.rewardOnly ? 'Activo (se puede elegir como premio)' : 'Activo (se puede elegir al reservar)'}
                       showLabel
                       checked={editing.active}
                       disabled={!canEdit}
@@ -478,7 +493,7 @@ export default function AdminPaquetesApi() {
                   </fieldset>
                   {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
                   {/* F36: los extras se guardan aparte (lista completa con su versión); requieren el paquete creado. */}
-                  {editing.id ? (
+                  {editing.rewardOnly ? null : editing.id ? (
                     // La versión de los extras es la del paquete: al guardar el paquete se recargan con la versión nueva.
                     <PackageExtrasSection key={editing.version ?? 'nuevo'} packageId={editing.id} canEdit={canEdit}
                       onDirtyChange={setExtrasDirty}
