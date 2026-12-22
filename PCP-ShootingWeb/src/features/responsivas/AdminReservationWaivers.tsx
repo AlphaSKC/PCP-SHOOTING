@@ -14,6 +14,9 @@ import {
   getSignature,
   reviewSignature,
   switchToOfficial,
+  DATA_LABEL,
+  isAdultParticipant,
+  type WaiverDoc,
   type ActiveDoc,
   type ReservationWaivers,
   type Signature,
@@ -33,7 +36,8 @@ export function AdminReservationWaivers({ reservationId, isAdmin, onChanged }: {
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const switchOp = useRef(crypto.randomUUID());
+  // Un idOperacion estable por documento de destino (reintento seguro).
+  const switchOps = useRef(new Map<string, string>());
 
   const load = useCallback(async () => {
     setError(null);
@@ -58,22 +62,31 @@ export function AdminReservationWaivers({ reservationId, isAdmin, onChanged }: {
     onChanged?.();
   };
 
-  async function toOfficial() {
-    if (!active?.doc?.official) return;
+  /** F38: el cambio demo → oficial es por tipo (el documento de destino decide si aplica a adultos o menores). */
+  async function toOfficial(target: WaiverDoc) {
+    const who = target.audience === 'Adultos' ? 'los adultos' : target.audience === 'Menores' ? 'los menores' : 'todos';
     const ok = await confirmDialog({
-      title: '¿Pasar al documento oficial?',
-      message: `Esta reserva usa un documento de prueba. Se cambiará a «${active.doc.title}» (${active.doc.code}). Las firmas de prueba se conservan como historial, pero TODOS deben volver a firmar y ser revisados. Solo se puede hacer una vez.`,
+      title: `¿Pasar al documento oficial de ${who}?`,
+      message: `Se cambiará a «${target.title}» (${target.code}). Las firmas de prueba se conservan como historial, pero ${who} de esta reserva deben volver a firmar y ser revisados. Solo se puede hacer una vez.`,
       confirmLabel: 'Pasar al oficial',
     });
     if (!ok) return;
     try {
-      setState(await switchToOfficial(reservationId, { operationId: switchOp.current, documentId: active.doc.id }));
+      if (!switchOps.current.has(target.id)) switchOps.current.set(target.id, crypto.randomUUID());
+      setState(await switchToOfficial(reservationId, { operationId: switchOps.current.get(target.id)!, documentId: target.id }));
       toast.success('La reserva ahora usa el documento oficial. Los participantes deben firmar de nuevo.');
       onChanged?.();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'No pudimos cambiar el documento.');
     }
   }
+
+  // Documentos de la reserva (uno por tipo) y a cuáles oficiales se puede pasar.
+  const docs = state ? [...state.participants.map((p) => p.doc), state.doc].filter((d): d is WaiverDoc => Boolean(d)).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i) : [];
+  const upgrades = (['Adultos', 'Menores'] as const).flatMap((aud) => {
+    const target = aud === 'Adultos' ? active?.adults : active?.minors;
+    return target?.official && docs.some((d) => d.audience === aud && !d.official) ? [target] : [];
+  });
 
   return (
     <div className={shared.subsection}>
@@ -93,34 +106,47 @@ export function AdminReservationWaivers({ reservationId, isAdmin, onChanged }: {
         <>
           <div className={shared.drawerHeadRow}>
             {state.complete ? <StatusBadge tone="success">Completas: puede llegar</StatusBadge> : <StatusBadge tone="warning">Incompletas</StatusBadge>}
-            {state.doc && <StatusBadge tone={state.doc.official ? 'info' : 'neutral'}>{state.doc.official ? `Oficial · ${state.doc.code}` : `Prueba · ${state.doc.code}`}</StatusBadge>}
+            {docs.map((d) => (
+              <StatusBadge key={d.id} tone={d.official ? 'info' : 'neutral'}>
+                {d.official ? 'Oficial' : 'Prueba'} · {d.code}
+              </StatusBadge>
+            ))}
           </div>
           {!state.complete && state.blockReason && <p className={shared.muted}>{state.blockReason}</p>}
-          {isAdmin && state.doc && !state.doc.official && active?.doc?.official && (
-            <Button variant="secondary" onClick={() => void toOfficial()}>
-              Pasar al documento oficial
-            </Button>
-          )}
+          {isAdmin &&
+            upgrades.map((t) => (
+              <Button key={t.id} variant="secondary" onClick={() => void toOfficial(t)}>
+                Pasar al documento oficial ({t.audience === 'Adultos' ? 'adultos' : 'menores'})
+              </Button>
+            ))}
           <ul className={styles.people}>
-            {state.participants.map((p) => (
+            {state.participants.map((p) => {
+              // Decisión del cliente (22 dic): los adultos no firman (F41 en la API para que no bloqueen la llegada).
+              const adult = isAdultParticipant(p, Boolean(active?.minors) || docs.some((d) => d.audience === 'Menores'));
+              return (
               <li key={p.participantId} className={styles.person}>
                 <div className={styles.personHead}>
                   <span>
                     <strong>{p.name}</strong>
                     {p.number && <small>N.º {formatNumber(p.number)}</small>}
                   </span>
-                  <StatusBadge tone={WAIVER_TONE[p.state]}>{p.state === 'Firmada' ? 'Por revisar' : WAIVER_LABEL[p.state]}</StatusBadge>
+                  {adult ? (
+                    <StatusBadge tone="neutral">Adulto: no firma</StatusBadge>
+                  ) : (
+                    <StatusBadge tone={WAIVER_TONE[p.state]}>{p.state === 'Firmada' ? 'Por revisar' : WAIVER_LABEL[p.state]}</StatusBadge>
+                  )}
                 </div>
-                {p.signatureId ? (
+                {adult ? null : p.signatureId ? (
                   <Button variant="secondary" onClick={() => setOpen(open === p.participantId ? null : p.participantId)}>
                     {open === p.participantId ? 'Ocultar firma' : p.state === 'Firmada' ? 'Revisar firma' : 'Ver firma'}
                   </Button>
                 ) : (
-                  <p className={shared.muted}>{p.state === 'Pendiente' ? 'Aún no firma. El cliente (o su tutor) firma desde su cuenta.' : ''}</p>
+                  <p className={shared.muted}>{p.state === 'Pendiente' ? 'Aún no firma. Su madre, padre o tutor firma desde su cuenta.' : ''}</p>
                 )}
                 {open === p.participantId && p.signatureId && <SignatureReview participant={p} id={p.signatureId} onReviewed={changed} />}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </>
       )}
@@ -188,6 +214,13 @@ function SignatureReview({ participant, id, onReviewed }: { participant: WaiverP
             {s.doc.code} · {s.doc.official ? 'oficial' : 'prueba'} · intento {s.sequence}
           </dd>
         </div>
+        {/* F38: datos que capturó el firmante (solo personal y firmante los ven). */}
+        {Object.entries(s.data).map(([k, v]) => (
+          <div key={k}>
+            <dt>{DATA_LABEL[k] ?? k}</dt>
+            <dd className={shared.preLine}>{v}</dd>
+          </div>
+        ))}
       </dl>
       <p className={styles.hash}>Huella de la evidencia: {s.evidenceHash}</p>
       {s.review ? (

@@ -1,6 +1,6 @@
 /*
  * Responsivas (R06.3 base, 15 dic) · contrato docs/RESPONSIVAS-BASE.md
- *   GET  /api/responsivas/documento-activo                          { version, documento|null }
+ *   GET  /api/responsivas/documento-activo                          { version, documento, adultos, menores } (F38: uno por tipo)
  *   GET  /api/administracion/responsivas/documentos                 (Administrador) versiones paginadas
  *   POST /api/administracion/responsivas/documentos                 (Administrador) crea versión inmutable (idOperacion)
  *   PUT  /api/administracion/responsivas/documento-activo           (Administrador) { version, documentoId|null } · 409 = recargar
@@ -25,19 +25,39 @@ export const EMPTY_VERSION = '00000000-0000-0000-0000-000000000000';
 export type Point = { x: number; y: number };
 export type Stroke = Point[];
 
-export type WaiverDoc = { id: string; code: string; title: string; markdown: string; hash: string; official: boolean };
-type DocDto = { id: string; codigoVersion: string; titulo: string; textoMarkdown: string; textoHash: string; esOficial: boolean };
-const toDoc = (d: DocDto): WaiverDoc => ({ id: d.id, code: d.codigoVersion, title: d.titulo, markdown: d.textoMarkdown, hash: d.textoHash, official: d.esOficial });
+/** F38: a quién aplica la versión. `General` = heredado (antes de F38: una versión común, sin datos extra). */
+export type WaiverAudience = 'General' | 'Adultos' | 'Menores';
+export const AUDIENCE_LABEL: Record<WaiverAudience, string> = { General: 'Común (anterior)', Adultos: 'Adultos', Menores: 'Menores de edad' };
+
+export type WaiverDoc = { id: string; code: string; title: string; markdown: string; hash: string; official: boolean; audience: WaiverAudience; place: string | null };
+type DocDto = { id: string; codigoVersion: string; titulo: string; textoMarkdown: string; textoHash: string; esOficial: boolean; aplicaA?: string; lugar?: string | null };
+const toDoc = (d: DocDto): WaiverDoc => ({
+  id: d.id,
+  code: d.codigoVersion,
+  title: d.titulo,
+  markdown: d.textoMarkdown,
+  hash: d.textoHash,
+  official: d.esOficial,
+  audience: d.aplicaA === 'Adultos' || d.aplicaA === 'Menores' ? d.aplicaA : 'General',
+  place: d.lugar ?? null,
+});
 
 export type AdminWaiverDoc = WaiverDoc & { approvalRef: string | null; createdUtc: string; createdBy: string };
 type AdminDocDto = { documento: DocDto; referenciaAprobacionCliente: string | null; creadoEnUtc: string; creadoPorId: string };
 const toAdminDoc = (d: AdminDocDto): AdminWaiverDoc => ({ ...toDoc(d.documento), approvalRef: d.referenciaAprobacionCliente, createdUtc: d.creadoEnUtc, createdBy: d.creadoPorId });
 
-export type ActiveDoc = { version: string; doc: WaiverDoc | null };
+/** F38: un documento activo por tipo (`doc` = selección común heredada). */
+export type ActiveDoc = { version: string; doc: WaiverDoc | null; adults: WaiverDoc | null; minors: WaiverDoc | null };
+type ActiveDto = { version: string; documento: DocDto | null; adultos?: DocDto | null; menores?: DocDto | null };
+const toActive = (r: ActiveDto): ActiveDoc => ({
+  version: r.version,
+  doc: r.documento ? toDoc(r.documento) : null,
+  adults: r.adultos ? toDoc(r.adultos) : null,
+  minors: r.menores ? toDoc(r.menores) : null,
+});
 
 export async function getActiveWaiver(): Promise<ActiveDoc> {
-  const r = await apiGet<{ version: string; documento: DocDto | null }>('/api/responsivas/documento-activo');
-  return { version: r.version, doc: r.documento ? toDoc(r.documento) : null };
+  return toActive(await apiGet<ActiveDto>('/api/responsivas/documento-activo'));
 }
 
 export async function listWaiverDocs(pagina = 1, tamanoPagina = 20): Promise<Page<AdminWaiverDoc>> {
@@ -45,10 +65,22 @@ export async function listWaiverDocs(pagina = 1, tamanoPagina = 20): Promise<Pag
   return { ...r, elementos: r.elementos.map(toAdminDoc) };
 }
 
-export async function createWaiverDoc(input: { operationId: string; code: string; title: string; markdown: string; official: boolean; approvalRef: string | null }): Promise<AdminWaiverDoc> {
+export async function createWaiverDoc(input: {
+  operationId: string;
+  code: string;
+  title: string;
+  markdown: string;
+  official: boolean;
+  approvalRef: string | null;
+  audience: 'Adultos' | 'Menores';
+  /** Sede fija de la actividad; vacío = se pide al firmar. */
+  place: string;
+}): Promise<AdminWaiverDoc> {
   return toAdminDoc(
     await apiPost<AdminDocDto>('/api/administracion/responsivas/documentos', {
       idOperacion: input.operationId,
+      aplicaA: input.audience,
+      lugar: input.place.trim() || null,
       codigoVersion: input.code.trim(),
       titulo: input.title.trim(),
       textoMarkdown: input.markdown,
@@ -58,10 +90,11 @@ export async function createWaiverDoc(input: { operationId: string; code: string
   );
 }
 
-/** `documentId=null` detiene nuevos expedientes (nadie puede empezar a firmar). */
-export async function setActiveWaiver(version: string, documentId: string | null): Promise<ActiveDoc> {
-  const r = await apiPut<{ version: string; documento: DocDto | null }>('/api/administracion/responsivas/documento-activo', { version: version || EMPTY_VERSION, documentoId: documentId });
-  return { version: r.version, doc: r.documento ? toDoc(r.documento) : null };
+/** F38: activa (o con `documentId=null` pausa) el documento de UN tipo; la `version` de la configuración es compartida. */
+export async function setActiveWaiver(version: string, audience: 'Adultos' | 'Menores', documentId: string | null): Promise<ActiveDoc> {
+  return toActive(
+    await apiPut<ActiveDto>('/api/administracion/responsivas/documento-activo', { version: version || EMPTY_VERSION, aplicaA: audience, documentoId: documentId }),
+  );
 }
 
 /* ---------- Estado por reserva ---------- */
@@ -83,7 +116,34 @@ export const WAIVER_TONE: Record<WaiverState, 'success' | 'warning' | 'danger' |
 };
 const STATES: WaiverState[] = ['Pendiente', 'Firmada', 'Revisada', 'Rechazada', 'DatosCambiados'];
 
-export type WaiverParticipant = { participantId: string; name: string; number: string | null; state: WaiverState; canSign: boolean; canView: boolean; signatureId: string | null };
+/** F38: campo que el firmante debe llenar (clave con punto = objeto anidado, p. ej. `contactoEmergencia.nombre`). */
+export type WaiverField = { key: string; label: string; required: boolean; maxLength: number };
+/** Claves que esta interfaz sabe capturar; si llega otra, no se permite firmar (hay que actualizar el sitio). */
+export const KNOWN_FIELDS = [
+  'lugar',
+  'alergiasMedicamentos',
+  'parentesco',
+  'telefono',
+  'identificacionTipo',
+  'identificacionFolio',
+  'contactoEmergencia.nombre',
+  'contactoEmergencia.telefono',
+  'contactoEmergencia.parentesco',
+];
+export type WaiverData = Record<string, string>;
+
+export type WaiverParticipant = {
+  participantId: string;
+  name: string;
+  number: string | null;
+  state: WaiverState;
+  canSign: boolean;
+  canView: boolean;
+  signatureId: string | null;
+  /** F38: documento que le corresponde (adultos o menores según su edad en la fecha); null = ese tipo no está configurado. */
+  doc: WaiverDoc | null;
+  fields: WaiverField[];
+};
 export type ReservationWaivers = { reservationId: string; doc: WaiverDoc | null; complete: boolean; blockReason: string | null; participants: WaiverParticipant[] };
 
 type StateDto = {
@@ -91,7 +151,17 @@ type StateDto = {
   documento: DocDto | null;
   completas: boolean;
   motivoBloqueo: string | null;
-  participantes: { participanteId: string; nombre: string; numeroCliente: string | null; estado: string; puedeFirmar: boolean; puedeConsultar: boolean; firmaId: string | null }[];
+  participantes: {
+    participanteId: string;
+    nombre: string;
+    numeroCliente: string | null;
+    estado: string;
+    puedeFirmar: boolean;
+    puedeConsultar: boolean;
+    firmaId: string | null;
+    documento?: DocDto | null;
+    camposRequeridos?: { clave: string; etiqueta: string; obligatorio: boolean; maxLength: number }[];
+  }[];
 };
 const toState = (d: StateDto): ReservationWaivers => ({
   reservationId: d.reservaId,
@@ -106,6 +176,8 @@ const toState = (d: StateDto): ReservationWaivers => ({
     canSign: p.puedeFirmar,
     canView: p.puedeConsultar,
     signatureId: p.firmaId,
+    doc: p.documento ? toDoc(p.documento) : d.documento ? toDoc(d.documento) : null,
+    fields: (p.camposRequeridos ?? []).map((f) => ({ key: f.clave, label: f.etiqueta, required: f.obligatorio, maxLength: f.maxLength })),
   })),
 });
 
@@ -139,6 +211,8 @@ export type Signature = {
   signatureHash: string;
   evidenceHash: string;
   review: Review | null;
+  /** F38: datos capturados al firmar (planos: `contactoEmergencia.nombre`…). Solo firmante y personal los ven. */
+  data: WaiverData;
 };
 type SignatureDto = {
   id: string;
@@ -159,6 +233,46 @@ type SignatureDto = {
   firmaHash: string;
   evidenciaHash: string;
   revision: { id: string; aprobada: boolean; motivo: string | null; revisadoEnUtc: string } | null;
+  datos?: Record<string, unknown> | null;
+};
+
+/** `{ contactoEmergencia: { nombre } }` → `{ 'contactoEmergencia.nombre': … }` (solo textos). */
+function flatten(o: Record<string, unknown> | null | undefined, prefix = ''): WaiverData {
+  const out: WaiverData = {};
+  for (const [k, v] of Object.entries(o ?? {})) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) Object.assign(out, flatten(v as Record<string, unknown>, key));
+    else if (typeof v === 'string' && v.trim()) out[key] = v;
+  }
+  return out;
+}
+
+/** `{ 'contactoEmergencia.nombre': … }` → `{ contactoEmergencia: { nombre } }` para el POST. */
+export function nestData(data: WaiverData): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    const parts = key.split('.');
+    let node = out;
+    parts.slice(0, -1).forEach((p) => {
+      node[p] = (node[p] as Record<string, unknown>) ?? {};
+      node = node[p] as Record<string, unknown>;
+    });
+    node[parts.at(-1)!] = value.trim();
+  }
+  return out;
+}
+
+/** Etiquetas para mostrar los datos guardados (revisión del personal y del firmante). */
+export const DATA_LABEL: Record<string, string> = {
+  lugar: 'Lugar',
+  alergiasMedicamentos: 'Alergias, padecimientos o medicamentos',
+  parentesco: 'Parentesco con el menor',
+  telefono: 'Teléfono del tutor',
+  identificacionTipo: 'Identificación oficial',
+  identificacionFolio: 'Folio de la identificación',
+  'contactoEmergencia.nombre': 'Contacto de emergencia',
+  'contactoEmergencia.telefono': 'Teléfono de emergencia',
+  'contactoEmergencia.parentesco': 'Parentesco del contacto',
 };
 const toSignature = (d: SignatureDto): Signature => ({
   id: d.id,
@@ -179,14 +293,16 @@ const toSignature = (d: SignatureDto): Signature => ({
   signatureHash: d.firmaHash,
   evidenceHash: d.evidenciaHash,
   review: d.revision ? { id: d.revision.id, approved: d.revision.aprobada, reason: d.revision.motivo, reviewedUtc: d.revision.revisadoEnUtc } : null,
+  data: flatten(d.datos ?? null),
 });
 
 /** Mismo `operationId` + mismos trazos = misma firma (reintento seguro). */
-export async function signWaiver(reservationId: string, participantId: string, input: { operationId: string; documentId: string; strokes: Stroke[] }): Promise<Signature> {
+export async function signWaiver(reservationId: string, participantId: string, input: { operationId: string; documentId: string; strokes: Stroke[]; data?: WaiverData }): Promise<Signature> {
   return toSignature(
     await apiPost<SignatureDto>(`/api/reservas/${reservationId}/responsivas/${participantId}/firmas`, {
       idOperacion: input.operationId,
       documentoId: input.documentId,
+      ...(input.data && Object.keys(input.data).length ? { datos: nestData(input.data) } : {}),
       acepto: true,
       trazos: input.strokes,
     }),
@@ -231,3 +347,10 @@ export function strokesProblem(strokes: Stroke[]): string | null {
   if (total > MAX_POINTS) return 'La firma es demasiado larga. Bórrala y fírmala de nuevo con menos detalle.';
   return null;
 }
+
+/**
+ * Decisión del cliente (22 dic): los ADULTOS no firman carta responsiva; solo los menores (por su tutor).
+ * Un participante se trata como adulto si su documento es de adultos, o si no tiene documento y sí hay carta de menores
+ * activa (entonces la falta de documento es por ser mayor de edad). Pendiente F41 en la API para que no bloquee su llegada.
+ */
+export const isAdultParticipant = (p: WaiverParticipant, minorsActive: boolean) => p.doc?.audience === 'Adultos' || (!p.doc && minorsActive);
