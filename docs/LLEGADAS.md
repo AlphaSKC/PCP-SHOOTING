@@ -1,14 +1,14 @@
 # R06.1/R06.2 · Llegadas y fidelidad · 2 dic 2026
 
-**R06.3 · base implementada el 15 dic:** [contrato de responsivas](RESPONSIVAS-BASE.md). La llegada consulta firmas/revisiones reales de todos los participantes; exige texto oficial, identidad coincidente y evidencia íntegra. Documentos demo nunca habilitan admisión. Texto oficial y conservación siguen pendientes del cliente. Se conservan ventana horaria, pago, consumibles y ausencia. El contexto histórico de debajo sobre el adaptador pendiente queda sustituido por esta base.
+**F41 · 22 dic.** [Contrato de responsivas](RESPONSIVAS-BASE.md). Por defecto solo los menores necesitan una carta oficial firmada por su tutor y aprobada por Recepción o Administración. Una reserva pagada solo de adultos cumple el requisito sin expediente. Si falta una firma o revisión obligatoria, el intento de llegada devuelve 409. Se conservan controles de horario, pago, equipo, consumibles y asistencia. [Aceptar el reglamento](RESERVAS-WEB.md) es independiente.
 
 ## Estado
 
 Backend preparado para localizar reservas por QR o UUID, consultar asistencia, registrar llegada dentro de la ventana configurada, consumir inventario una vez y cerrar como NoAsistio. Incluye integración transaccional de F32.2 (sellos y canjes). **Pendiente publicar API e integrar por Thiago; frontend sin modificaciones.**
 
-**La admisión real está bloqueada por R06.3:** el adaptador `IResponsivasReserva` devuelve false mientras no exista el módulo de firmas con texto oficial y conservación definidos. No se admite una casilla enviada por el navegador como prueba de firmas ni hay bandera para omitirlas. Aceptar el reglamento actual no equivale a firmar la responsiva. Las pruebas de llegada exitosa sustituyen ese adaptador por un repositorio de firmas simulado, exclusivamente en su host de pruebas.
+La API aplica la configuración del servidor. El cliente no puede omitir firmas obligatorias mediante parámetros de llegada.
 
-La dependencia externa para finalizar este bloque es la responsiva, además de publicar/conectar lo implementado. Las credenciales y el sandbox Mercado Pago siguen pendientes en R05, pero no bloquearon el desarrollo usando reservas con pago previamente confirmado. Este bloque no añade confirmaciones manuales de pago ni inventa pagos de clientes.
+
 
 ## Rutas
 
@@ -52,7 +52,7 @@ Antes de sumar el sello se habilitan los premios pendientes que existían antes 
 
 El POST de canje existente entrega un premio habilitado por operación (más antiguo primero), registra actor/fecha y movimiento Canje, y es idempotente. No reduce los sellos ni borra el premio; desaparece del contador pendiente. La respuesta incluye `recompensaEntregada: { id, descripcion, visitasRequeridas, reservaId, entregadaEnUtc }` con los datos históricos del premio, conservados también en reintentos; no se usa el texto actual de configuración para sustituir el beneficio ganado. Requiere Cliente activo y Administrador/Recepción; no acepta ajustes como visitas ni canjea sin la siguiente utilización QR. Recompensas ya habilitadas se conservan al apagar el programa.
 
-`llegadasIntegradas` sigue false con el adaptador actual de responsivas; `recompensasCanjeables` se calcula sobre premios habilitados y no entregados. Thiago debe distinguir ese contador de `recompensasPendientes`. Los canjes están implementados, pero los datos normales de producción todavía no pueden habilitar premios por una llegada real hasta R06.3.
+Usar `responsivasCompletas` y `bloqueo` de la reserva para presentar la llegada. El indicador general de fidelidad no sustituye la comprobación individual.
 
 ## Persistencia y verificación
 

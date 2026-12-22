@@ -45,7 +45,7 @@ public sealed class LlegadasService(PcpShootingDbContext db,ITransaccionesPersis
             else
             {
                 Exigir(ahora>=r.InicioUtc.AddMinutes(-cfg.LlegadaAnticipadaMinutos) && ahora<=r.InicioUtc.AddMinutes(cfg.ToleranciaLlegadaMinutos),409,"Fuera de la ventana de llegada.");
-                Exigir(await responsivas.CompletasAsync(reserva,ct),409,"Faltan responsivas oficiales firmadas y revisadas de todos los participantes.");
+                Exigir(await responsivas.CompletasAsync(reserva,ct),409,"Faltan firmas o revisiones de las cartas responsivas obligatorias.");
                 Exigir(!await equipos.BloqueaLlegadaAsync(reserva,ct),409,"Falta aprobar la revisión del equipo propio CARTAQ.");
                 Exigir(await db.ParticipantesReserva.AnyAsync(p=>p.ReservaId==reserva,ct),409,"La reserva no tiene participantes.");
                 foreach(var consumo in r.Consumibles)

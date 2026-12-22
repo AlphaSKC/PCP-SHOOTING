@@ -48,6 +48,8 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
             await using var sql = db.Database.GetDbConnection().CreateCommand(); sql.CommandText = comando.CommandText; await sql.ExecuteNonQueryAsync();
         }
         await db.Database.CloseConnectionAsync();
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new F40AceptacionReglamento().UpOperations, db.Model))
+            await db.Database.ExecuteSqlRawAsync(comando.CommandText);
         await restaurar();
         Assert.Equal(3, await db.Database.SqlQueryRaw<int>("""
             SELECT count(*)::int AS "Value" FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -76,9 +78,13 @@ public sealed class ReservasWebPostgresTests(PostgresEscriturasFixture fixture) 
         Assert.All(apartado.LineasDetalle, l => Assert.False(string.IsNullOrWhiteSpace(l.NombreLinea)));
         var disponibilidadServicio = new DisponibilidadService(db, operacion, paquetes, reloj);
         var servicio = new ReservasWebService(db, tx, reloj, disponibilidadServicio, operacion, new SupabaseUsuariosPersistence(db));
-        var solicitud = new CrearReservaWeb { IdOperacion = Guid.NewGuid(), ApartadoId = apartado.Id, Participantes = lineas.Select(l =>
+        var solicitud = new CrearReservaWeb { AceptaReglamento=true, IdOperacion = Guid.NewGuid(), ApartadoId = apartado.Id, Participantes = lineas.Select(l =>
             new ParticipanteReservaDatos { LineaId = l, Nombre = "Adulto", Nacimiento = new(2000,1,1) }).ToList() };
         var reserva = await servicio.CrearAsync(usuario, solicitud, default);
+        var registro = await db.ReservasWeb.AsNoTracking().SingleAsync(r => r.Id == reserva.Id);
+        Assert.Equal(usuario, registro.CreadoPorId);
+        Assert.Equal(registro.CreadoEnUtc, registro.ReglamentoAceptadoEnUtc);
+        Assert.NotNull(registro.ReglamentoUrl);
         Assert.Equal(200.50m, reserva.Total);
         Assert.Equal(new[] { 1, 2 }, reserva.Participantes.OrderBy(p => p.NumeroLinea).Select(p => p.NumeroLinea));
         Assert.Equal(2, Assert.Single((await servicio.ListarAsync(usuario, new FiltroPagina(), default)).Elementos).CantidadParticipantes);

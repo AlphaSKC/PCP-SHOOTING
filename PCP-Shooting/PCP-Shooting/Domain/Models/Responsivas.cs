@@ -3,6 +3,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 namespace PCP_Shooting.Domain.Models;
 
+public sealed class ResponsivasOptions
+{
+    public bool AdultosRequierenResponsiva { get; set; }
+}
+
 public sealed class CrearDocumentoResponsiva
 {
     public Guid IdOperacion {get;init;}
@@ -38,7 +43,7 @@ public sealed class RevisarResponsiva
 public sealed record DocumentoResponsivaConsulta(Guid Id,string CodigoVersion,string Titulo,string TextoMarkdown,string TextoHash,bool EsOficial,string AplicaA="General",string? Lugar=null);
 public sealed record DocumentoResponsivaGestion(DocumentoResponsivaConsulta Documento,string? ReferenciaAprobacionCliente,DateTime CreadoEnUtc,Guid CreadoPorId)
 {public Guid Id=>Documento.Id;}
-public sealed record DocumentoActivoResponsivaConsulta(Guid Version,DocumentoResponsivaConsulta? Documento,DocumentoResponsivaConsulta? Adultos=null,DocumentoResponsivaConsulta? Menores=null);
+public sealed record DocumentoActivoResponsivaConsulta(Guid Version,DocumentoResponsivaConsulta? Documento,DocumentoResponsivaConsulta? Adultos=null,DocumentoResponsivaConsulta? Menores=null,bool AdultosRequierenResponsiva=false);
 public sealed record RevisionResponsivaConsulta(Guid Id,bool Aprobada,string? Motivo,DateTime RevisadoEnUtc,Guid ActorId);
 public sealed record ResponsivaFirmadaConsulta(Guid Id,Guid ReservaId,Guid ParticipanteId,int Secuencia,string NombreParticipante,DateOnly NacimientoParticipante,int EdadParticipante,string NumeroCliente,string NombreFirmante,DateOnly NacimientoFirmante,bool EsTutor,string NombrePaquete,DateOnly FechaReserva,TimeOnly HoraReserva,string ZonaHoraria,DateTime FirmadoEnUtc,DocumentoResponsivaConsulta Documento,JsonElement Trazos,string FirmaHash,string EvidenciaHash,RevisionResponsivaConsulta? Revision,DatosResponsiva? Datos=null);
 public sealed record EstadoResponsivaParticipante(Guid ParticipanteId,string Nombre,string? NumeroCliente,string Estado,bool PuedeFirmar,bool PuedeConsultar,Guid? FirmaId,DocumentoResponsivaConsulta? Documento,IReadOnlyList<CampoResponsiva> CamposRequeridos);

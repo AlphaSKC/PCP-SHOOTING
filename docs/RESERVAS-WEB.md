@@ -1,5 +1,21 @@
 # R04.1 · Reservaciones web
 
+## F40 · Aceptación del reglamento
+
+Tanto `POST /api/reservas` como `POST /api/reservas/mostrador` requieren `"aceptaReglamento": true` en la raíz del JSON. La omisión, null o false devuelven 400. La web lo envía tras marcar la casilla. En mostrador, el personal debe confirmar la aceptación del cliente antes de enviar el formulario. No preseleccionar la casilla ni enviar true automáticamente.
+
+El servidor conserva el instante UTC de creación y la URL de `club.rulesHref` vigente en esta versión del backend. Si se cambia el enlace del frontend, actualizar también `UrlReglamento` en `ReservasWebService`. El registro guarda la URL, sin copiar el contenido de la página. El cliente no decide la hora ni el actor.
+
+`GET /api/reservas/administracion/{id}` añade estos campos al detalle:
+
+| Campo | Valor |
+|---|---|
+| `reglamentoAceptadoPorId` | UUID de quien registró la aceptación (`CreadoPorId`). Titular en web y empleado en mostrador. `clienteId` sigue identificando al titular. |
+| `reglamentoAceptadoEnUtc` | Instante de aceptación en UTC. |
+| `reglamentoUrl` | URL del reglamento presentado. |
+
+Un reintento con la misma operación y datos conserva la evidencia original. Los tres valores son null en reservas históricas sin registro y en canjes gratuitos, que usan su propia ruta. La aceptación no sustituye la [responsiva de menores](RESPONSIVAS-BASE.md). Aplicar `20261222204113_F40AceptacionReglamento` antes de publicar la API. Coordinar la actualización de mostrador con Thiago para evitar errores 400.
+
 **F37.** Los paquetes `soloPremio` rechazan apartados (404) y ventas normales de mostrador (409 si el turno es consultable). Únicamente el [canje](PREMIOS-PAQUETES.md) permite `precioPorPersona=0`, con total cero y pago confirmado. Los canjes de paquetes comerciales mantienen el precio de referencia y total cero.
 
 **Ampliación administrativa · 15 dic:** lista `GET /api/reservas/administracion` y detalle `GET /api/reservas/administracion/{id}` incluyen `correoCliente` (string o `null`), leído del titular actual en Supabase Auth. Solo Administrador/Recepción; no se agrega a reservas públicas/propias ni al correo de los participantes. [Contrato para Thiago](FRONTEND-CONTRATOS.md#solicitudes-de-thiago--fidelidad-y-correo-en-reservas--15-dic-2026). Sin migración ni variables nuevas.
@@ -19,6 +35,7 @@ Todas las rutas requieren JWT y perfil activo. El propietario sale de la sesión
 ```json
 {
   "idOperacion": "UUID nuevo conservado para reintentos",
+  "aceptaReglamento": true,
   "apartadoId": "UUID del apartado vigente propio",
   "participantes": [
     {
@@ -52,7 +69,7 @@ La reserva pendiente no ocupa capacidad adicional a su apartado. R05 deberá inc
 
 ## R04.2 — Reservas de mostrador y consulta administrativa
 
-`POST /api/reservas/mostrador` admite personal Recepción o Administrador con perfil activo. Requiere cliente registrado y activo, paquete, fecha, hora, participantes y UUID `idOperacion`. El servidor calcula precios, snapshot y vencimiento configurable de pago; no requiere apartado web y conserva por separado `usuarioId` (cliente) y `creadoPorId` (empleado). La operación es idempotente por UUID y mismos empleado/datos.
+`POST /api/reservas/mostrador` admite personal Recepción o Administrador con perfil activo. Requiere `aceptaReglamento=true`, cliente registrado y activo, paquete, fecha, hora, participantes y UUID `idOperacion`. El servidor calcula precios, snapshot y vencimiento configurable de pago; no requiere apartado web y conserva por separado `usuarioId` (cliente) y `creadoPorId` (empleado). La operación es idempotente por UUID y mismos empleado/datos.
 
 El turno debe coincidir con la configuración local del club y no haber comenzado. Se permite reservar dentro de la anticipación mínima web; se respetan horario, líneas activas, bloqueos, apartados vigentes y reservas pendientes. Recepción puede asistir al cliente usando su perfil registrado, nunca la identidad del empleado.
 

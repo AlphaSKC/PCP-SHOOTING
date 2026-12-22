@@ -12,6 +12,9 @@ namespace PCP_Shooting.Domain.Services;
 public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPersistence transacciones, TimeProvider reloj,
     IDisponibilidadService disponibilidad, IOperacionService operacion, ISupabaseUsuariosPersistence cuentas) : IReservasWebService
 {
+    // Mantener en sincronía con club.rulesHref del frontend. La reserva conserva su URL original.
+    private const string UrlReglamento = "https://pcpshooting.com/reglamento-campo-de-tiro-y-uso-de-armas/";
+
     public Task<PaginaConsulta<ClienteMostradorConsulta>> BuscarClientesMostradorAsync(FiltroClientesMostrador filtro, CancellationToken ct)
     {
         Validator.ValidateObject(filtro, new ValidationContext(filtro), true);
@@ -35,6 +38,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         }
         if (datos.Participantes.Select(p => p.LineaId).Distinct().Count() != datos.Participantes.Count)
             throw new ValidationException("Cada participante debe ocupar una línea distinta.");
+        if (!datos.AceptaReglamento) throw new ValidationException("Se requiere aceptar el reglamento del campo para reservar.");
         var hash = UnidadesReserva.HashCreacion(JsonSerializer.Serialize(new
         {
             datos.ApartadoId,
@@ -66,6 +70,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
             if (participante.LineaId == Guid.Empty || string.IsNullOrWhiteSpace(participante.Nombre))
                 throw new ValidationException("Cada participante requiere nombre y línea.");
         }
+        if (!datos.AceptaReglamento) throw new ValidationException("Se requiere aceptar el reglamento del campo para reservar.");
         var hash = UnidadesReserva.HashCreacion(JsonSerializer.Serialize(new
         {
             datos.ClienteId, datos.PaqueteId, datos.Fecha, datos.Hora,
@@ -152,6 +157,8 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         var reserva = new ReservaWeb
         {
             Id = datos.IdOperacion, ApartadoId = null, EsMostrador = operativa, UsuarioId = datos.ClienteId, CreadoPorId = actorId,
+            ReglamentoAceptadoEnUtc = beneficiario == null ? ahora : null,
+            ReglamentoUrl = beneficiario == null ? UrlReglamento : null,
             EsCanjePremio = beneficiario != null, PagoConfirmadoEnUtc = beneficiario != null ? ahora : null,
             PaqueteId = paquete.Id, PaqueteVersion = paquete.Version, CodigoPaquete = paquete.Codigo, NombrePaquete = paquete.Nombre,
             DescripcionPaquete = paquete.Descripcion, IncluyeMarkdown = paquete.IncluyeMarkdown, RequisitosMarkdown = paquete.RequisitosMarkdown,
@@ -219,7 +226,8 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         var total = UnidadesReserva.Importe(paquete.PrecioPorPersona!.Value, unidades);
         var reserva = new ReservaWeb
         {
-            Id = datos.IdOperacion, ApartadoId = apartado.Id, UsuarioId = usuarioId, CreadoPorId = usuarioId, PaqueteId = paquete.Id,
+            Id = datos.IdOperacion, ReglamentoAceptadoEnUtc = ahora, ReglamentoUrl = UrlReglamento,
+            ApartadoId = apartado.Id, UsuarioId = usuarioId, CreadoPorId = usuarioId, PaqueteId = paquete.Id,
             PaqueteVersion = paquete.Version, CodigoPaquete = paquete.Codigo, NombrePaquete = paquete.Nombre, DescripcionPaquete = paquete.Descripcion,
             IncluyeMarkdown = paquete.IncluyeMarkdown, RequisitosMarkdown = paquete.RequisitosMarkdown, SolicitudHash = hash,
             PrecioPorPersona = paquete.PrecioPorPersona.Value, PrecioSocioInformativo = paquete.PrecioSocioCartaq, Total = total,
@@ -289,7 +297,8 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
                 p.ClientePersonaId, p.NumeroCliente, p.CantidadPaquetes,
                 r.EsCanjePremio ? 0m : p.PrecioUnitarioCartaq ?? r.PrecioPorPersona,
                 r.EsCanjePremio ? 0m : (p.PrecioUnitarioCartaq ?? r.PrecioPorPersona) * p.CantidadPaquetes + p.Extras.Sum(e => e.Precio * e.Cantidad),
-                p.PrecioUnitarioCartaq.HasValue, p.Id, p.Extras.Select(e => new ExtraDetalle(e.ExtraId, e.Nombre, e.Precio, e.Cantidad, e.EnClub)).ToArray())).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,null,r.LiberadoEnUtc)).SingleOrDefaultAsync(ct);
+                p.PrecioUnitarioCartaq.HasValue, p.Id, p.Extras.Select(e => new ExtraDetalle(e.ExtraId, e.Nombre, e.Precio, e.Cantidad, e.EnClub)).ToArray())).ToArray(),r.EstadoAsistencia,r.VersionBeneficiarios,r.EsCanjePremio,null,r.LiberadoEnUtc,
+            r.ReglamentoAceptadoEnUtc, r.ReglamentoAceptadoEnUtc.HasValue ? r.CreadoPorId : null, r.ReglamentoUrl)).SingleOrDefaultAsync(ct);
         return reserva is null ? null : reserva with { CorreoCliente=await cuentas.ConsultarCorreoAsync(reserva.ClienteId,ct) };
     }
     private IQueryable<ReservaWeb> Cargar() => db.ReservasWeb.AsNoTracking().Include(r => r.Participantes).ThenInclude(p => p.Linea).Include(r => r.Consumibles)

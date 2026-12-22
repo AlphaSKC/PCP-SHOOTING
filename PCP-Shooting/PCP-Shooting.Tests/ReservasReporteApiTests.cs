@@ -17,7 +17,7 @@ public sealed class ReservasReporteApiTests
         {
             var respuesta = await admin.PostAsJsonAsync("/api/reservas/mostrador", new
             {
-                idOperacion = Guid.NewGuid(), clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+                idOperacion = Guid.NewGuid(), aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
                 fecha = "2026-11-20", hora = "11:00:00",
                 participantes = new[] { new { lineaId = app.Leer(db => db.LineasTiro.Single(l => l.Numero == numero).Id),
                     nombre = "Participante", nacimiento = "2000-01-01" } }

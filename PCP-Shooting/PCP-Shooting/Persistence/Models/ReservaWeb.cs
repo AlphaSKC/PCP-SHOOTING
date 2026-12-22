@@ -11,6 +11,8 @@ public sealed class ReservaWeb
     public Guid Id { get; set; }
     public Guid? ApartadoId { get; set; }
     public Guid UsuarioId { get; set; }
+    public DateTime? ReglamentoAceptadoEnUtc { get; set; }
+    public string? ReglamentoUrl { get; set; }
     public Guid CreadoPorId { get; set; }
     public bool EsMostrador { get; set; }
     public bool EsCanjePremio { get; set; }

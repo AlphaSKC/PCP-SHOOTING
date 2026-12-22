@@ -27,7 +27,7 @@ public sealed class ReservasWebApiTests
         var opciones = (await guardado.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("extras");
         var apartadoId = await Apartar(app, cliente);
         var idOperacion = Guid.NewGuid();
-        object DatosExtra(int cantidad) => new { idOperacion, apartadoId, participantes = new[] {
+        object DatosExtra(int cantidad) => new { idOperacion, aceptaReglamento = true, apartadoId, participantes = new[] {
             new { lineaId = Linea(app), nombre = "Ana", nacimiento = "2000-01-01", cantidadPaquetes = 2,
                 extras = new[] { new { extraId = opciones[1].GetProperty("id"), cantidad } } }
         }};
@@ -72,7 +72,7 @@ public sealed class ReservasWebApiTests
         }
         Assert.Equal(1, await Libres());
         var apartadoId = await Apartar(app, cliente);
-        object Solicitud(int cantidad) => new { idOperacion = Guid.NewGuid(), apartadoId, participantes = new[] {
+        object Solicitud(int cantidad) => new { idOperacion = Guid.NewGuid(), aceptaReglamento = true, apartadoId, participantes = new[] {
             new { lineaId = Linea(app), nombre = "Ana", nacimiento = "2000-01-01", cantidadPaquetes = 2,
                 extras = new[] { new { extraId = extra, cantidad } } }
         }};
@@ -93,7 +93,30 @@ public sealed class ReservasWebApiTests
         return id;
     }
     private static object Datos(DisponibilidadTestApp app, Guid id, Guid apartado, string nacimiento = "2000-01-01", string? tutor = null, string? nacimientoTutor = null) =>
-        new { idOperacion = id, apartadoId = apartado, participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento, tutorNombre = tutor, tutorNacimiento = nacimientoTutor } } };
+        new { idOperacion = id, aceptaReglamento = true, apartadoId = apartado, participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento, tutorNombre = tutor, tutorNacimiento = nacimientoTutor } } };
+
+    [Fact]
+    public async Task ReglamentoObligatorioYRegistroEstableEnReintentos()
+    {
+        using var app = new DisponibilidadTestApp();
+        using var cliente = app.ClientePara("cliente");
+        using var admin = app.ClientePara("admin");
+        var apartadoId = await Apartar(app, cliente);
+        var idOperacion = Guid.NewGuid();
+        var participantes = new[] { new { lineaId = Linea(app), nombre = "Adulto", nacimiento = "2000-01-01" } };
+        const string ruta = "/api/reservas";
+        Assert.Equal(HttpStatusCode.BadRequest, (await cliente.PostAsJsonAsync(ruta, new { idOperacion, apartadoId, participantes })).StatusCode);
+        var orden = new { idOperacion, apartadoId, participantes, aceptaReglamento = true };
+        Assert.Equal(HttpStatusCode.BadRequest, (await cliente.PostAsJsonAsync(ruta, orden with { aceptaReglamento = false })).StatusCode);
+        var ahora = app.Reloj.Ahora.UtcDateTime;
+        (await cliente.PostAsJsonAsync(ruta, orden)).EnsureSuccessStatusCode();
+        app.Reloj.Ahora = app.Reloj.Ahora.AddMinutes(1);
+        (await cliente.PostAsJsonAsync(ruta, orden)).EnsureSuccessStatusCode();
+        var detalle = await admin.GetFromJsonAsync<JsonElement>($"{ruta}/administracion/{idOperacion}");
+        Assert.Equal(PerfilesFactory.ClienteId, detalle.GetProperty("reglamentoAceptadoPorId").GetGuid());
+        Assert.Equal(ahora, detalle.GetProperty("reglamentoAceptadoEnUtc").GetDateTime());
+        Assert.StartsWith("https://pcpshooting.com/", detalle.GetProperty("reglamentoUrl").GetString());
+    }
 
     [Fact]
     public async Task CreaPendienteConPlazoOriginalYConservaSnapshotSinCobrar()
@@ -187,7 +210,7 @@ public sealed class ReservasWebApiTests
         var id = Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.Cliente.PostAsJsonAsync("/api/reservas", Datos(app, id, apartado))).StatusCode);
         var lineaAjena = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 2).Id);
-        Assert.Equal(HttpStatusCode.BadRequest, (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = id, apartadoId = apartado,
+        Assert.Equal(HttpStatusCode.BadRequest, (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = id, aceptaReglamento = true, apartadoId = apartado,
             participantes = new[] { new { lineaId = lineaAjena, nombre = "Adulto", nacimiento = "2000-01-01" } } })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await cliente.PostAsJsonAsync("/api/reservas", Datos(app, id, apartado))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await cliente.PostAsJsonAsync("/api/reservas", Datos(app, id, apartado, "1990-01-01"))).StatusCode);

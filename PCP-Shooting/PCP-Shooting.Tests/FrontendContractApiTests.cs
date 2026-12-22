@@ -55,7 +55,7 @@ public sealed class FrontendContractApiTests
         Verificar((await cliente.GetFromJsonAsync<JsonElement>("/api/apartados")).GetProperty("elementos")[0]);
         Verificar(await (await cliente.PostAsJsonAsync("/api/apartados", datos)).Content.ReadFromJsonAsync<JsonElement>());
         var reservaId = Guid.NewGuid();
-        var solicitud = new { idOperacion = reservaId, apartadoId, participantes = lineas.Select(l => new { lineaId = l.Id, nombre = "Adulto", nacimiento = "2000-01-01" }).ToArray() };
+        var solicitud = new { idOperacion = reservaId, aceptaReglamento = true, apartadoId, participantes = lineas.Select(l => new { lineaId = l.Id, nombre = "Adulto", nacimiento = "2000-01-01" }).ToArray() };
         var reserva = await cliente.PostAsJsonAsync("/api/reservas", solicitud);
         Assert.Equal(HttpStatusCode.Created, reserva.StatusCode);
         void VerificarReserva(JsonElement r)

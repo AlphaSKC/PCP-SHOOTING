@@ -10,6 +10,9 @@ public sealed class ReservaWebConfiguration : IEntityTypeConfiguration<ReservaWe
     {
         e.HasKey(r => r.Id);
         e.Property(r => r.Id).ValueGeneratedNever();
+        e.Property(r => r.ReglamentoUrl).HasMaxLength(2048);
+        e.ToTable("ReservasWeb", t => t.HasCheckConstraint("CK_ReservaWeb_Reglamento",
+            "(\"ReglamentoAceptadoEnUtc\" IS NULL) = (\"ReglamentoUrl\" IS NULL)"));
         e.Property(r=>r.VersionAsistencia).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
         e.Property(r=>r.VersionBeneficiarios).IsConcurrencyToken().HasDefaultValueSql("gen_random_uuid()");
         e.Property(r=>r.EstadoAsistencia).HasDefaultValue(EstadoAsistenciaReserva.Pendiente);

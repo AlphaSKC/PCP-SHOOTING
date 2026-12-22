@@ -59,11 +59,52 @@ public sealed class ResponsivasTests
     }
 
     [Fact]
-    public async Task TutorFirmaPorMenorYSeNecesitanLasFirmasDeTodosLosParticipantes()
+    public async Task AdultoSinDocumentoPuedeLlegarYNoApareceEnPendientes()
     {
-        using var app=App();var (reserva,adulto)=Reserva(app);var menor=app.Leer(db=>{var c=new ClientePersona {Id=Guid.NewGuid(),TutorUsuarioId=PerfilesFactory.ClienteId,NombreMenor="Hijo",NumeroCliente="695184237",Nacimiento=new(2014,1,1),CreadoEnUtc=DateTime.UtcNow};db.Add(c);var p=new ParticipanteReserva {Id=Guid.NewGuid(),ReservaId=reserva,LineaId=db.LineasTiro.Skip(1).First().Id,Nombre="Hijo",Nacimiento=c.Nacimiento.Value,ClientePersonaId=c.Id,NumeroCliente=c.NumeroCliente,TutorNombre="Cliente de prueba",TutorNacimiento=new(2000,1,1)};db.Add(p);db.SaveChanges();return p.Id;});
-        var doc=await Documento(app,true);var f=await Firmar(app,reserva,menor,doc);Assert.True(f.EsTutor);Assert.Equal(12,f.EdadParticipante);Assert.Equal("Cliente de prueba",f.NombreFirmante);await Revisar(app,f.Id,true);
-        using var recepcion=app.Cliente("recepcion");Assert.False((await recepcion.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
+        using var app = App(false);
+        var (reserva, participante) = Reserva(app);
+        using var cliente = app.Cliente("cliente");
+        using var personal = app.Cliente("recepcion");
+        app.Leer(db => {
+            var p = db.ParticipantesReserva.Single(x=>x.Id==participante);
+            p.Nacimiento = new DateOnly(2008,12,15);
+            db.Set<ClientePersona>().Single(x=>x.Id==p.ClientePersonaId).Nacimiento = p.Nacimiento;
+            return db.SaveChanges();
+        });
+        var estado = (await cliente.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!;
+        Assert.True(estado.Completas);
+        Assert.Null(estado.MotivoBloqueo);
+        var adulto = Assert.Single(estado.Participantes);
+        Assert.Equal("NoRequiere",adulto.Estado);
+        Assert.False(adulto.PuedeFirmar);
+        Assert.Empty(adulto.CamposRequeridos);
+        var pendientes = await cliente.GetFromJsonAsync<JsonElement>("/api/responsivas/pendientes");
+        Assert.Equal(0, pendientes.GetProperty("total").GetInt32());
+        ((RelojDisponibilidad)app.Services.GetRequiredService<TimeProvider>()).Ahora=DateTimeOffset.Parse("2026-12-15T16:00:00Z");
+        var datos=new {idOperacion=Guid.NewGuid(),version=app.Leer(db=>db.ReservasWeb.Single(r=>r.Id==reserva).VersionAsistencia)};
+        (await personal.PostAsJsonAsync($"/api/reservas/administracion/{reserva}/llegada",datos)).EnsureSuccessStatusCode();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TutorFirmaPorMenorYLaReglaAdultaEsConfigurable(bool exigirAdultos)
+    {
+        using var app=App(exigirAdultos);var (reserva,adulto)=Reserva(app);var menor=app.Leer(db=>{var c=new ClientePersona {Id=Guid.NewGuid(),TutorUsuarioId=PerfilesFactory.ClienteId,NombreMenor="Hijo",NumeroCliente="695184237",Nacimiento=new(2014,1,1),CreadoEnUtc=DateTime.UtcNow};db.Add(c);var p=new ParticipanteReserva {Id=Guid.NewGuid(),ReservaId=reserva,LineaId=db.LineasTiro.Skip(1).First().Id,Nombre="Hijo",Nacimiento=c.Nacimiento.Value,ClientePersonaId=c.Id,NumeroCliente=c.NumeroCliente,TutorNombre="Cliente de prueba",TutorNacimiento=new(2000,1,1)};db.Add(p);db.SaveChanges();return p.Id;});
+        var doc=await Documento(app,true);
+        using var titular=app.Cliente("cliente");
+        var pendientes=await titular.GetFromJsonAsync<JsonElement>("/api/responsivas/pendientes");
+        Assert.Equal(exigirAdultos?2:1,pendientes.GetProperty("total").GetInt32());
+        var f=await Firmar(app,reserva,menor,doc);
+        Assert.False((await titular.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);Assert.True(f.EsTutor);Assert.Equal(12,f.EdadParticipante);Assert.Equal("Cliente de prueba",f.NombreFirmante);await Revisar(app,f.Id,true);
+        using var recepcion=app.Cliente("recepcion");
+        Assert.Equal(!exigirAdultos,(await recepcion.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
+        if(!exigirAdultos)
+        {
+            var solicitud=new { idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo() };
+            Assert.Equal(HttpStatusCode.Conflict,(await titular.PostAsJsonAsync($"/api/reservas/{reserva}/responsivas/{adulto}/firmas",solicitud)).StatusCode);
+            return;
+        }
         var propia=await Firmar(app,reserva,adulto,doc);await Revisar(app,propia.Id,true);Assert.True((await recepcion.GetFromJsonAsync<EstadoResponsivasReserva>($"/api/reservas/{reserva}/responsivas"))!.Completas);
     }
 
@@ -170,7 +211,7 @@ public sealed class ResponsivasTests
         Assert.Equal(HttpStatusCode.Conflict,(await cliente.GetAsync($"/api/responsivas/firmas/{evidencia.Id}")).StatusCode);
     }
 
-    private static MercadoPagoApiTests.AppPago App()=>new(s=>{s.RemoveAll<TimeProvider>();s.AddSingleton<TimeProvider>(new RelojDisponibilidad(DateTimeOffset.Parse("2026-12-15T15:00:00Z")));});
+    private static MercadoPagoApiTests.AppPago App(bool exigirAdultos=true)=>new(s=>{s.Configure<ResponsivasOptions>(o=>o.AdultosRequierenResponsiva=exigirAdultos);s.RemoveAll<TimeProvider>();s.AddSingleton<TimeProvider>(new RelojDisponibilidad(DateTimeOffset.Parse("2026-12-15T15:00:00Z")));});
     private static object Trazo()=>new[]{new[]{new{x=10,y=10},new{x=70,y=80},new{x=100,y=20}}};
     private static async Task<Guid> Documento(MercadoPagoApiTests.AppPago app,bool oficial,string codigo="v1",string? texto=null,string aplicaA="General",string? lugar=null){using var admin=app.Cliente("admin");var r=await admin.PostAsJsonAsync("/api/administracion/responsivas/documentos",new {idOperacion=Guid.NewGuid(),codigoVersion=codigo,aplicaA,lugar,titulo="Responsiva de prueba",textoMarkdown=texto??"Texto usado solamente en las pruebas automatizadas.",esOficial=oficial,referenciaAprobacionCliente=oficial?"Referencia ficticia en prueba aislada":null});r.EnsureSuccessStatusCode();var id=(await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();var activa=(await admin.GetFromJsonAsync<DocumentoActivoResponsivaConsulta>("/api/responsivas/documento-activo"))!;(await admin.PutAsJsonAsync("/api/administracion/responsivas/documento-activo",new {version=activa.Version,documentoId=id})).EnsureSuccessStatusCode();return id;}
     private static async Task<ResponsivaFirmadaConsulta> Firmar(MercadoPagoApiTests.AppPago app,Guid reserva,Guid participante,Guid doc){using var cliente=app.Cliente("cliente");var r=await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/responsivas/{participante}/firmas",new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo()});r.EnsureSuccessStatusCode();return (await r.Content.ReadFromJsonAsync<ResponsivaFirmadaConsulta>())!;}
