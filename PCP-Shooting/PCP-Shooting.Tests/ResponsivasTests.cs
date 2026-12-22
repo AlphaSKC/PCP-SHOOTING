@@ -106,9 +106,73 @@ public sealed class ResponsivasTests
         (await recepcion.PostAsJsonAsync($"/api/administracion/responsivas/firmas/{id}/revision",new {idOperacion=Guid.NewGuid(),aprobada=true})).EnsureSuccessStatusCode();
         var estado=await recepcion.GetFromJsonAsync<JsonElement>($"/api/reservas/{reserva}/responsivas");Assert.False(estado.GetProperty("completas").GetBoolean());
     }
+    [Fact]
+    public async Task F38SeparaParticipantesYProtegeLosDatosDelMenor()
+    {
+        using var app = App();
+        var (reserva, adulto) = Reserva(app);
+        var menor = app.Leer(db =>
+        {
+            var hijo = new ClientePersona { Id=Guid.NewGuid(), TutorUsuarioId=PerfilesFactory.ClienteId,
+                NombreMenor="Hijo", NumeroCliente="695184237", Nacimiento=new(2014,1,1), CreadoEnUtc=DateTime.UtcNow };
+            db.Add(hijo);
+            var p = new ParticipanteReserva { Id=Guid.NewGuid(), ReservaId=reserva, LineaId=db.LineasTiro.Skip(1).First().Id,
+                Nombre="Hijo", Nacimiento=hijo.Nacimiento.Value, ClientePersonaId=hijo.Id, NumeroCliente=hijo.NumeroCliente,
+                TutorNombre="Cliente de prueba", TutorNacimiento=new(2000,1,1) };
+            db.Add(p);
+            db.SaveChanges();
+            return p.Id;
+        });
+        using var cliente = app.Cliente("cliente");
+        using var admin = app.Cliente("admin");
+        var baseUrl = $"/api/reservas/{reserva}/responsivas";
+        var doc = await Documento(app,true,"M1",aplicaA:"Menores",lugar:"Sede Norte");
+        var estado = (await cliente.GetFromJsonAsync<EstadoResponsivasReserva>(baseUrl))!;
+        Assert.Null(estado.Documento);
+        Assert.False(estado.Participantes.Single(p=>p.ParticipanteId==adulto).PuedeFirmar);
+        var ficha = estado.Participantes.Single(p=>p.ParticipanteId==menor);
+        Assert.Equal("Menores",ficha.Documento!.AplicaA);
+        Assert.Equal(8,ficha.CamposRequeridos.Count);
+        var datos = new DatosResponsiva(null,"<script>Privado</script>","Madre","5551234567","INE","F123",
+            new("Contacto","5550000000","Tía"));
+        var firma = new { idOperacion=Guid.NewGuid(), documentoId=doc, acepto=true, trazos=Trazo(), datos };
+        var ruta = $"{baseUrl}/{menor}/firmas";
+        Assert.Equal(HttpStatusCode.Conflict,(await cliente.PostAsJsonAsync($"{baseUrl}/{adulto}/firmas",firma)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await cliente.PostAsJsonAsync(ruta,firma with { datos=datos with { Lugar="Otra" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await cliente.PostAsJsonAsync(ruta,firma with { datos=datos with { ContactoEmergencia=null } })).StatusCode);
+        var respuesta = await cliente.PostAsJsonAsync(ruta,firma);
+        respuesta.EnsureSuccessStatusCode();
+        var evidencia = (await respuesta.Content.ReadFromJsonAsync<ResponsivaFirmadaConsulta>())!;
+        Assert.Equal("Sede Norte",evidencia.Datos!.Lugar);
+        (await cliente.PostAsJsonAsync(ruta,firma)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict,(await cliente.PostAsJsonAsync(ruta,firma with { datos=datos with { Telefono="Otro" } })).StatusCode);
+        Assert.DoesNotContain("Privado",await admin.GetStringAsync(baseUrl));
+        var descarga = await admin.GetStringAsync($"/api/responsivas/firmas/{evidencia.Id}/descarga");
+        Assert.Contains("&lt;script&gt;Privado",descarga);
+        Assert.Contains("F123",descarga);
+        await Revisar(app,evidencia.Id,true);
+        await Documento(app,true,"M2",aplicaA:"Menores");
+        var docAdulto = await Documento(app,true,"A1",aplicaA:"Adultos");
+        estado = (await admin.GetFromJsonAsync<EstadoResponsivasReserva>(baseUrl))!;
+        Assert.Equal(doc,estado.Participantes.Single(p=>p.ParticipanteId==menor).Documento!.Id);
+        Assert.Equal("lugar",Assert.Single(estado.Participantes.Single(p=>p.ParticipanteId==adulto).CamposRequeridos).Clave);
+        var respuestaAdulto = await cliente.PostAsJsonAsync($"{baseUrl}/{adulto}/firmas",firma with {
+            idOperacion=Guid.NewGuid(), documentoId=docAdulto, datos=new DatosResponsiva("Sede Norte") });
+        respuestaAdulto.EnsureSuccessStatusCode();
+        Assert.False((await admin.GetFromJsonAsync<EstadoResponsivasReserva>(baseUrl))!.Completas);
+        await Revisar(app,(await respuestaAdulto.Content.ReadFromJsonAsync<ResponsivaFirmadaConsulta>())!.Id,true);
+        Assert.True((await admin.GetFromJsonAsync<EstadoResponsivasReserva>(baseUrl))!.Completas);
+        app.Leer(db => {
+            db.Set<ResponsivaFirmada>().Single(f=>f.Id==evidencia.Id).Datos=JsonSerializer.SerializeToElement(new DatosResponsiva("Alterado"));
+            return db.SaveChanges();
+        });
+        Assert.False((await admin.GetFromJsonAsync<EstadoResponsivasReserva>(baseUrl))!.Completas);
+        Assert.Equal(HttpStatusCode.Conflict,(await cliente.GetAsync($"/api/responsivas/firmas/{evidencia.Id}")).StatusCode);
+    }
+
     private static MercadoPagoApiTests.AppPago App()=>new(s=>{s.RemoveAll<TimeProvider>();s.AddSingleton<TimeProvider>(new RelojDisponibilidad(DateTimeOffset.Parse("2026-12-15T15:00:00Z")));});
     private static object Trazo()=>new[]{new[]{new{x=10,y=10},new{x=70,y=80},new{x=100,y=20}}};
-    private static async Task<Guid> Documento(MercadoPagoApiTests.AppPago app,bool oficial,string codigo="v1",string? texto=null){using var admin=app.Cliente("admin");var r=await admin.PostAsJsonAsync("/api/administracion/responsivas/documentos",new {idOperacion=Guid.NewGuid(),codigoVersion=codigo,titulo="Responsiva de prueba",textoMarkdown=texto??"Texto usado solamente en las pruebas automatizadas.",esOficial=oficial,referenciaAprobacionCliente=oficial?"Referencia ficticia en prueba aislada":null});r.EnsureSuccessStatusCode();var id=(await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();var activa=(await admin.GetFromJsonAsync<DocumentoActivoResponsivaConsulta>("/api/responsivas/documento-activo"))!;(await admin.PutAsJsonAsync("/api/administracion/responsivas/documento-activo",new {version=activa.Version,documentoId=id})).EnsureSuccessStatusCode();return id;}
+    private static async Task<Guid> Documento(MercadoPagoApiTests.AppPago app,bool oficial,string codigo="v1",string? texto=null,string aplicaA="General",string? lugar=null){using var admin=app.Cliente("admin");var r=await admin.PostAsJsonAsync("/api/administracion/responsivas/documentos",new {idOperacion=Guid.NewGuid(),codigoVersion=codigo,aplicaA,lugar,titulo="Responsiva de prueba",textoMarkdown=texto??"Texto usado solamente en las pruebas automatizadas.",esOficial=oficial,referenciaAprobacionCliente=oficial?"Referencia ficticia en prueba aislada":null});r.EnsureSuccessStatusCode();var id=(await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();var activa=(await admin.GetFromJsonAsync<DocumentoActivoResponsivaConsulta>("/api/responsivas/documento-activo"))!;(await admin.PutAsJsonAsync("/api/administracion/responsivas/documento-activo",new {version=activa.Version,documentoId=id})).EnsureSuccessStatusCode();return id;}
     private static async Task<ResponsivaFirmadaConsulta> Firmar(MercadoPagoApiTests.AppPago app,Guid reserva,Guid participante,Guid doc){using var cliente=app.Cliente("cliente");var r=await cliente.PostAsJsonAsync($"/api/reservas/{reserva}/responsivas/{participante}/firmas",new {idOperacion=Guid.NewGuid(),documentoId=doc,acepto=true,trazos=Trazo()});r.EnsureSuccessStatusCode();return (await r.Content.ReadFromJsonAsync<ResponsivaFirmadaConsulta>())!;}
     private static async Task Revisar(MercadoPagoApiTests.AppPago app,Guid firma,bool aprobada,string? motivo=null){using var admin=app.Cliente("admin");var datos=new {idOperacion=Guid.NewGuid(),aprobada,motivo};var ruta=$"/api/administracion/responsivas/firmas/{firma}/revision";(await admin.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();(await admin.PostAsJsonAsync(ruta,datos)).EnsureSuccessStatusCode();}
     private static (Guid Reserva,Guid Participante) Reserva(MercadoPagoApiTests.AppPago app)

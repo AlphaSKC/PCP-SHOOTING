@@ -428,7 +428,7 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.HasIndex("DocumentoNuevoId");
 
-                    b.HasIndex("ReservaId")
+                    b.HasIndex("ReservaId", "DocumentoNuevoId")
                         .IsUnique();
 
                     b.ToTable("CambiosDocumentoResponsiva", (string)null);
@@ -1050,6 +1050,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<Guid?>("DocumentoActivoId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("DocumentoMenoresId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
@@ -1059,6 +1062,8 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasIndex("ActualizadoPorId");
 
                     b.HasIndex("DocumentoActivoId");
+
+                    b.HasIndex("DocumentoMenoresId");
 
                     b.ToTable("ConfiguracionResponsivas", null, t =>
                         {
@@ -1434,6 +1439,13 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AplicaA")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("General");
+
                     b.Property<string>("CodigoVersion")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -1447,6 +1459,10 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.Property<bool>("EsOficial")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Lugar")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<string>("ReferenciaAprobacionCliente")
                         .HasMaxLength(500)
@@ -1482,6 +1498,8 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.ToTable("DocumentosResponsiva", null, t =>
                         {
                             t.HasCheckConstraint("CK_DocumentoResponsiva_Oficial", "NOT \"EsOficial\" OR (\"ReferenciaAprobacionCliente\" IS NOT NULL AND length(trim(\"ReferenciaAprobacionCliente\"))>0)");
+
+                            t.HasCheckConstraint("CK_DocumentoResponsiva_Tipo", "\"AplicaA\" IN ('General','Adultos','Menores')");
                         });
                 });
 
@@ -1667,13 +1685,19 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime>("CreadoEnUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("DocumentoId")
+                    b.Property<Guid?>("DocumentoId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DocumentoMenoresId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("DocumentoId");
+
+                    b.HasIndex("DocumentoMenoresId");
 
                     b.ToTable("ExpedientesResponsiva", (string)null);
                 });
@@ -4216,6 +4240,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<Guid>("ClientePersonaId")
                         .HasColumnType("uuid");
 
+                    b.Property<JsonElement?>("Datos")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid>("DocumentoId")
                         .HasColumnType("uuid");
 
@@ -4750,6 +4777,11 @@ namespace PCP_Shooting.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("DocumentoActivoId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoMenoresId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.ConsumiblePaquete", b =>
@@ -4921,8 +4953,12 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
                         .WithMany()
                         .HasForeignKey("DocumentoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.DocumentoResponsiva", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoMenoresId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("PCP_Shooting.Persistence.Models.ReservaWeb", null)
                         .WithOne()

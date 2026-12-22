@@ -3,6 +3,8 @@ namespace PCP_Shooting.Persistence.Models;
 public sealed class DocumentoResponsiva
 {
     public Guid Id {get;set;}
+    public string AplicaA {get;set;}="General";
+    public string? Lugar {get;set;}
     public string CodigoVersion {get;set;}="";
     public string Titulo {get;set;}="";
     public string TextoMarkdown {get;set;}="";
@@ -16,6 +18,7 @@ public sealed class DocumentoResponsiva
 public sealed class ConfiguracionResponsivas
 {
     public Guid Id {get;set;}=new("145d61dc-d138-413d-89e1-0fc6d41b4976");
+    public Guid? DocumentoMenoresId {get;set;}
     public Guid? DocumentoActivoId {get;set;}
     public Guid Version {get;set;}=Guid.NewGuid();
     public Guid ActualizadoPorId {get;set;}
@@ -23,9 +26,10 @@ public sealed class ConfiguracionResponsivas
 }
 public sealed class ExpedienteResponsiva
 {
-    // Un documento por reserva, fijado al registrar la primera firma.
+    // Cada tipo queda fijado al registrar su primera firma. DocumentoId corresponde a adultos.
+    public Guid? DocumentoMenoresId {get;set;}
     public Guid Id {get;set;}
-    public Guid DocumentoId {get;set;}
+    public Guid? DocumentoId {get;set;}
     public DateTime CreadoEnUtc {get;set;}
 }
 public sealed class ResponsivaFirmada
@@ -49,6 +53,7 @@ public sealed class ResponsivaFirmada
     public TimeOnly HoraReserva {get;set;}
     public string ZonaHoraria {get;set;}="";
     public DateTime FirmadoEnUtc {get;set;}
+    public System.Text.Json.JsonElement? Datos {get;set;}
     public System.Text.Json.JsonElement Trazos {get;set;}
     public string FirmaHash {get;set;}="";
     public string VinculoHash {get;set;}="";
