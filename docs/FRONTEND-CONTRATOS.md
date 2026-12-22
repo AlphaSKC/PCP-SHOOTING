@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## E01–E04 · Correos
+
+[Guía para Thiago](PLANTILLAS-CORREO.md) con archivos, asuntos, variables, botones y pruebas de aceptación. E01–E03 usan la sintaxis de Supabase. E04 se integra en el backend de reservas.
+
 ## F39 · Carta de alimentos
 
 [Gestión y carta pública](ALIMENTOS.md) incluyen `seccion`, `ordenCarta` y `soloMayores`. Mostrar el motivo del 409 de [pedidos](ORDENES-ALIMENTOS.md) cuando falte la fecha de nacimiento o no se cumpla la edad mínima. En mostrador, indicar al personal que compruebe la identificación.

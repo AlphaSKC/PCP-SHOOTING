@@ -2,6 +2,17 @@
 
 Última actualización: **22 de diciembre de 2026**.
 
+### E01–E04 · Diseño de correos pendiente de Thiago
+
+[Guía de entrega, variables y ejemplos HTML](PLANTILLAS-CORREO.md). Thiago entrega los diseños y Kevin integra y valida los envíos. Se puede diseñar con datos ficticios mientras llega el acceso a DNS.
+
+| ID | Plantilla | Integración | Criterio de cierre |
+|---|---|---|---|
+| E01 | Confirmación de registro | Supabase · Confirm signup | El alta y el reenvío permiten confirmar la cuenta y volver al login. |
+| E02 | Recuperación de contraseña | Supabase · Reset password | El enlace permite establecer una contraseña nueva. |
+| E03 | Cambio de correo | Supabase · Change email address | Se completa el cambio y se vuelve al perfil. Validar ambas bandejas si se exige doble confirmación. |
+| E04 | Reserva pagada | Backend B05.1 → Resend | Integrar el rediseño sobre la plantilla existente y verificar el enlace privado y la identificación de pruebas. |
+
 **B05.1 · Clip Sandbox y plantilla HTML implementados.** [Contrato](CORREO-RESERVA-PAGADA.md) y [guía de producción](CONFIGURACION-PRODUCCION.md). Pasaron 802 pruebas locales sin concurrencia y una prueba de migración PostgreSQL. Checkout y reintentos simulados. Resend aceptó una muestra HTML con datos ficticios. Pendientes aplicar `20261222185923_B051CorreoClipSandbox`, publicar, configurar Azure y validar una reserva Sandbox de Vercel hasta Outlook con el titular autenticado. Producción requiere dominio verificado y credenciales definitivas.
 
 **F39 · Backend implementado.** Pasaron 800 pruebas locales y una de carta en PostgreSQL. Se excluyó concurrencia. [Carta por secciones](ALIMENTOS.md) y [validación de edad](ORDENES-ALIMENTOS.md) en ambas rutas de compra digital. Migración `20261222184424_F39CartaAlimentos` probada en ambos sentidos en un esquema aislado de PostgreSQL. Kevin confirmó que aplicó la migración. Pendientes publicar, validar con Thiago y marcar los productos +18 antes de ofrecerlos.
