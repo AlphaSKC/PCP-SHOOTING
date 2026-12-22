@@ -3,7 +3,7 @@ import { club } from '@/app/navigation';
 import { Button, ButtonAnchor, ButtonLink, EmptyState, FormAlert, MenuSkeleton, MobileActionBar, PageHero, Photo, QuantityStepper, StatusBadge, TextareaField, TextField } from '@/components/ui';
 import { IconCup, IconPlus } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { getPublicMenu, type MenuItem } from '@/features/alimentos/alimentosApi';
+import { getPublicMenu, groupMenu, type MenuItem } from '@/features/alimentos/alimentosApi';
 import {
   MAX_QTY,
   NOTES_MAX,
@@ -44,7 +44,14 @@ function MenuCard({ item, qty, canOrder, onQty }: { item: MenuItem; qty: number;
         </div>
       )}
       <div className={styles.itemText}>
-        <h3 className={styles.itemName}>{item.name}</h3>
+        <h3 className={styles.itemName}>
+          {item.name}
+          {item.adultsOnly && (
+            <span className={styles.adultTag} title="Solo mayores de 18 años">
+              +18
+            </span>
+          )}
+        </h3>
         {item.description && <p className={styles.itemDesc}>{item.description}</p>}
         {item.notes && <Markdown className={styles.apiNotes}>{item.notes}</Markdown>}
         <div className={styles.apiFoot}>
@@ -345,7 +352,7 @@ export function AlimentosApiPage() {
               <h2 id="carta" className={styles.menuTitle}>
                 Carta
               </h2>
-              {(menu?.length ?? 0) > 6 && <TextField label="Buscar en la carta" hideLabel placeholder="Buscar: agua, café, hamburguesa…" value={q} onChange={(e) => setQ(e.target.value)} />}
+              {(menu?.length ?? 0) > 6 && <TextField label="Buscar en la carta" hideLabel placeholder="Buscar: corona, agua, tacos…" value={q} onChange={(e) => setQ(e.target.value)} />}
             </div>
 
             {loading && !menu ? (
@@ -365,11 +372,17 @@ export function AlimentosApiPage() {
                 }
               />
             ) : (
-              <ul className={styles.items}>
-                {visible.map((m) => (
-                  <MenuCard key={m.id} item={m} qty={qty[m.id] ?? 0} canOrder={canOrder} onQty={(n) => setItemQty(m.id, n)} />
-                ))}
-              </ul>
+              // F39: por secciones si los productos las traen; si no, una sola lista.
+              groupMenu(visible).map((g) => (
+                <div key={g.section ?? 'carta'} className={styles.menuSection}>
+                  {g.section && <h3 className={styles.sectionTitle}>{g.section}</h3>}
+                  <ul className={styles.items}>
+                    {[...g.items].sort((a, b) => Number(a.soldOut) - Number(b.soldOut)).map((m) => (
+                      <MenuCard key={m.id} item={m} qty={qty[m.id] ?? 0} canOrder={canOrder} onQty={(n) => setItemQty(m.id, n)} />
+                    ))}
+                  </ul>
+                </div>
+              ))
             )}
           </section>
         </div>

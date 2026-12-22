@@ -23,9 +23,41 @@ export type MenuItem = {
   notes: string | null;
   stock: number;
   soldOut: boolean;
+  /** F39 (propuesto): sección de la carta («Cervezas», «Snacks»…), orden dentro de la carta y venta solo a mayores de 18. */
+  section: string | null;
+  order: number | null;
+  adultsOnly: boolean;
 };
 
-type ApiMenuItem = { id: string; sku: string; nombre: string; descripcion: string | null; precio: number; imagenUrl: string | null; notasMarkdown: string | null; existencia: number; agotado: boolean };
+type ApiMenuItem = {
+  id: string;
+  sku: string;
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  imagenUrl: string | null;
+  notasMarkdown: string | null;
+  existencia: number;
+  agotado: boolean;
+  seccion?: string | null;
+  ordenCarta?: number | null;
+  soloMayores?: boolean;
+};
+
+/** Secciones sugeridas según la carta entregada por el club (21 dic). */
+export const MENU_SECTIONS = ['Cervezas', 'Promoción de cervezas', 'Bebidas', 'Snacks', 'Tacos de guisado', 'Barbacoa'];
+
+/** Agrupa la carta por sección (en el orden del primer producto de cada una); sin secciones → un solo grupo. */
+export function groupMenu(items: MenuItem[]): { section: string | null; items: MenuItem[] }[] {
+  const byOrder = (a: MenuItem, b: MenuItem) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name, 'es');
+  if (!items.some((i) => i.section)) return [{ section: null, items }];
+  const groups = new Map<string, MenuItem[]>();
+  for (const i of [...items].sort(byOrder)) {
+    const key = i.section?.trim() || 'Otros';
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  }
+  return [...groups].map(([section, list]) => ({ section, items: list }));
+}
 
 export async function getPublicMenu(): Promise<MenuItem[]> {
   const list = await apiGetAll<ApiMenuItem>('/api/alimentos');
@@ -39,6 +71,9 @@ export async function getPublicMenu(): Promise<MenuItem[]> {
     notes: a.notasMarkdown,
     stock: a.existencia,
     soldOut: a.agotado,
+    section: a.seccion?.trim() || null,
+    order: a.ordenCarta ?? null,
+    adultsOnly: Boolean(a.soloMayores),
   }));
 }
 
@@ -56,9 +91,26 @@ export type FoodProduct = {
   stock: number;
   minStock: number | null;
   low: boolean;
+  /** F39: undefined = la API aún no tiene secciones (no se muestran ni se envían). */
+  section?: string | null;
+  order?: number | null;
+  adultsOnly?: boolean;
 };
 
-export type FoodDraft = { id: string | null; sku: string; name: string; description: string; price: string; notes: string; imageUrl: string | null };
+export type FoodDraft = {
+  id: string | null;
+  sku: string;
+  name: string;
+  description: string;
+  price: string;
+  notes: string;
+  imageUrl: string | null;
+  /** F39: null = la API no soporta secciones todavía. */
+  section: string | null;
+  order: string;
+  adultsOnly: boolean;
+  sectionsSupported: boolean;
+};
 
 type ApiProduct = {
   id: string;
@@ -71,6 +123,9 @@ type ApiProduct = {
   imagenUrl: string | null;
   notasMarkdown: string | null;
   stockMinimo: number | null;
+  seccion?: string | null;
+  ordenCarta?: number | null;
+  soloMayores?: boolean;
 };
 type ApiStock = { productoId: string; existencia: number; stockMinimo: number | null; bajoMinimo: boolean };
 
@@ -96,12 +151,13 @@ export async function listFoodProducts(): Promise<FoodProduct[]> {
         stock: s?.existencia ?? 0,
         minStock: s?.stockMinimo ?? p.stockMinimo,
         low: s?.bajoMinimo ?? false,
+        ...('seccion' in p ? { section: p.seccion ?? null, order: p.ordenCarta ?? null, adultsOnly: Boolean(p.soloMayores) } : {}),
       };
     })
     .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'es'));
 }
 
-export const emptyFood = (): FoodDraft => ({ id: null, sku: '', name: '', description: '', price: '', notes: '', imageUrl: null });
+export const emptyFood = (sectionsSupported = false): FoodDraft => ({ id: null, sku: '', name: '', description: '', price: '', notes: '', imageUrl: null, section: null, order: '', adultsOnly: false, sectionsSupported });
 export const toFoodDraft = (p: FoodProduct): FoodDraft => ({
   id: p.id,
   sku: p.sku,
@@ -110,6 +166,10 @@ export const toFoodDraft = (p: FoodProduct): FoodDraft => ({
   price: p.price == null ? '' : String(p.price),
   notes: p.notes ?? '',
   imageUrl: p.imageUrl,
+  section: p.section ?? null,
+  order: p.order == null ? '' : String(p.order),
+  adultsOnly: Boolean(p.adultsOnly),
+  sectionsSupported: p.section !== undefined,
 });
 
 export function validateFood(d: FoodDraft): string | null {
@@ -132,6 +192,8 @@ export async function saveFood(d: FoodDraft): Promise<string> {
     precio: parsePrice(d.price),
     especificacionesTecnicas: null,
     usaTallas: false,
+    // F39: solo si la API ya los conoce (si no, se ignorarían sin avisar).
+    ...(d.sectionsSupported ? { seccion: d.section?.trim() || null, ordenCarta: d.order.trim() ? Number(d.order) : null, soloMayores: d.adultsOnly } : {}),
   };
   const r = d.id ? await apiPut<WriteResult>(`/api/productos/${d.id}`, body) : await apiPost<WriteResult>('/api/productos', body);
   return r.id;

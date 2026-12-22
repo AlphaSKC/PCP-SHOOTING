@@ -698,7 +698,9 @@ function LoyaltyProgramSection() {
   const onOff = (v: boolean | undefined) => (v === undefined ? 'sin dato' : v ? 'activos' : 'pausados');
   const dirty = Boolean(config && draft) && JSON.stringify(config) !== JSON.stringify(draft);
   const previewRequired = draft?.required && draft.required > 0 ? Math.min(draft.required, 30) : (card?.required ?? STAMPS_FOR_REWARD);
-  const previewReward = draft ? rewardLabel(packages.find((p) => p.id === draft.rewardPackageId)?.name ?? draft.rewardPackageName) : (card?.reward ?? REWARD_NAME);
+  const previewReward = draft
+    ? draft.rewardText.trim() || rewardLabel(packages.find((p) => p.id === draft.rewardPackageId)?.name ?? draft.rewardPackageName)
+    : (card?.reward ?? REWARD_NAME);
 
   return (
     <Section title="Tarjeta de fidelidad">
@@ -729,13 +731,21 @@ function LoyaltyProgramSection() {
               onChange={(e) => setDraft({ ...draft, rewardPackageId: e.target.value || null })}
               options={[
                 { value: '', label: 'Sin definir' },
-                ...packages.map((p) => ({ value: p.id!, label: p.name })),
+                ...packages.map((p) => ({ value: p.id!, label: p.rewardOnly ? `${p.name} (solo premio)` : p.name })),
                 ...(draft.rewardPackageId && !packages.some((p) => p.id === draft.rewardPackageId)
                   ? [{ value: draft.rewardPackageId, label: `${draft.rewardPackageName ?? 'Paquete'} (inactivo)` }]
                   : []),
               ]}
             />
           </div>
+          <TextField
+            label="Nombre del premio (opcional)"
+            hint="Así lo ve el cliente en su tarjeta. Vacío = «<paquete> gratis»."
+            placeholder="Ej. Tirada gratis de 30 diábolos"
+            maxLength={120}
+            value={draft.rewardText}
+            onChange={(e) => setDraft({ ...draft, rewardText: e.target.value })}
+          />
           <Switch label="Generar premios al juntar los sellos" showLabel checked={draft.rewardsEnabled} onChange={(v) => setDraft({ ...draft, rewardsEnabled: v })} />
           <Switch label="Permitir canjear premios por una reserva gratis" showLabel checked={draft.redeemEnabled} onChange={(v) => setDraft({ ...draft, redeemEnabled: v })} />
           <p className={shared.muted}>Los cambios aplican a los premios nuevos: los ya generados conservan su paquete y sus sellos. Pausar el canje también pausa los premios ya generados.</p>

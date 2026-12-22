@@ -9,7 +9,7 @@ import { money } from '@/features/admin/format';
 import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, addStock, setProductActive, suggestSku, uploadProductImage } from '@/features/admin/productosApi';
 import { RichTextEditor } from '@/features/admin/RichTextEditor';
 import { AdminBody, AdminDrawer, DemoNote, IconAction, RowActions, UploadDrop } from '@/features/admin/ui';
-import { emptyFood, listFoodProducts, saveFood, toFoodDraft, validateFood, type FoodDraft, type FoodProduct } from '@/features/alimentos/alimentosApi';
+import { MENU_SECTIONS, emptyFood, listFoodProducts, saveFood, toFoodDraft, validateFood, type FoodDraft, type FoodProduct } from '@/features/alimentos/alimentosApi';
 import { Markdown } from '@/features/blog/Markdown';
 import { ApiError } from '@/lib/api';
 import { confirmDialog } from '@/lib/confirm';
@@ -257,7 +257,7 @@ export default function AdminAlimentosApi({ tabs }: { tabs?: ReactNode }) {
             <ButtonLink to="/alimentos" variant="secondary" target="_blank">
               Ver carta
             </ButtonLink>
-            <Button iconStart={<IconPlus size={16} />} onClick={() => edit(emptyFood(), true)}>
+            <Button iconStart={<IconPlus size={16} />} onClick={() => edit(emptyFood(items.some((i) => i.section !== undefined)), true)}>
               Nuevo producto
             </Button>
           </>
@@ -416,6 +416,33 @@ export default function AdminAlimentosApi({ tabs }: { tabs?: ReactNode }) {
                   />
                   <TextareaField label="Descripción (opcional)" rows={2} maxLength={1000} value={draft.description} onChange={(e) => setDraft((d) => d && { ...d, description: e.target.value })} />
                   <TextField label="Precio (MXN)" inputMode="decimal" placeholder="45" value={draft.price} onChange={(e) => setDraft((d) => d && { ...d, price: e.target.value })} />
+                  {draft.sectionsSupported && (
+                    <>
+                      <div className={styles.grid2}>
+                        <TextField
+                          label="Sección de la carta"
+                          hint="Mismo nombre = misma sección. Ej. Cervezas, Snacks, Barbacoa."
+                          list="secciones-carta"
+                          maxLength={60}
+                          value={draft.section ?? ''}
+                          onChange={(e) => setDraft((d) => d && { ...d, section: e.target.value || null })}
+                        />
+                        <TextField
+                          label="Orden en la carta (opcional)"
+                          hint="Menor = sale primero. Ordena también las secciones."
+                          inputMode="numeric"
+                          value={draft.order}
+                          onChange={(e) => setDraft((d) => d && { ...d, order: e.target.value.replace(/\D/g, '') })}
+                        />
+                      </div>
+                      <datalist id="secciones-carta">
+                        {[...new Set([...MENU_SECTIONS, ...items.map((i) => i.section).filter((x): x is string => Boolean(x))])].map((s) => (
+                          <option key={s} value={s} />
+                        ))}
+                      </datalist>
+                      <Switch label="Solo mayores de 18 (bebidas con alcohol)" showLabel checked={draft.adultsOnly} onChange={(v) => setDraft((d) => d && { ...d, adultsOnly: v })} />
+                    </>
+                  )}
                   <RichTextEditor label="Notas (opcional)" hint="Tamaño, ingredientes, alérgenos…" minHeight={110} maxLength={4000} value={draft.notes} onChange={(notes) => setDraft((d) => d && { ...d, notes })} />
 
                   {current ? (
