@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## F39 · Carta de alimentos
+
+[Gestión y carta pública](ALIMENTOS.md) incluyen `seccion`, `ordenCarta` y `soloMayores`. Mostrar el motivo del 409 de [pedidos](ORDENES-ALIMENTOS.md) cuando falte la fecha de nacimiento o no se cumpla la edad mínima. En mostrador, indicar al personal que compruebe la identificación.
+
 ## B07 · Liberar apartado
 
 Usar POST `/api/apartados/{id}/liberar` o POST `/api/reservas/{id}/liberar` antes de iniciar el checkout. La respuesta e historial permiten identificar una liberación por `liberadoEnUtc`. [Contrato](LIBERACION-APARTADOS.md).

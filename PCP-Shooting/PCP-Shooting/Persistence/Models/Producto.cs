@@ -20,6 +20,9 @@ public sealed class Producto
     public string? NotasMarkdown { get; set; }
     public bool Activo { get; set; } = true;
     public int? StockMinimo { get; set; }
+    public string? Seccion { get; set; }
+    public int? OrdenCarta { get; set; }
+    public bool SoloMayores { get; set; }
     public bool EsVendible { get; set; }
     public bool UsaTallas { get; set; }
     public string? NombreOpcion { get; set; }

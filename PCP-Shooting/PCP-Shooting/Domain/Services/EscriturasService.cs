@@ -72,6 +72,12 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
                 var opciones=await db.Set<OpcionProducto>().Where(o=>o.ProductoId==producto.Id).ToArrayAsync(ct);
                 producto.Precio=opciones.Where(o=>o.Activa).Select(o=>o.Precio).DefaultIfEmpty(opciones.Min(o=>o.Precio)).Min();
             }
+            var alimento = datos.Categoria == CategoriaProducto.Alimento;
+            Exigir(alimento || (string.IsNullOrWhiteSpace(datos.Seccion) && datos.OrdenCarta == null && datos.SoloMayores != true),
+                400, "Los campos de la carta solo se admiten para alimentos.");
+            producto.Seccion = string.IsNullOrWhiteSpace(datos.Seccion) ? null : datos.Seccion.Trim();
+            producto.OrdenCarta = datos.OrdenCarta;
+            producto.SoloMayores = alimento && (datos.SoloMayores ?? producto.SoloMayores);
             producto.EsVendible = datos.EsVendible;
             producto.EspecificacionesTecnicas = datos.EspecificacionesTecnicas?.Clone();
             if (!id.HasValue) db.Productos.Add(producto);
@@ -110,6 +116,8 @@ public sealed class EscriturasService(PcpShootingDbContext db, ITransaccionesPer
                 Exigir(producto is not null, 404, "Producto inexistente.");
                 Exigir(producto!.Activo && producto.EsVendible && producto.Precio > 0 && EsImporteValido(producto.Precio.Value),
                     409, "El producto requiere estar disponible para venta con un precio válido.");
+                if (producto.SoloMayores)
+                    await EdadCarta.ValidarAsync(db, usuarioId, pedido.CreadoEnUtc, ct);
                 ValidarTalla(producto, partida.Talla);
                 var opcion=await SeleccionarOpcion(producto,partida.OpcionId,ct,true);
                 Exigir(await Existencia(producto.Id, ct, partida.Talla,partida.OpcionId) >= partida.Cantidad,

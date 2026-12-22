@@ -3892,13 +3892,23 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasMaxLength(10000)
                         .HasColumnType("character varying(10000)");
 
+                    b.Property<int?>("OrdenCarta")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("Precio")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("Seccion")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("SoloMayores")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("StockMinimo")
                         .HasColumnType("integer");
@@ -3929,6 +3939,8 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("Productos", t =>
                         {
+                            t.HasCheckConstraint("CK_Producto_Carta", "\"Categoria\" = 1 OR (\"Seccion\" IS NULL AND \"OrdenCarta\" IS NULL AND NOT \"SoloMayores\")");
+
                             t.HasCheckConstraint("CK_Producto_Categoria", "\"Categoria\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Producto_Consumible", "\"Categoria\" <> 4 OR NOT \"EsVendible\"");

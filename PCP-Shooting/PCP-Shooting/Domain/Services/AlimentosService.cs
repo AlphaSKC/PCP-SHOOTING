@@ -14,7 +14,7 @@ public sealed class AlimentosService(IProductosPersistence productos) : IAliment
         var pagina = await productos.ListarCatalogoAsync(new FiltroProductos {
             Pagina = filtro.Pagina, TamanoPagina = filtro.TamanoPagina, Busqueda = filtro.Busqueda,
             PrecioMinimo = filtro.PrecioMinimo, PrecioMaximo = filtro.PrecioMaximo,
-            Categoria = CategoriaProducto.Alimento, EsVendible = true
+            OrdenarPorCarta = true, Categoria = CategoriaProducto.Alimento, EsVendible = true
         }, ct);
         return new(pagina.Elementos.Select(Proyectar).ToArray(), pagina.Total, pagina.Pagina, pagina.TamanoPagina);
     }
@@ -28,5 +28,5 @@ public sealed class AlimentosService(IProductosPersistence productos) : IAliment
 
     private static AlimentoPublico Proyectar(ProductoCatalogo p) => new(p.Id, p.Sku, p.Nombre, p.Descripcion,
         p.Precio ?? throw new InvalidOperationException("Un alimento vendible debe tener precio."),
-        p.ImagenUrl, p.NotasMarkdown, p.Existencia ?? 0, p.Agotado ?? true);
+        p.ImagenUrl, p.NotasMarkdown, p.Existencia ?? 0, p.Agotado ?? true, p.Seccion, p.OrdenCarta, p.SoloMayores);
 }

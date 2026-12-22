@@ -15,4 +15,5 @@ public sealed class FiltroAlimentos : FiltroPagina, IValidatableObject
 }
 
 public sealed record AlimentoPublico(Guid Id, string Sku, string Nombre, string? Descripcion, decimal Precio,
-    string? ImagenUrl, string? NotasMarkdown, long Existencia, bool Agotado);
+    string? ImagenUrl, string? NotasMarkdown, long Existencia, bool Agotado,
+    string? Seccion, int? OrdenCarta, bool SoloMayores);

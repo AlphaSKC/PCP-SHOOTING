@@ -1,5 +1,11 @@
 # A01 · Base de órdenes de alimentos
 
+## F39 · Validación al crear una orden
+
+Si alguna partida tiene `soloMayores=true`, POST `/api/ordenes-alimentos` y POST `/api/pedidos` exigen que la persona activa asociada a la cuenta autenticada tenga una fecha de nacimiento registrada y haya cumplido 18 años en la fecha local de Cancún. La fecha procede de la cuenta. El cuerpo del pedido no puede sustituirla. Sin fecha, sin persona activa o con edad insuficiente, la API devuelve 409 y rechaza la orden completa sin apartar existencias. Se conserva la idempotencia de órdenes ya creadas.
+
+En POST `/api/administracion/ordenes-alimentos`, el personal autorizado debe comprobar presencialmente la identificación de quien compra productos +18, incluso sin cuenta. La API no registra esa comprobación. Ver [carta](ALIMENTOS.md).
+
 Implementada el 27 nov 2026. Este módulo separa la preparación de la confirmación de pago y de la entrega; usa productos de categoría Alimento y el inventario existentes. No incorpora Mercado Pago ni modifica sus credenciales.
 
 ## Activación y alcance
