@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, FormAlert, StatusBadge } from '@/components/ui';
+import { Button, Checkbox, FormAlert, StatusBadge, TextareaField, TextField } from '@/components/ui';
 import { Markdown } from '@/features/blog/Markdown';
 import { formatNumber } from '@/features/clientes/api';
 import { ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { WAIVER_LABEL, WAIVER_TONE, downloadSignature, getReservationWaivers, signWaiver, strokesProblem, type ReservationWaivers, type Stroke, type WaiverParticipant } from './api';
+import { AUDIENCE_LABEL, KNOWN_FIELDS, getActiveWaiver, isAdultParticipant, WAIVER_LABEL, WAIVER_TONE, downloadSignature, getReservationWaivers, signWaiver, strokesProblem, type ReservationWaivers, type Stroke, type WaiverData, type WaiverDoc, type WaiverParticipant } from './api';
 import { SignaturePad } from './SignaturePad';
 import styles from './Responsivas.module.css';
 
@@ -17,6 +17,11 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [signing, setSigning] = useState<string | null>(null);
+  // Para distinguir adultos (no firman) de menores sin carta configurada.
+  const [minorsActive, setMinorsActive] = useState(false);
+  useEffect(() => {
+    void getActiveWaiver().then((a) => setMinorsActive(Boolean(a.minors)), () => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -37,12 +42,14 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
     if (state && window.location.hash === '#responsiva') document.getElementById('responsiva')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [state]);
 
-  const othersSign = state?.participants.some((p) => !p.canSign && (p.state === 'Pendiente' || p.state === 'Rechazada' || p.state === 'DatosCambiados'));
+  const adult = (p: WaiverParticipant) => isAdultParticipant(p, minorsActive);
+  const minors = state?.participants.filter((p) => !adult(p)) ?? [];
+  const othersSign = minors.some((p) => !p.canSign && (p.state === 'Pendiente' || p.state === 'Rechazada' || p.state === 'DatosCambiados'));
   async function copyLink() {
     const url = `${window.location.origin}/responsivas/${reservationId}`;
     try {
       await navigator.clipboard.writeText(url);
-      toast.success('Enlace copiado. Envíalo a los demás adultos del grupo para que firmen desde su cuenta.');
+      toast.success('Enlace copiado. Envíalo al tutor del menor para que firme desde su cuenta.');
     } catch {
       toast.info(url);
     }
@@ -54,7 +61,14 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
         <h2 id="responsiva-titulo" className={styles.title}>
           Carta responsiva
         </h2>
-        {state && (state.complete ? <StatusBadge tone="success">Lista para tu llegada</StatusBadge> : <StatusBadge tone="warning">Pendiente</StatusBadge>)}
+        {state &&
+          (minors.length === 0 ? (
+            <StatusBadge tone="neutral">No requiere</StatusBadge>
+          ) : state.complete ? (
+            <StatusBadge tone="success">Lista para tu llegada</StatusBadge>
+          ) : (
+            <StatusBadge tone="warning">Pendiente</StatusBadge>
+          ))}
       </div>
       {missing ? (
         <p className={styles.muted}>Pendiente: la firma en línea todavía no está disponible. Por ahora se firma en el club.</p>
@@ -67,18 +81,25 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
         </>
       ) : !state ? (
         <p className={styles.muted}>Cargando tus responsivas…</p>
-      ) : !state.doc ? (
+      ) : minors.length === 0 && state.participants.length > 0 ? (
+        <p className={styles.muted}>En esta reserva no hay menores de edad: los adultos no firman carta responsiva.</p>
+      ) : docsOf(state).length === 0 ? (
         <p className={styles.muted}>El club todavía no publica la carta responsiva en línea. Se firma al llegar.</p>
       ) : (
         <>
-          {!state.doc.official && <p className={styles.demo}>Documento de prueba: todavía no es la carta oficial del club y no sustituye la firma en el club.</p>}
+          {docsOf(state).some((d) => !d.official) && <p className={styles.demo}>Documento de prueba: todavía no es la carta oficial del club y no sustituye la firma en el club.</p>}
           <p className={styles.muted}>
-            Cada persona mayor de edad firma desde su propia cuenta. Si vas con menores de tu familia, tú firmas por ellos. Después, Recepción revisa cada firma.
+            Solo los menores de edad firman carta responsiva: la firma su madre, padre o tutor desde su cuenta. Los adultos no firman. Después, Recepción revisa cada firma.
           </p>
-          <div className={styles.doc} tabIndex={0} aria-label={`Texto de ${state.doc.title}`}>
-            <h3>{state.doc.title}</h3>
-            <Markdown>{state.doc.markdown}</Markdown>
-          </div>
+          {/* F38: adultos y menores pueden tener documentos distintos; se muestra cada uno una vez. */}
+          {docsOf(state).map((d) => (
+            <div key={d.id} className={styles.doc} tabIndex={0} aria-label={`Texto de ${d.title}`}>
+              {docsOf(state).length > 1 && <small>{d.audience === 'General' ? 'Para todos' : `Para ${AUDIENCE_LABEL[d.audience].toLowerCase()}`}</small>}
+              <h3>{d.title}</h3>
+              {d.place && <p>Lugar: {d.place}</p>}
+              <Markdown>{d.markdown}</Markdown>
+            </div>
+          ))}
           <ul className={styles.people} aria-label="Participantes">
             {state.participants.map((p) => (
               <li key={p.participantId} className={styles.person}>
@@ -87,20 +108,28 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
                     <strong>{p.name}</strong>
                     {p.number && <small>N.º {formatNumber(p.number)}</small>}
                   </span>
-                  <StatusBadge tone={WAIVER_TONE[p.state]}>{WAIVER_LABEL[p.state]}</StatusBadge>
+                  {adult(p) ? <StatusBadge tone="neutral">No requiere</StatusBadge> : <StatusBadge tone={WAIVER_TONE[p.state]}>{WAIVER_LABEL[p.state]}</StatusBadge>}
                 </div>
                 <div className={styles.actions}>
-                  {p.canSign && signing !== p.participantId && (
+                  {p.canSign && !adult(p) && signing !== p.participantId && (
                     <Button onClick={() => setSigning(p.participantId)}>{p.state === 'Pendiente' ? 'Firmar' : 'Firmar de nuevo'}</Button>
                   )}
                   {p.canView && p.signatureId && <DownloadButton id={p.signatureId} name={p.name} />}
                 </div>
-                {!p.canSign && p.state === 'Pendiente' && <p className={styles.muted}>Esta persona firma desde su propia cuenta.</p>}
-                {signing === p.participantId && (
+                {adult(p) ? (
+                  <p className={styles.muted}>Mayor de edad: no firma carta responsiva.</p>
+                ) : (
+                  <>
+                    {docsOf(state).length > 1 && p.doc && <p className={styles.muted}>Firma: {p.doc.title}</p>}
+                    {!p.doc && <p className={styles.muted}>El club todavía no publica la carta para menores. Se firma al llegar.</p>}
+                    {!p.canSign && p.state === 'Pendiente' && p.doc && <p className={styles.muted}>La firma su tutor desde su propia cuenta.</p>}
+                  </>
+                )}
+                {signing === p.participantId && p.doc && !adult(p) && (
                   <SignForm
                     participant={p}
                     reservationId={reservationId}
-                    documentId={state.doc!.id}
+                    documentId={p.doc.id}
                     onCancel={() => setSigning(null)}
                     onDone={() => {
                       setSigning(null);
@@ -115,7 +144,7 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
           {othersSign && (
             <div className={styles.actions}>
               <Button variant="secondary" onClick={() => void copyLink()}>
-                Copiar enlace para los demás adultos
+                Copiar enlace para el tutor de otro menor
               </Button>
             </div>
           )}
@@ -126,24 +155,39 @@ export function MyReservationWaivers({ reservationId }: { reservationId: string 
   );
 }
 
+/** Documentos distintos de la reserva (uno por tipo de participante). */
+function docsOf(state: ReservationWaivers): WaiverDoc[] {
+  const all = [...state.participants.map((p) => p.doc), state.doc].filter((d): d is WaiverDoc => Boolean(d) && d!.audience !== 'Adultos');
+  return all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
+}
+
+/** Campos largos van en área de texto. */
+const LONG_FIELDS = new Set(['alergiasMedicamentos']);
+
 function SignForm({ participant, reservationId, documentId, onCancel, onDone, onStale }: { participant: WaiverParticipant; reservationId: string; documentId: string; onCancel: () => void; onDone: () => void; onStale: () => void }) {
   const [accepted, setAccepted] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
+  // F38: datos que pide la carta (solo en memoria; no se guardan en el navegador).
+  const [data, setData] = useState<WaiverData>({});
+  const unknown = participant.fields.filter((f) => !KNOWN_FIELDS.includes(f.key));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   /** Mismo id mientras no cambie la firma: un reintento no crea otra. */
   const op = useRef<{ sig: string; id: string } | null>(null);
 
   async function submit() {
+    const missingField = participant.fields.find((f) => f.required && !(data[f.key] ?? '').trim());
+    if (missingField) return setMsg(`Completa «${missingField.label}».`);
     if (!accepted) return setMsg('Marca que leíste y aceptas el documento.');
     const problem = strokesProblem(strokes);
     if (problem) return setMsg(problem);
-    const sig = JSON.stringify(strokes);
+    const sent = Object.fromEntries(participant.fields.map((f) => [f.key, (data[f.key] ?? '').trim()]).filter(([, v]) => v));
+    const sig = JSON.stringify([strokes, sent]);
     if (op.current?.sig !== sig) op.current = { sig, id: crypto.randomUUID() };
     setBusy(true);
     setMsg(null);
     try {
-      await signWaiver(reservationId, participant.participantId, { operationId: op.current.id, documentId, strokes: strokes.filter((s) => s.length >= 2) });
+      await signWaiver(reservationId, participant.participantId, { operationId: op.current.id, documentId, strokes: strokes.filter((s) => s.length >= 2), data: sent });
       toast.success(`Firma de ${participant.name} enviada. Recepción la revisará.`);
       onDone();
     } catch (e) {
@@ -154,8 +198,43 @@ function SignForm({ participant, reservationId, documentId, onCancel, onDone, on
     }
   }
 
+  if (unknown.length > 0)
+    return (
+      <FormAlert inline>
+        Esta carta pide datos que el sitio todavía no sabe capturar ({unknown.map((f) => f.label).join(', ')}). Firma en el club o avisa al equipo del sitio.
+      </FormAlert>
+    );
+
   return (
     <div className={styles.people}>
+      {participant.fields.length > 0 && (
+        <fieldset className={styles.fields}>
+          <legend>Datos que pide la carta</legend>
+          {participant.fields.map((f) =>
+            LONG_FIELDS.has(f.key) ? (
+              <TextareaField
+                key={f.key}
+                label={f.label}
+                hint="Si no tiene, escribe «Ninguna»."
+                rows={2}
+                maxLength={f.maxLength}
+                value={data[f.key] ?? ''}
+                onChange={(e) => setData((d) => ({ ...d, [f.key]: e.target.value }))}
+              />
+            ) : (
+              <TextField
+                key={f.key}
+                label={f.label}
+                maxLength={f.maxLength}
+                inputMode={/telefono/i.test(f.key) ? 'tel' : undefined}
+                autoComplete="off"
+                value={data[f.key] ?? ''}
+                onChange={(e) => setData((d) => ({ ...d, [f.key]: e.target.value }))}
+              />
+            ),
+          )}
+        </fieldset>
+      )}
       <Checkbox
         label={`Leí el documento y lo acepto${participant.state === 'Pendiente' ? '' : ' (nuevo intento)'} en nombre de ${participant.name}`}
         checked={accepted}

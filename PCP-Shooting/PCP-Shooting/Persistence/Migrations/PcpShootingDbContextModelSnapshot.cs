@@ -4170,6 +4170,13 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<DateTime?>("ReglamentoAceptadoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReglamentoUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<string>("RequisitosMarkdown")
                         .HasMaxLength(10000)
                         .HasColumnType("character varying(10000)");
@@ -4225,6 +4232,8 @@ namespace PCP_Shooting.Persistence.Migrations
                             t.HasCheckConstraint("CK_ReservaWeb_Liberacion", "\"LiberadoEnUtc\" IS NULL OR (\"LiberadoEnUtc\" >= \"CreadoEnUtc\" AND \"LiberadoEnUtc\" < \"VencePagoEnUtc\" AND \"PagoConfirmadoEnUtc\" IS NULL AND NOT \"EsCanjePremio\")");
 
                             t.HasCheckConstraint("CK_ReservaWeb_Precios", "(\"PrecioPorPersona\" > 0 OR (\"EsCanjePremio\" AND \"PrecioPorPersona\" = 0)) AND ((NOT \"EsCanjePremio\" AND \"Total\" > 0) OR (\"EsCanjePremio\" AND \"Total\" = 0 AND \"PagoConfirmadoEnUtc\" IS NOT NULL)) AND (\"PrecioSocioInformativo\" IS NULL OR \"PrecioSocioInformativo\" > 0)");
+
+                            t.HasCheckConstraint("CK_ReservaWeb_Reglamento", "(\"ReglamentoAceptadoEnUtc\" IS NULL) = (\"ReglamentoUrl\" IS NULL)");
 
                             t.HasCheckConstraint("CK_ReservaWeb_Tiempos", "\"FinActividadUtc\" > \"InicioUtc\" AND \"FinOcupacionUtc\" >= \"FinActividadUtc\" AND \"VencePagoEnUtc\" > \"CreadoEnUtc\"");
 

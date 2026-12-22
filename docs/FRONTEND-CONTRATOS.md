@@ -1,5 +1,10 @@
 # Ampliaciones para frontend
 
+## F40 y F41 · Reglamento y responsivas
+
+- [F40](RESERVAS-WEB.md) exige `aceptaReglamento: true` al crear reservas web y de mostrador. Web ya envía la casilla. Thiago debe añadir confirmación explícita en mostrador y mostrar en el detalle administrativo `reglamentoAceptadoPorId`, `reglamentoAceptadoEnUtc` y `reglamentoUrl`. Mostrar «Sin registro» cuando sean null.
+- [F41](RESPONSIVAS-BASE.md) devuelve `adultosRequierenResponsiva` en el GET activo. Para `NoRequiere` ocultar acciones de firma y revisión. Probar reservas de adultos, menores y grupos mixtos. El tutor firma por el menor y solo personal autorizado revisa.
+
 ## E01–E04 · Correos
 
 [Guía para Thiago](PLANTILLAS-CORREO.md) con archivos, asuntos, variables, botones y pruebas de aceptación. E01–E03 usan la sintaxis de Supabase. E04 se integra en el backend de reservas.
@@ -38,7 +43,7 @@ Al confirmar beneficiarios, usar `total` y `version` devueltos por el PUT. Cada 
 
 ## R06.3 · base de responsivas · 15 dic 2026
 
-[Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. Pendiente definir el documento de adultos y la conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.
+[Contrato y ejemplos](RESPONSIVAS-BASE.md): versiones inmutables, documento activo, firma por adulto/tutor desde su cuenta, revisión de Administrador/Recepción, progreso e historial/descarga privados. Canvas 600×200; aceptación y trazos, sin PNG/SVG arbitrario. Descarga HTML imprimible/guardable como PDF en navegador. Primera firma fija texto; demo→oficial exige operación administrativa y firmas/revisiones nuevas. Demo nunca habilita llegada. R06 verifica evidencia real, sin parámetro para omitirla. El cliente eximió a adultos y falta definir la conservación; sin texto sembrado ni admisión habilitada. Publicar API e integrar pantallas por Thiago; frontend sin cambios en esta entrega.
 
 ## Eventos V1 · inscripciones y pagos · 15 dic 2026
 

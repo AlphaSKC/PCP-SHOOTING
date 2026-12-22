@@ -20,7 +20,7 @@ public sealed class ApartadosApiTests
         var datos = Datos(app, id);
         (await cliente.PostAsJsonAsync("/api/apartados", datos)).EnsureSuccessStatusCode();
         var reservaId = Guid.NewGuid();
-        var cuerpoReserva = new { idOperacion = reservaId, apartadoId = id,
+        var cuerpoReserva = new { idOperacion = reservaId, aceptaReglamento = true, apartadoId = id,
             participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento = "2000-01-01" } } };
         if (conReserva) (await cliente.PostAsJsonAsync("/api/reservas", cuerpoReserva)).EnsureSuccessStatusCode();
         var ruta = conReserva ? $"/api/reservas/{reservaId}/liberar" : $"/api/apartados/{id}/liberar";
@@ -57,7 +57,7 @@ public sealed class ApartadosApiTests
         var apartado = Guid.NewGuid();
         var reserva = Guid.NewGuid();
         (await cliente.PostAsJsonAsync("/api/apartados", Datos(app, apartado))).EnsureSuccessStatusCode();
-        (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, apartadoId = apartado,
+        (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, aceptaReglamento = true, apartadoId = apartado,
             participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento = "2000-01-01" } } })).EnsureSuccessStatusCode();
         app.Modificar(db =>
         {

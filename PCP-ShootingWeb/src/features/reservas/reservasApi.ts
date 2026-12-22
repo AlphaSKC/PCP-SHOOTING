@@ -217,10 +217,12 @@ export const RELEASED_LABEL = 'Liberada';
 /** Etiqueta de las reservas gratis por canje de premio (no son ingreso). */
 export const FREE_REWARD_LABEL = 'Canje / Gratis';
 
-export function createReservation(input: { operationId: string; holdId: string; participants: Participant[] }) {
+/** `acceptedRules`: el titular marcó «Conozco el reglamento…» (F40: la API debe exigirlo y guardar quién y cuándo). */
+export function createReservation(input: { operationId: string; holdId: string; participants: Participant[]; acceptedRules: boolean }) {
   return apiPost<ApiReservation>('/api/reservas', {
     idOperacion: input.operationId,
     apartadoId: input.holdId,
+    aceptaReglamento: input.acceptedRules,
     participantes: input.participants.map((p) => ({
       lineaId: p.laneId,
       nombre: p.name.trim(),

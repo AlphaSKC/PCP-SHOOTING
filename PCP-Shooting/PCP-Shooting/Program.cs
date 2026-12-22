@@ -52,6 +52,7 @@ builder.Services.AddOptions<PCP_Shooting.Domain.Models.SellosPaquetesOptions>().
     .Validate(o => !o.PremiosHabilitados || o.PaquetePremioId.HasValue && o.PaquetePremioId != Guid.Empty, "Selecciona el paquete básico 30 para generar premios.")
     .Validate(o => !o.Habilitado || o.InicioUtc.HasValue, "Configura InicioUtc antes de habilitar sellos por paquetes.").ValidateOnStart();
 builder.Services.AddScoped<ILlegadasService,LlegadasService>();
+builder.Services.Configure<PCP_Shooting.Domain.Models.ResponsivasOptions>(builder.Configuration.GetSection("Responsivas"));
 builder.Services.AddScoped<ResponsivasService>();
 builder.Services.AddScoped<IResponsivasReserva>(sp=>sp.GetRequiredService<ResponsivasService>());
 builder.Services.AddScoped<IProductosService, ProductosService>();

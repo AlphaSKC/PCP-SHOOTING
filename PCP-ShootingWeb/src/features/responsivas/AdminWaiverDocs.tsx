@@ -10,18 +10,24 @@ import { ApiError } from '@/lib/api';
 import { confirmDialog } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import shared from '@/pages/admin/AdminShared.module.css';
-import { createWaiverDoc, getActiveWaiver, listWaiverDocs, setActiveWaiver, type ActiveDoc, type AdminWaiverDoc } from './api';
+import { AUDIENCE_LABEL, createWaiverDoc, getActiveWaiver, listWaiverDocs, setActiveWaiver, type ActiveDoc, type AdminWaiverDoc, type WaiverDoc } from './api';
 import styles from './Responsivas.module.css';
 
 const PAGE = 5;
-type Draft = { code: string; title: string; markdown: string; official: boolean; approvalRef: string };
+type Audience = 'Adultos' | 'Menores';
+type Draft = { code: string; title: string; markdown: string; official: boolean; approvalRef: string; audience: Audience; place: string };
+const blankDraft = (audience: Audience = 'Menores'): Draft => ({ code: '', title: '', markdown: '', official: false, approvalRef: '', audience, place: '' });
 const DEMO: Draft = {
-  code: 'demo-1',
-  title: 'Responsiva de demostración',
+  code: 'demo-menores-1',
+  title: 'Responsiva de demostración (menores)',
   markdown: 'DOCUMENTO DE PRUEBA. Texto pendiente del cliente; no habilita admisión.',
   official: false,
   approvalRef: '',
+  audience: 'Menores',
+  place: '',
 };
+/** Activo de cada tipo (F38). */
+const activeOf = (a: ActiveDoc | null, audience: Audience): WaiverDoc | null => (audience === 'Adultos' ? (a?.adults ?? null) : (a?.minors ?? null));
 
 /**
  * Configuración → Cartas responsivas (Administrador). Versiones inmutables (no se editan ni borran: una corrección es otra versión),
@@ -59,28 +65,30 @@ export function AdminWaiverDocs() {
     void load(page);
   }, [load, page]);
 
-  async function activate(d: AdminWaiverDoc | null) {
+  /** F38: activa el documento de su tipo, o pausa (`d=null`) las firmas de ese tipo. */
+  async function activate(audience: Audience, d: AdminWaiverDoc | null) {
     if (!active) return;
+    const who = audience === 'Adultos' ? 'los adultos' : 'los menores de edad';
     const ok = await confirmDialog(
       d
         ? {
-            title: `¿Usar «${d.title}» para nuevas firmas?`,
+            title: `¿Usar «${d.title}» para ${who}?`,
             message: d.official
               ? 'Es el texto oficial: las reservas nuevas lo firmarán y, aprobado por Recepción, habilita la llegada. Las reservas que ya firmaron otra versión la conservan.'
               : 'Es un documento DE PRUEBA: sirve para probar la firma, pero nunca habilita la llegada.',
             confirmLabel: 'Usar este documento',
           }
         : {
-            title: '¿Pausar las firmas en línea?',
-            message: 'Nadie podrá empezar a firmar en reservas nuevas hasta que elijas otro documento. Lo ya firmado se conserva.',
+            title: `¿Pausar las firmas de ${who}?`,
+            message: `Ningún participante de ese tipo podrá empezar a firmar hasta que elijas otro documento (y su llegada queda bloqueada). Lo ya firmado se conserva.`,
             confirmLabel: 'Pausar',
             tone: 'danger',
           },
     );
     if (!ok) return;
     try {
-      setActive(await setActiveWaiver(active.version, d?.id ?? null));
-      toast.success(d ? `«${d.title}» es el documento activo.` : 'Firmas en línea pausadas.');
+      setActive(await setActiveWaiver(active.version, audience, d?.id ?? null));
+      toast.success(d ? `«${d.title}» es el documento activo para ${who}.` : `Firmas de ${who} pausadas.`);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'No pudimos cambiar el documento activo.');
       if (e instanceof ApiError && e.status === 409) void load();
@@ -119,14 +127,14 @@ export function AdminWaiverDocs() {
     }
   }
 
-  const activeId = active?.doc?.id ?? null;
+  const activeIds = new Set([active?.adults?.id, active?.minors?.id].filter(Boolean) as string[]);
 
   return (
     <Section
       title="Cartas responsivas"
       actions={
         !missing && (
-          <Button iconStart={<IconPlus size={16} />} onClick={() => { setMsg(null); setDraft(docs && docs.length === 0 ? { ...DEMO } : { code: '', title: '', markdown: '', official: false, approvalRef: '' }); }}>
+          <Button iconStart={<IconPlus size={16} />} onClick={() => { setMsg(null); setDraft(docs && docs.length === 0 ? { ...DEMO } : blankDraft()); }}>
             Nueva versión
           </Button>
         )
@@ -145,16 +153,34 @@ export function AdminWaiverDocs() {
         <p className={shared.muted}>Cargando…</p>
       ) : (
         <>
-          <p className={shared.muted}>
-            {active?.doc ? (
-              <>
-                Activo para nuevas firmas: <strong>{active.doc.title}</strong> ({active.doc.code}) ·{' '}
-                {active.doc.official ? 'oficial' : 'de prueba: no habilita llegadas'}
-              </>
-            ) : (
-              'Ningún documento activo: nadie puede firmar en línea.'
-            )}
-          </p>
+          {/* F38: un documento activo por tipo; la edad en la fecha de la actividad decide cuál firma cada participante. */}
+          <ul className={shared.list}>
+            {(['Menores', 'Adultos'] as const).map((aud) => {
+              const a = activeOf(active, aud);
+              return (
+                <li key={aud} className={shared.row}>
+                  <span className={shared.stack}>
+                    <strong>{AUDIENCE_LABEL[aud]}</strong>
+                    <span>
+                      {aud === 'Adultos'
+                        ? a
+                          ? `${a.title} activo, pero el club decidió que los adultos no firman: páusalo.`
+                          : 'No firman carta responsiva (decisión del club, 22 dic).'
+                        : a
+                          ? `${a.title} (${a.code}) · ${a.official ? 'oficial' : 'de prueba: no habilita llegadas'}${a.place ? ` · ${a.place}` : ''}`
+                          : 'Sin documento activo: ningún menor puede firmar y su llegada queda bloqueada.'}
+                    </span>
+                  </span>
+                  {a && (
+                    <Button variant="text" onClick={() => void activate(aud, null)}>
+                      Pausar
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
           {docs.length === 0 ? (
             <p className={shared.muted}>Aún no hay versiones. Empieza con un documento de prueba mientras llega el texto oficial del cliente.</p>
           ) : (
@@ -169,14 +195,15 @@ export function AdminWaiverDocs() {
                       </small>
                     </span>
                     <RowActions>
+                      <StatusBadge tone="neutral">{AUDIENCE_LABEL[d.audience]}</StatusBadge>
                       <StatusBadge tone={d.official ? 'info' : 'neutral'}>{d.official ? 'Oficial' : 'Prueba'}</StatusBadge>
-                      {d.id === activeId && <StatusBadge tone="success">Activo</StatusBadge>}
+                      {activeIds.has(d.id) && <StatusBadge tone="success">Activo</StatusBadge>}
                       <IconAction label={`Ver ${d.title}`} icon={<IconEye size={18} />} onClick={() => setView(d)} />
                     </RowActions>
                   </div>
-                  {d.id !== activeId && (
-                    <Button variant="secondary" onClick={() => void activate(d)}>
-                      Usar para nuevas firmas
+                  {!activeIds.has(d.id) && d.audience === 'Menores' && (
+                    <Button variant="secondary" onClick={() => void activate('Menores', d)}>
+                      Usar para menores
                     </Button>
                   )}
                 </li>
@@ -184,11 +211,7 @@ export function AdminWaiverDocs() {
             </ul>
           )}
           <ListPager page={page} totalPages={Math.max(1, Math.ceil(total / PAGE))} range={`${(page - 1) * PAGE + 1}–${Math.min(page * PAGE, total)} de ${total}`} onChange={setPage} label="Páginas de versiones" />
-          {activeId && (
-            <Button variant="text" onClick={() => void activate(null)}>
-              Pausar firmas en línea
-            </Button>
-          )}
+
         </>
       )}
 
@@ -196,8 +219,9 @@ export function AdminWaiverDocs() {
         {view && (
           <>
             <div className={shared.drawerHeadRow}>
+              <StatusBadge tone="neutral">{AUDIENCE_LABEL[view.audience]}</StatusBadge>
               <StatusBadge tone={view.official ? 'info' : 'neutral'}>{view.official ? 'Oficial' : 'Prueba'}</StatusBadge>
-              {view.id === activeId && <StatusBadge tone="success">Activo</StatusBadge>}
+              {activeIds.has(view.id) && <StatusBadge tone="success">Activo</StatusBadge>}
             </div>
             <dl className={shared.facts}>
               <div>
@@ -207,6 +231,10 @@ export function AdminWaiverDocs() {
               <div>
                 <dt>Creado</dt>
                 <dd>{when(view.createdUtc)}</dd>
+              </div>
+              <div>
+                <dt>Lugar</dt>
+                <dd>{view.place ?? 'Se pide al firmar'}</dd>
               </div>
               {view.approvalRef && (
                 <div>
@@ -244,24 +272,34 @@ export function AdminWaiverDocs() {
           <>
             <p className={shared.muted}>Las versiones no se editan ni se borran: una corrección se registra como otra versión.</p>
             {msg && <FormAlert>{msg}</FormAlert>}
-            <TextField label="Código de la versión" hint="Único. Ej. demo-1, oficial-2027-01." maxLength={80} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />
+            <p className={shared.muted}>
+              <strong>Para menores de edad</strong> (la firma su madre, padre o tutor). Los adultos no firman carta responsiva (decisión del club, 22 dic).
+            </p>
+            <TextField label="Código de la versión" hint="Único. Ej. menores-oficial-1, adultos-demo-1." maxLength={80} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />
             <TextField label="Título" maxLength={200} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             <div className={shared.stack}>
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setDraft({ ...draft, code: draft.code || 'menores-oficial-1', title: MINOR_WAIVER_TITLE, markdown: MINOR_WAIVER_MARKDOWN });
+                  setDraft({ ...draft, audience: 'Menores', code: draft.code || 'menores-oficial-1', title: MINOR_WAIVER_TITLE, markdown: MINOR_WAIVER_MARKDOWN });
                   setEditorKey((k) => k + 1);
                 }}
               >
                 Cargar texto del cliente (menores de edad)
               </Button>
               <p className={shared.muted}>
-                Texto entregado por el club el 21 dic. Es solo para menores: mientras la API tenga un único documento activo para todos (F38 pendiente), activarlo
-                haría que los adultos también firmen la carta de menores.
+                Texto entregado por el club el 21 dic, solo para menores. Al firmarlo se piden los datos de la carta: alergias o medicamentos, parentesco, teléfono e
+                identificación del tutor y un contacto de emergencia. No lo uses como base para la versión de adultos.
               </p>
             </div>
             <RichTextEditor key={editorKey} label="Texto de la carta" hint="Es lo que el cliente lee antes de firmar." minHeight={260} maxLength={60000} value={draft.markdown} onChange={(markdown) => setDraft({ ...draft, markdown })} />
+            <TextField
+              label="Lugar de la actividad (opcional)"
+              hint="Si la sede es siempre la misma, escríbela aquí y no se pedirá al firmar. Vacío = se pide en cada firma. Para cambiarla, crea otra versión."
+              maxLength={120}
+              value={draft.place}
+              onChange={(e) => setDraft({ ...draft, place: e.target.value })}
+            />
             <Switch label="Texto oficial aprobado por el cliente" showLabel checked={draft.official} onChange={(official) => setDraft({ ...draft, official })} />
             {draft.official ? (
               <TextField

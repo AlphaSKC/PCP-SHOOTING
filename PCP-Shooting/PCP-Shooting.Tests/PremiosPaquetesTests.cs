@@ -164,7 +164,7 @@ public sealed class PremiosPaquetesTests
             Assert.Equal("Sesión VIP", tarjeta.GetProperty("textoPremio").GetString());
             var turno = new { idOperacion = Guid.NewGuid(), paqueteId = oculto.Id, fecha = "2026-12-11", hora = "11:00:00", lineas = new[] { linea } };
             Assert.Equal(HttpStatusCode.NotFound, (await titular.PostAsJsonAsync("/api/apartados", turno)).StatusCode);
-            var venta = new { turno.idOperacion, turno.paqueteId, turno.fecha, turno.hora, clienteId = PerfilesFactory.ClienteId,
+            var venta = new { turno.idOperacion, turno.paqueteId, turno.fecha, turno.hora, aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId,
                 participantes = new[] { new { lineaId = linea, nombre = "Titular", nacimiento = "2000-01-01" } } };
             Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/reservas/mostrador", venta)).StatusCode);
             var vigente = await admin.GetFromJsonAsync<ConfiguracionPremiosConsulta>(rutaCfg);

@@ -5,6 +5,7 @@ namespace PCP_Shooting.Domain.Models;
 
 public sealed class CrearReservaMostrador
 {
+    public bool AceptaReglamento { get; init; }
     public Guid IdOperacion { get; init; }
     public Guid ClienteId { get; init; }
     public Guid PaqueteId { get; init; }
@@ -22,7 +23,8 @@ public sealed record ReservaAdministrativaConsulta(Guid Id, Guid ClienteId, stri
     Guid PaqueteId, string CodigoPaquete, string NombrePaquete, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria,
     DateTime InicioUtc, DateTime FinActividadUtc, DateTime FinOcupacionUtc, DateTime VencePagoEnUtc, DateTime CreadoEnUtc,
     decimal PrecioPorPersona, decimal Total, EstadoReservaWeb Estado, IReadOnlyList<ParticipanteAdministrativaConsulta> Participantes, EstadoAsistenciaReserva EstadoAsistencia=EstadoAsistenciaReserva.Pendiente, Guid VersionBeneficiarios=default, bool EsCanjePremio=false,
-    string? CorreoCliente=null, DateTime? LiberadoEnUtc=null);
+    string? CorreoCliente=null, DateTime? LiberadoEnUtc=null, DateTime? ReglamentoAceptadoEnUtc=null,
+    Guid? ReglamentoAceptadoPorId=null, string? ReglamentoUrl=null);
 
 public sealed record ParticipanteAdministrativaConsulta(Guid LineaId, int NumeroLinea, string Nombre, DateOnly Nacimiento,
     string? TutorNombre, DateOnly? TutorNacimiento, Guid? ClientePersonaId=null, string? NumeroCliente=null, int CantidadPaquetes=1,

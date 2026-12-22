@@ -6,6 +6,7 @@ namespace PCP_Shooting.Domain.Models;
 
 public sealed class CrearReservaWeb
 {
+    public bool AceptaReglamento { get; init; }
     public Guid IdOperacion { get; init; }
     public Guid ApartadoId { get; init; }
     [Required, MinLength(1), MaxLength(15)] public List<ParticipanteReservaDatos> Participantes { get; init; } = new();

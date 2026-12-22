@@ -22,7 +22,7 @@ public sealed class ConciliacionProgramadaTests
         var linea=app.Leer(db=>db.LineasTiro.OrderBy(l=>l.Numero).First().Id);var apartado=Guid.NewGuid();var reserva=Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Created,(await cliente.PostAsJsonAsync("/api/apartados",new {idOperacion=apartado,paqueteId=app.PaqueteId,
             fecha="2026-11-20",hora="13:00:00",lineas=new[]{linea}})).StatusCode);
-        Assert.Equal(HttpStatusCode.Created,(await cliente.PostAsJsonAsync("/api/reservas",new {idOperacion=reserva,apartadoId=apartado,
+        Assert.Equal(HttpStatusCode.Created,(await cliente.PostAsJsonAsync("/api/reservas",new {idOperacion=reserva, aceptaReglamento = true, apartadoId=apartado,
             participantes=new[]{new {lineaId=linea,nombre="Adulto",nacimiento="2000-01-01"}}})).StatusCode);
         app.Modificar(db=>db.PagosReserva.Add(new PagoReserva{Id=Guid.NewGuid(),ReservaId=reserva,Importe=100,Estado=EstadoPago.Rechazado,
             ConciliacionEnCurso=true,PaginaConciliacion=2,CreadoEnUtc=app.Reloj.Ahora.UtcDateTime}));

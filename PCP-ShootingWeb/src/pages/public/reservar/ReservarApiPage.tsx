@@ -44,6 +44,8 @@ import {
 import { useAsync } from '@/features/reservas/useAsync';
 import { ApiError } from '@/lib/api';
 import { confirmDialog } from '@/lib/confirm';
+import { club } from '@/app/navigation';
+import { getActiveWaiver, type ActiveDoc } from '@/features/responsivas/api';
 import { toast } from '@/lib/toast';
 import { formatMXN } from '@/lib/format';
 import { LoadingScreen } from '@/pages/LoadingScreen';
@@ -479,6 +481,11 @@ function StepParticipants(props: {
   const { user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  // F38: cartas activas (adultos / menores) para explicar qué se firmará después del pago.
+  const [waiverDocs, setWaiverDocs] = useState<ActiveDoc | null>(null);
+  useEffect(() => {
+    void getActiveWaiver().then(setWaiverDocs, () => setWaiverDocs(null));
+  }, []);
   const [sending, setSending] = useState(false);
   // F32.3.2: la reserva ya existe pero la asignación de números falló → reintentar o continuar sin asignar.
   const [assignFailed, setAssignFailed] = useState<ApiReservation | null>(null);
@@ -603,14 +610,14 @@ function StepParticipants(props: {
     }
     const noStock = stockProblem(extras, d.participants.map((p) => p.extras), stock);
     if (noStock) return setError(noStock);
-    if (!accepted) return setError('Debes aceptar el reglamento y la carta responsiva.');
+    if (!accepted) return setError('Confirma que conoces el reglamento del campo.');
     setError(null);
     setSending(true);
     const op = d.reservationOp ?? crypto.randomUUID();
     update({ reservationOp: op });
     let created: ApiReservation | null = null;
     try {
-      created = await createReservation({ operationId: op, holdId: hold.id, participants: d.participants });
+      created = await createReservation({ operationId: op, holdId: hold.id, participants: d.participants, acceptedRules: accepted });
       if (created.estado !== 'PendientePago') return setError('El apartado ya venció. Vuelve a elegir tus líneas.');
       // El titular reservó para sí sin fecha en su perfil: se guarda para no volver a pedirla (sin frenar la reserva).
       const mine = d.participants.find((x) => x.beneficiary?.mode === 'self' && x.birth);
@@ -731,13 +738,28 @@ function StepParticipants(props: {
               <IconFile size={22} className={styles.waiverIcon} />
               <h3 className={styles.waiverTitle}>Reglamento y carta responsiva</h3>
             </div>
-            {/* TEXTO PENDIENTE: el club entrega la carta oficial. La firma y su validación llegan con R06. */}
-            <div tabIndex={0} className={styles.waiverText} aria-label="Texto del reglamento">
-              Declaro que conozco y acepto el reglamento del campo de tiro de PCP Shooting, que seguiré las indicaciones del
-              personal y usaré el equipo de seguridad. Cada participante firma su carta responsiva en el club; los menores, por
-              medio de su tutor. [TEXTO DE EJEMPLO: el club entrega la versión oficial.]
+            {/* R06.3/F38: la carta se firma en línea DESPUÉS de pagar (cada participante su documento); aquí solo se avisa. */}
+            <div tabIndex={0} className={styles.waiverText} aria-label="Cómo se firma la carta responsiva">
+              {/* Decisión del cliente (22 dic): solo los menores firman carta responsiva (la firma su madre, padre o tutor). */}
+              Los adultos no firman carta responsiva. Si van menores de edad, después de pagar su madre, padre o tutor firma en línea la carta de cada
+              menor{waiverDocs?.minors ? ' (pide alergias o medicamentos, identificación del tutor y un contacto de emergencia)' : ''} y Recepción la revisa
+              antes de su llegada: sin carta firmada y aprobada el menor no puede tirar.{' '}
+              Durante la actividad se siguen las indicaciones del personal y es obligatorio el equipo de protección.{' '}
+              <a href={club.rulesHref} target="_blank" rel="noreferrer">
+                Ver el reglamento del campo
+              </a>
+              .
             </div>
-            <Checkbox label="Acepto el reglamento y la carta responsiva" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+            <Checkbox
+              label="Conozco el reglamento y entiendo que los menores necesitan su carta responsiva firmada por su tutor antes de tirar"
+              checked={accepted}
+              onChange={(e) => setAccepted(e.target.checked)}
+            />
+            {!accepted && (
+              <p id="reglamento-requerido" className={styles.stepLead}>
+                Marca esta casilla para continuar al pago.
+              </p>
+            )}
           </div>
         </>
       )}
@@ -747,7 +769,9 @@ function StepParticipants(props: {
         total={total}
         onBack={onBack}
         primary={
-          <Button size="lg" loading={sending} disabled={expired || !!assignFailed} onClick={() => void submit()}>
+          // La casilla del reglamento es obligatoria: el botón depende del estado de React (no de un atributo HTML que se
+          // pueda quitar desde el inspector) y la API recibe la aceptación para validarla y guardarla (F40).
+          <Button size="lg" loading={sending} disabled={expired || !!assignFailed || !accepted} aria-describedby={accepted ? undefined : 'reglamento-requerido'} onClick={() => void submit()}>
             Continuar: pago
           </Button>
         }

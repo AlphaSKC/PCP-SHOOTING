@@ -140,7 +140,7 @@ export default function PerfilPage() {
               <h2 id="carta-titulo" className={styles.sectionTitle}>
                 Carta responsiva
               </h2>
-              <p className={styles.muted}>Antes de llegar, cada adulto firma la suya y tú firmas por tus menores. Recepción revisa cada firma.</p>
+              <p className={styles.muted}>Solo los menores de edad necesitan carta responsiva: tú la firmas por tus menores antes de llegar y Recepción la revisa. Los adultos no firman.</p>
               <MyPendingWaivers />
             </section>
           ) : (

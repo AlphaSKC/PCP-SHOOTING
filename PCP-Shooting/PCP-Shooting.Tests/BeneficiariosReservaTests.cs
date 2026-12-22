@@ -41,7 +41,7 @@ public sealed class BeneficiariosReservaTests
         {
             (await recepcion.PostAsJsonAsync("/api/reservas/mostrador", new
             {
-                idOperacion = reserva, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+                idOperacion = reserva, aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
                 fecha = "2026-11-20", hora = "13:00:00", participantes
             })).EnsureSuccessStatusCode();
         }
@@ -49,7 +49,7 @@ public sealed class BeneficiariosReservaTests
         {
             var apartado = Guid.NewGuid();
             (await cliente.PostAsJsonAsync("/api/apartados", new { idOperacion = apartado, paqueteId = app.PaqueteId, fecha = "2026-11-20", hora = "13:00:00", lineas })).EnsureSuccessStatusCode();
-            (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, apartadoId = apartado, participantes })).EnsureSuccessStatusCode();
+            (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, aceptaReglamento = true, apartadoId = apartado, participantes })).EnsureSuccessStatusCode();
         }
         var prefijo = mostrador ? "/api/reservas/administracion" : "/api/reservas";
         var version = app.Leer(db => db.ReservasWeb.Single().VersionBeneficiarios);
@@ -77,7 +77,7 @@ public sealed class BeneficiariosReservaTests
         var lineas = app.Leer(db => db.LineasTiro.OrderBy(l => l.Numero).Take(2).Select(l => l.Id).ToArray());
         var apartado = Guid.NewGuid(); var reserva = Guid.NewGuid();
         (await c.PostAsJsonAsync("/api/apartados", new { idOperacion = apartado, paqueteId = app.PaqueteId, fecha = "2026-11-20", hora = "13:00:00", lineas })).EnsureSuccessStatusCode();
-        (await c.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, apartadoId = apartado,
+        (await c.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, aceptaReglamento = true, apartadoId = apartado,
             participantes = lineas.Select(l => new { lineaId = l, nombre = "Participante", nacimiento = "2000-01-01" }) })).EnsureSuccessStatusCode();
         var version = app.Leer(db => db.ReservasWeb.Single().VersionBeneficiarios);
         Assert.Equal(HttpStatusCode.NotFound, (await c.PutAsJsonAsync($"/api/reservas/{reserva}/beneficiarios", new {
@@ -187,7 +187,7 @@ public sealed class BeneficiariosReservaTests
     {
         var apartado = Guid.NewGuid(); var id = Guid.NewGuid();
         (await c.PostAsJsonAsync("/api/apartados", new { idOperacion = apartado, paqueteId = app.PaqueteId, fecha = "2026-11-20", hora = "13:00:00", lineas = new[] { Linea(app) } })).EnsureSuccessStatusCode();
-        (await c.PostAsJsonAsync("/api/reservas", new { idOperacion = id, apartadoId = apartado, participantes = new[] { new {
+        (await c.PostAsJsonAsync("/api/reservas", new { idOperacion = id, aceptaReglamento = true, apartadoId = apartado, participantes = new[] { new {
             lineaId = Linea(app), nombre = "Participante", nacimiento = menor ? "2014-01-01" : "2000-01-01", tutorNombre = menor ? "Participante" : null, tutorNacimiento = menor ? "2000-01-01" : null
         } } })).EnsureSuccessStatusCode(); return id;
     }

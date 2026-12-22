@@ -235,6 +235,12 @@ export function AlimentosApiPage() {
       if (isDisabledError(e)) {
         setMode('off');
         setFormError(null);
+      } else if (e instanceof ApiError && e.status === 409 && lines.some((l) => l.item.adultsOnly)) {
+        // F39: productos +18 exigen cuenta con fecha de nacimiento y 18 años cumplidos (la API rechaza la orden completa).
+        setOp(null);
+        setFormError(
+          `${e.message} Los productos marcados +18 solo se venden a mayores de edad con su fecha de nacimiento registrada en Perfil → Mi familia. Quítalos del pedido o regístrala.`,
+        );
       } else if (e instanceof ApiError && e.status === 409) {
         // Existencias insuficientes u otra solicitud con el mismo id: se recarga la carta y se arma una nueva.
         setOp(null);

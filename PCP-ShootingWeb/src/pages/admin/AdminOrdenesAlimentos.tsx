@@ -316,7 +316,7 @@ function CounterOrder({ products, enabled, onDone, onCancel }: { products: FoodP
             {menu.map((p) => (
               <li key={p.id} className={styles.row}>
                 <span className={styles.stack}>
-                  <strong>{p.name}</strong>
+                  <strong>{p.name}{p.adultsOnly ? " · +18" : ""}</strong>
                   <span>{money(p.price ?? 0)} · {p.stock} disp.</span>
                 </span>
                 {qty[p.id] ? (
@@ -333,6 +333,9 @@ function CounterOrder({ products, enabled, onDone, onCancel }: { products: FoodP
       </div>
 
       <TextareaField label="Notas (opcional)" rows={2} maxLength={NOTES_MAX} value={notes} onChange={(e) => { touch(); setNotes(e.target.value); }} />
+      {lines.some((l) => l.p.adultsOnly) && (
+        <FormAlert inline>Incluye productos +18: verifica la identificación oficial de quien compra antes de entregar (el sistema no lo registra).</FormAlert>
+      )}
       <p><strong>Total: {money(total)}</strong> <span className={styles.muted}>· se cobra cuando esté lista</span></p>
       {error && <FormAlert>{error}</FormAlert>}
       <Button size="lg" fullWidth loading={busy} disabled={enabled === false} onClick={() => void create()}>

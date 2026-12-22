@@ -41,7 +41,7 @@ public sealed class DisponibilidadMostradorPostgresTests(PostgresEscriturasFixtu
         Assert.Equal("Bloqueada", turno.GetProperty("lineas")[0].GetProperty("estado").GetString());
         Assert.Equal("Inactiva", turno.GetProperty("lineas")[1].GetProperty("estado").GetString());
         Assert.Equal(0, (await publico.GetFromJsonAsync<JsonElement>("/api/disponibilidad" + filtro)).GetProperty("horarios")[0].GetProperty("lineasLibres").GetInt32());
-        var datos = new { idOperacion = Guid.NewGuid(), clienteId = OperacionesFactory.ClienteId, paqueteId = paquete,
+        var datos = new { idOperacion = Guid.NewGuid(), aceptaReglamento = true, clienteId = OperacionesFactory.ClienteId, paqueteId = paquete,
             fecha = "2026-11-20", hora = "11:00:00", participantes = new[] { new { lineaId = lineaLibre, nombre = "Visitante", nacimiento = "2000-01-01" } } };
         Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/reservas/mostrador", datos)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/reservas/mostrador", datos)).StatusCode);

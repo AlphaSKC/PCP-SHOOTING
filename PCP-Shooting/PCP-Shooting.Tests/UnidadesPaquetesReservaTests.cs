@@ -29,7 +29,7 @@ public sealed class UnidadesPaquetesReservaTests
             })
         });
         var hashAnterior = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(contenidoAnterior)));
-        (await c.PostAsJsonAsync("/api/reservas", new { idOperacion = id, apartadoId = solicitud.ApartadoId,
+        (await c.PostAsJsonAsync("/api/reservas", new { idOperacion = id, aceptaReglamento = true, apartadoId = solicitud.ApartadoId,
             participantes = solicitud.Participantes.Select(p => new { lineaId = p.LineaId, nombre = p.Nombre, nacimiento = p.Nacimiento }) })).EnsureSuccessStatusCode();
         Assert.Equal(hashAnterior, app.Leer(db => db.ReservasWeb.Single().SolicitudHash));
         app.Modificar(db => {
@@ -120,7 +120,7 @@ public sealed class UnidadesPaquetesReservaTests
     {
         using var app = new DisponibilidadTestApp(); using var c = app.ClientePara("recepcion");
         var linea = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id);
-        var r = await c.PostAsJsonAsync("/api/reservas/mostrador", new { idOperacion = Guid.NewGuid(), clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+        var r = await c.PostAsJsonAsync("/api/reservas/mostrador", new { idOperacion = Guid.NewGuid(), aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
             fecha = "2026-11-20", hora = "11:00:00", participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01", cantidadPaquetes = 3 } } });
         r.EnsureSuccessStatusCode(); var json = await r.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(3, Assert.Single(json.GetProperty("participantes").EnumerateArray()).GetProperty("cantidadPaquetes").GetInt32());
@@ -145,7 +145,7 @@ public sealed class UnidadesPaquetesReservaTests
         var fecha = json.GetProperty("finOcupacionUtc").GetString();
         r = await c.PostAsJsonAsync("/api/reservas", datos); r.EnsureSuccessStatusCode();
         Assert.Equal(fecha, (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("finOcupacionUtc").GetString());
-        var otro = await c.PostAsJsonAsync("/api/reservas", new { idOperacion = id, apartadoId = json.GetProperty("apartadoId").GetGuid(), participantes = new[] {
+        var otro = await c.PostAsJsonAsync("/api/reservas", new { idOperacion = id, aceptaReglamento = true, apartadoId = json.GetProperty("apartadoId").GetGuid(), participantes = new[] {
             new { lineaId = participante.GetProperty("lineaId").GetGuid(), nombre = "Participante", nacimiento = "2000-01-01", cantidadPaquetes = unidades + 1 }
         } });
         Assert.Equal(HttpStatusCode.Conflict, otro.StatusCode);
@@ -196,6 +196,6 @@ public sealed class UnidadesPaquetesReservaTests
     {
         var apartado = Guid.NewGuid(); var linea = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id);
         (await c.PostAsJsonAsync("/api/apartados", new { idOperacion = apartado, paqueteId = app.PaqueteId, fecha = "2026-11-20", hora = "13:00:00", lineas = new[] { linea } })).EnsureSuccessStatusCode();
-        return new { idOperacion = id, apartadoId = apartado, participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01", cantidadPaquetes = cantidad } } };
+        return new { idOperacion = id, aceptaReglamento = true, apartadoId = apartado, participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01", cantidadPaquetes = cantidad } } };
     }
 }

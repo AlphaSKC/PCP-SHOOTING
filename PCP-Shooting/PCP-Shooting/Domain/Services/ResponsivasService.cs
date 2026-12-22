@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
@@ -12,11 +13,12 @@ using PCP_Shooting.Persistence.Interfaces;
 using PCP_Shooting.Persistence.Models;
 namespace PCP_Shooting.Domain.Services;
 
-public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj) : IResponsivasReserva
+public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPersistence tx,TimeProvider reloj,IOptions<ResponsivasOptions> opciones) : IResponsivasReserva
 {
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
+    private bool ExigirAdultos => opciones.Value.AdultosRequierenResponsiva;
     public bool Disponible=>true;
-    public Task<bool> DisponibleAsync(CancellationToken ct)=>db.Set<ConfiguracionResponsivas>().AsNoTracking().AnyAsync(c=>db.Set<DocumentoResponsiva>().Any(d=>(d.Id==c.DocumentoActivoId || d.Id==c.DocumentoMenoresId) && d.EsOficial),ct);
+    public Task<bool> DisponibleAsync(CancellationToken ct)=>db.Set<ConfiguracionResponsivas>().AsNoTracking().AnyAsync(c=>db.Set<DocumentoResponsiva>().Any(d=>((ExigirAdultos && d.Id==c.DocumentoActivoId) || d.Id==c.DocumentoMenoresId) && d.EsOficial),ct);
     private DateTime Ahora(){var t=reloj.GetUtcNow().UtcDateTime;return new(t.Ticks-t.Ticks%10,DateTimeKind.Utc);}
 
     public async Task<DocumentoResponsivaGestion> CrearDocumentoAsync(Guid actor,CrearDocumentoResponsiva datos,CancellationToken ct)
@@ -46,7 +48,7 @@ public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPer
         var cfg=await db.Set<ConfiguracionResponsivas>().AsNoTracking().SingleOrDefaultAsync(ct);
         var adultos=await BuscarDocumento(cfg?.DocumentoActivoId,ct);
         var menores=cfg?.DocumentoMenoresId==cfg?.DocumentoActivoId?adultos:await BuscarDocumento(cfg?.DocumentoMenoresId,ct);
-        return new(cfg?.Version??Guid.Empty,adultos?.Id==menores?.Id?adultos:null,adultos,menores);
+        return new(cfg?.Version??Guid.Empty,adultos?.Id==menores?.Id?adultos:null,adultos,menores,ExigirAdultos);
     }
 
     private async Task<DocumentoResponsivaConsulta?> BuscarDocumento(Guid? id,CancellationToken ct)
@@ -114,6 +116,7 @@ public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPer
             if(repetida!=null){Exigir(repetida.FirmanteId==actor && repetida.ExpedienteId==reserva && repetida.ParticipanteId==participante && repetida.SolicitudHash==hash,409,"IdOperacion utilizado para otra firma.");return true;}
             var r=await Reserva(reserva,ct);var p=r.Participantes.SingleOrDefault(p=>p.Id==participante);Exigir(p!=null,404,"Participante inexistente.");
             var firmante=await Firmante(actor,p!,r,ct);
+            Exigir(ExigirAdultos || Edad(p!.Nacimiento,r.Fecha)<18,409,"Este participante adulto no requiere responsiva.");
             Exigir(r.PagoConfirmadoEnUtc!=null && r.EstadoAsistencia==EstadoAsistenciaReserva.Pendiente && Ahora()<=r.FinActividadUtc,409,"La firma requiere reserva pagada, pendiente de llegada y dentro de su vigencia.");
             var expediente=await db.Set<ExpedienteResponsiva>().SingleOrDefaultAsync(e=>e.Id==reserva,ct);
             var menor=Edad(p!.Nacimiento,r.Fecha)<18;
@@ -183,6 +186,8 @@ public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPer
         var firmas=await db.Set<ResponsivaFirmada>().AsNoTracking().Where(f=>f.ExpedienteId==reserva).ToListAsync(ct);var ids=firmas.Select(f=>f.Id).ToArray();var revisiones=await db.Set<RevisionResponsiva>().AsNoTracking().Where(v=>ids.Contains(v.FirmaId)).ToListAsync(ct);
         var estados=r.Participantes.Where(p=>personal || r.UsuarioId==actor || p.ClientePersonaId.HasValue && propiasIds.Contains(p.ClientePersonaId.Value)).Select(p=>{
             var f=firmas.Where(f=>f.ParticipanteId==p.Id).MaxBy(f=>f.Secuencia);var rev=f==null?null:revisiones.SingleOrDefault(v=>v.FirmaId==f.Id);
+            if(!ExigirAdultos && Edad(p.Nacimiento,r.Fecha)>=18)
+                return new EstadoResponsivaParticipante(p.Id,p.Nombre,p.NumeroCliente,"NoRequiere",false,false,null,null,[]);
             var documento=Edad(p.Nacimiento,r.Fecha)<18?menores:adultos;
             var cambiado=f!=null && (f.VinculoHash!=Vinculo(r,p) || f.DocumentoId!=documento?.Id);var puedeConsultar=f!=null && (personal || f.FirmanteId==actor);var identidad=propias.SingleOrDefault(c=>c.Id==p.ClientePersonaId);var menor=Edad(p.Nacimiento,r.Fecha)<18;
             var propia=identidad?.Activo==true && (menor?identidad.UsuarioId==null && identidad.TutorUsuarioId==actor:identidad.UsuarioId==actor);
@@ -190,16 +195,19 @@ public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPer
             return new EstadoResponsivaParticipante(p.Id,p.Nombre,p.NumeroCliente,f==null?"Pendiente":cambiado?"DatosCambiados":rev==null?"Firmada":rev.Aprobada?"Revisada":"Rechazada",puedeFirmar,puedeConsultar,puedeConsultar?f!.Id:null,documento,FormularioResponsiva.Campos(documento));
         }).ToArray();
         var completas=await CompletasAsync(reserva,ct);
-        var comun=estados.Select(e=>e.Documento).Distinct().ToArray();
+        var requeridos=estados.Where(e=>e.Estado!="NoRequiere").ToArray();
+        var comun=requeridos.Select(e=>e.Documento).Distinct().ToArray();
         return new(reserva,comun.Length==1?comun[0]:null,completas,completas?null:
-            estados.Any(e=>e.Documento==null)?"Falta configurar el texto oficial para algún participante.":
-            estados.Any(e=>!e.Documento!.EsOficial)?"Documento de prueba: falta el texto oficial aprobado del cliente.":
+            requeridos.Any(e=>e.Documento==null)?(ExigirAdultos?"Falta configurar el texto oficial para algún participante.":"Falta configurar la carta oficial para menores."):
+            requeridos.Any(e=>!e.Documento!.EsOficial)?"Documento de prueba: falta el texto oficial aprobado del cliente.":
             "Faltan firmas válidas o revisión de Recepción.",estados);
     }
     public async Task<PaginaConsulta<PendienteResponsivaConsulta>> PendientesAsync(Guid actor,FiltroPagina filtro,CancellationToken ct)
     {
         await Cuenta(actor,ct);Validar(filtro);var ahora=Ahora();
-        return await PaginacionConsulta.CrearAsync(db.ParticipantesReserva.AsNoTracking().Where(p=>p.Reserva.PagoConfirmadoEnUtc!=null && p.Reserva.EstadoAsistencia==EstadoAsistenciaReserva.Pendiente && p.Reserva.FinActividadUtc>=ahora && db.Set<ClientePersona>().Any(c=>c.Id==p.ClientePersonaId && c.Activo && (c.UsuarioId==actor || c.TutorUsuarioId==actor)))
+        return await PaginacionConsulta.CrearAsync(db.ParticipantesReserva.AsNoTracking()
+            .Where(p=>ExigirAdultos || p.Nacimiento.AddYears(18)>p.Reserva.Fecha)
+            .Where(p=>p.Reserva.PagoConfirmadoEnUtc!=null && p.Reserva.EstadoAsistencia==EstadoAsistenciaReserva.Pendiente && p.Reserva.FinActividadUtc>=ahora && db.Set<ClientePersona>().Any(c=>c.Id==p.ClientePersonaId && c.Activo && (c.UsuarioId==actor || c.TutorUsuarioId==actor)))
             .OrderBy(p=>p.Reserva.InicioUtc).ThenBy(p=>p.Id).Select(p=>new PendienteResponsivaConsulta(p.ReservaId,p.Id,p.Reserva.NombrePaquete,p.Reserva.Fecha,p.Reserva.Hora)),filtro,ct);
     }
     public async Task<PaginaConsulta<HistorialFirmaResponsivaConsulta>> HistorialAsync(Guid actor,Guid reserva,FiltroPagina filtro,CancellationToken ct)
@@ -213,12 +221,14 @@ public sealed class ResponsivasService(PcpShootingDbContext db,ITransaccionesPer
     {
         var r=await db.ReservasWeb.AsNoTracking().Include(r=>r.Participantes).SingleOrDefaultAsync(r=>r.Id==reserva,ct);
         if(r==null || r.PagoConfirmadoEnUtc==null || r.Participantes.Count==0)return false;
+        var requeridos=r.Participantes.Where(p=>ExigirAdultos || Edad(p.Nacimiento,r.Fecha)<18).ToArray();
+        if(requeridos.Length==0)return true;
         var expediente=await db.Set<ExpedienteResponsiva>().AsNoTracking().SingleOrDefaultAsync(e=>e.Id==reserva,ct);if(expediente==null)return false;
         var documentos=await db.Set<DocumentoResponsiva>().AsNoTracking()
             .Where(d=>d.Id==expediente.DocumentoId || d.Id==expediente.DocumentoMenoresId).ToListAsync(ct);
         var firmas=await db.Set<ResponsivaFirmada>().AsNoTracking().Where(f=>f.ExpedienteId==reserva).ToListAsync(ct);var ids=firmas.Select(f=>f.Id).ToArray();var revisadas=await db.Set<RevisionResponsiva>().AsNoTracking().Where(v=>ids.Contains(v.FirmaId) && v.Aprobada).Select(v=>v.FirmaId).ToArrayAsync(ct);
         var personas=await db.Set<ClientePersona>().AsNoTracking().Include(p=>p.Usuario).Include(p=>p.Tutor).Where(c=>r.Participantes.Select(p=>p.ClientePersonaId).Contains(c.Id)).ToListAsync(ct);
-        return r.Participantes.All(p=>{
+        return requeridos.All(p=>{
             var f=firmas.Where(f=>f.ParticipanteId==p.Id).MaxBy(f=>f.Secuencia);var persona=personas.SingleOrDefault(c=>c.Id==p.ClientePersonaId);var menor=Edad(p.Nacimiento,r.Fecha)<18;
             var d=documentos.SingleOrDefault(x=>x.Id==(menor?expediente.DocumentoMenoresId:expediente.DocumentoId));
             if(d==null || !d.EsOficial || (d.AplicaA!="General" && d.AplicaA!=(menor?"Menores":"Adultos")))return false;

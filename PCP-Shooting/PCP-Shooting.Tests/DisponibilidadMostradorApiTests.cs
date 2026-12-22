@@ -40,13 +40,13 @@ public sealed class DisponibilidadMostradorApiTests
         using var app = new DisponibilidadTestApp(); using var staff = app.ClientePara("recepcion");
         app.Reloj.Ahora = DateTimeOffset.Parse("2026-11-20T15:50:00Z");
         var linea = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id);
-        var datos = new { idOperacion = Guid.NewGuid(), clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+        var datos = new { idOperacion = Guid.NewGuid(), aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
             fecha = "2026-11-20", hora = "11:00:00", participantes = new[] { new { lineaId = linea, nombre = "Visita", nacimiento = "2000-01-01" } } };
         Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/reservas/mostrador", datos)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/reservas/mostrador", datos)).StatusCode);
         var turno = Assert.Single((await staff.GetFromJsonAsync<JsonElement>(Ruta(app))).GetProperty("horarios").EnumerateArray());
         Assert.Equal("Apartada", turno.GetProperty("lineas")[0].GetProperty("estado").GetString());
-        Assert.Equal(HttpStatusCode.Conflict, (await staff.PostAsJsonAsync("/api/reservas/mostrador", new { idOperacion = Guid.NewGuid(), datos.clienteId, datos.paqueteId, datos.fecha, datos.hora, datos.participantes })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await staff.PostAsJsonAsync("/api/reservas/mostrador", new { idOperacion = Guid.NewGuid(), aceptaReglamento = true, datos.clienteId, datos.paqueteId, datos.fecha, datos.hora, datos.participantes })).StatusCode);
         Assert.Equal(1, app.Leer(db => db.ReservasWeb.Count()));
     }
 
@@ -57,7 +57,7 @@ public sealed class DisponibilidadMostradorApiTests
         var linea = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id); var apartado = Guid.NewGuid(); var reserva = Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Created, (await cliente.PostAsJsonAsync("/api/apartados", new { idOperacion = apartado, paqueteId = app.PaqueteId,
             fecha = "2026-11-20", hora = "11:00:00", lineas = new[] { linea } })).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, apartadoId = apartado,
+        Assert.Equal(HttpStatusCode.Created, (await cliente.PostAsJsonAsync("/api/reservas", new { idOperacion = reserva, aceptaReglamento = true, apartadoId = apartado,
             participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01" } } })).StatusCode);
         var pagoId = Guid.NewGuid();
         app.Modificar(db => db.PagosReserva.Add(new PagoReserva { Id = pagoId, ReservaId = reserva, Importe = 100, Estado = EstadoPago.Pendiente, CreadoEnUtc = app.Reloj.Ahora.UtcDateTime }));

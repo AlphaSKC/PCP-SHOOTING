@@ -19,7 +19,7 @@ public sealed class ReservasMostradorApiTests
     {
         var cuentas=new CuentasReserva(correo);using var app=new DisponibilidadTestApp(s=>s.Replace(ServiceDescriptor.Singleton<ISupabaseUsuariosPersistence>(cuentas)));
         using var recepcion=app.ClientePara("recepcion");var id=Guid.NewGuid();
-        (await recepcion.PostAsJsonAsync("/api/reservas/mostrador",new {idOperacion=id,clienteId=PerfilesFactory.ClienteId,paqueteId=app.PaqueteId,fecha="2026-11-20",hora="11:00:00",participantes=new[] {new {lineaId=app.Leer(db=>db.LineasTiro.First().Id),nombre="Participante",nacimiento="2000-01-01"}}})).EnsureSuccessStatusCode();
+        (await recepcion.PostAsJsonAsync("/api/reservas/mostrador",new {idOperacion=id, aceptaReglamento = true, clienteId=PerfilesFactory.ClienteId,paqueteId=app.PaqueteId,fecha="2026-11-20",hora="11:00:00",participantes=new[] {new {lineaId=app.Leer(db=>db.LineasTiro.First().Id),nombre="Participante",nacimiento="2000-01-01"}}})).EnsureSuccessStatusCode();
         using var admin=app.ClientePara("admin");
         foreach(var http in new[] {recepcion,admin}) {
             var lista=await http.GetFromJsonAsync<JsonElement>("/api/reservas/administracion");var detalle=await http.GetFromJsonAsync<JsonElement>($"/api/reservas/administracion/{id}");
@@ -50,10 +50,13 @@ public sealed class ReservasMostradorApiTests
         var linea = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id);
         var datos = new
         {
-            idOperacion = id, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+            idOperacion = id, aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
             fecha = "2026-11-20", hora = "11:00:00",
             participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01" } }
         };
+        var sinAceptar = new { datos.idOperacion, datos.clienteId, datos.paqueteId, datos.fecha, datos.hora, datos.participantes };
+        Assert.Equal(HttpStatusCode.BadRequest, (await recepcion.PostAsJsonAsync("/api/reservas/mostrador", sinAceptar)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await recepcion.PostAsJsonAsync("/api/reservas/mostrador", datos with { aceptaReglamento = false })).StatusCode);
         var respuesta = await recepcion.PostAsJsonAsync("/api/reservas/mostrador", datos);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         var reserva = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
@@ -72,7 +75,7 @@ public sealed class ReservasMostradorApiTests
 
         var mismosDatosOtraIdentidad = new
         {
-            datos.idOperacion, datos.clienteId, datos.paqueteId, datos.fecha, datos.hora,
+            datos.idOperacion, aceptaReglamento = true, datos.clienteId, datos.paqueteId, datos.fecha, datos.hora,
             participantes = new[] { new { lineaId = linea, nombre = "Otro nombre", nacimiento = "2000-01-01" } }
         };
         Assert.Equal(HttpStatusCode.Conflict,
@@ -81,6 +84,8 @@ public sealed class ReservasMostradorApiTests
         var lista = await recepcion.GetFromJsonAsync<JsonElement>("/api/reservas/administracion?fecha=2026-11-20");
         Assert.Equal(1, lista.GetProperty("total").GetInt32());
         var detalle = await recepcion.GetFromJsonAsync<JsonElement>("/api/reservas/administracion/" + id);
+        Assert.Equal(PerfilesFactory.RecepcionId, detalle.GetProperty("reglamentoAceptadoPorId").GetGuid());
+        Assert.Equal(guardada.CreadoEnUtc, detalle.GetProperty("reglamentoAceptadoEnUtc").GetDateTime());
         Assert.Equal("Cliente de prueba", detalle.GetProperty("nombreCliente").GetString());
         Assert.Equal(1, detalle.GetProperty("participantes")[0].GetProperty("numeroLinea").GetInt32());
         using var cliente = app.ClientePara("cliente");
@@ -101,7 +106,7 @@ public sealed class ReservasMostradorApiTests
         })).StatusCode);
         var datos = new
         {
-            idOperacion = Guid.NewGuid(), clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+            idOperacion = Guid.NewGuid(), aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
             fecha = "2026-11-20", hora = "11:00:00",
             participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01" } }
         };
@@ -116,7 +121,7 @@ public sealed class ReservasMostradorApiTests
         var linea = app.Leer(db => db.LineasTiro.Single(l => l.Numero == 1).Id);
         var response = await cliente.PostAsJsonAsync("/api/reservas/mostrador", new
         {
-            idOperacion = Guid.NewGuid(), clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
+            idOperacion = Guid.NewGuid(), aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId = app.PaqueteId,
             fecha = "2026-11-20", hora = "11:00:00",
             participantes = new[] { new { lineaId = linea, nombre = "Participante", nacimiento = "2000-01-01" } }
         });
