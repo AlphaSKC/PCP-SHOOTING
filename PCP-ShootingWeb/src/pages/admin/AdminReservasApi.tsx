@@ -4,6 +4,7 @@ import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
 import {
   Button,
   ButtonAnchor,
+  Checkbox,
   Chip,
   ChipGroup,
   DataTable,
@@ -18,6 +19,7 @@ import {
   type Column,
   type ShootingLine,
 } from '@/components/ui';
+import { club } from '@/app/navigation';
 import { IconPlus } from '@/components/icons/icons';
 import { QrScanner } from '@/features/admin/QrScanner';
 import { ATTENDANCE_BADGE, readArrivalQr } from '@/features/llegadas/api';
@@ -123,6 +125,8 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
   const [created, setCreated] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
+  // F40: casilla obligatoria (estado de React, no `required`): el cliente conoce y acepta el reglamento.
+  const [acceptedRules, setAcceptedRules] = useState(false);
 
   useEffect(() => {
     void getApiPackages().then((list) => {
@@ -287,13 +291,14 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     }
     const noStock = stockProblem(pkgExtras, participants.map((p) => p.extras), extraStock);
     if (noStock) return setMsg({ tone: 'error', text: noStock });
+    if (!acceptedRules) return setMsg({ tone: 'error', text: 'Confirma que el cliente conoce y acepta el reglamento del campo.' });
     setBusy(true);
     setMsg(null);
     const operationId = op ?? crypto.randomUUID();
     setOp(operationId);
     let id: string | null = null;
     try {
-      const r = await createCounterReservation({ operationId, clientId: client.id, packageId: pkgId, date, time, participants });
+      const r = await createCounterReservation({ operationId, clientId: client.id, packageId: pkgId, date, time, participants, acceptedRules });
       id = r.id;
       if (clientMinors !== null && allAssigned(participants)) await assign(r.id);
       onDone(r.id);
@@ -497,9 +502,19 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
           </Button>
         </div>
       ) : (
-        <Button size="lg" fullWidth loading={busy} disabled={!client || lanes.length !== people} onClick={() => void onSubmit()}>
-          Crear reserva de mostrador
-        </Button>
+        <>
+          <Checkbox
+            label="El cliente conoce y acepta el reglamento del campo (y, si van menores, sabe que su tutor debe firmar su carta responsiva)"
+            checked={acceptedRules}
+            onChange={(e) => setAcceptedRules(e.target.checked)}
+          />
+          <a href={club.rulesHref} target="_blank" rel="noreferrer" className={shared.muted}>
+            Ver el reglamento del campo
+          </a>
+          <Button size="lg" fullWidth loading={busy} disabled={!client || lanes.length !== people || !acceptedRules} onClick={() => void onSubmit()}>
+            Crear reserva de mostrador
+          </Button>
+        </>
       )}
     </Panel>
   );
@@ -816,6 +831,25 @@ export default function AdminReservasApi() {
                     <FormAlert inline>Pendiente de pago: vence a las {clubTime(selected.payDeadlineUtc)}. El cliente la paga con tarjeta (Clip) desde «Mis reservas» en su cuenta; el personal no captura tarjetas.</FormAlert>
                   )}
                   <p className={shared.muted}>Creada {when(selected.createdUtc)}.</p>
+                  {/* F40: evidencia de la aceptación del reglamento (web = el titular; mostrador = el personal confirmó). */}
+                  <p className={shared.muted}>
+                    Reglamento:{' '}
+                    {selected.rulesAcceptedUtc ? (
+                      <>
+                        aceptado {when(selected.rulesAcceptedUtc)} · {selected.rulesAcceptedBy && selected.rulesAcceptedBy === selected.clientId ? 'por el cliente en línea' : 'confirmado en mostrador'}
+                        {selected.rulesUrl && (
+                          <>
+                            {' '}·{' '}
+                            <a href={selected.rulesUrl} target="_blank" rel="noreferrer">
+                              ver el reglamento aceptado
+                            </a>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      'Sin registro'
+                    )}
+                  </p>
                   {selected.state === 'Pagada' && (
                     <AdminReservationWaivers reservationId={selected.id} isAdmin={staff?.role === 'admin'} onChanged={() => setWaiverTick((n) => n + 1)} />
                   )}

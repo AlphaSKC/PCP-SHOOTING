@@ -163,9 +163,11 @@ export function AdminWaiverDocs() {
                     <strong>{AUDIENCE_LABEL[aud]}</strong>
                     <span>
                       {aud === 'Adultos'
-                        ? a
-                          ? `${a.title} activo, pero el club decidió que los adultos no firman: páusalo.`
-                          : 'No firman carta responsiva (decisión del club, 22 dic).'
+                        ? active?.adultsRequired
+                          ? 'El servidor está configurado para exigir carta a los adultos (Responsivas:AdultosRequierenResponsiva = true). El club decidió que no firman: pide a Kevin apagarlo.'
+                          : a
+                            ? `${a.title} activo, pero los adultos no firman (decisión del club): páusalo.`
+                            : 'No firman carta responsiva (decisión del club, 22 dic).'
                         : a
                           ? `${a.title} (${a.code}) · ${a.official ? 'oficial' : 'de prueba: no habilita llegadas'}${a.place ? ` · ${a.place}` : ''}`
                           : 'Sin documento activo: ningún menor puede firmar y su llegada queda bloqueada.'}
