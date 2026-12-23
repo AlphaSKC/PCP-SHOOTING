@@ -4,6 +4,7 @@ import { when } from '@/features/admin/format';
 import { ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import shared from '@/pages/admin/AdminShared.module.css';
+import styles from './AdminOwnGear.module.css';
 import {
   DESCRIPTION_MAX,
   GEAR_BADGE,
@@ -137,14 +138,14 @@ function ParticipantGear({ reservationId, person, locked, onChanged }: { reserva
   }
 
   return (
-    <li className={shared.stack}>
+    <li className={styles.person}>
       <strong>
         Línea {person.lane} · {person.name}
       </strong>
       {state === 'pending' ? (
-        <span>Pendiente: la API publicada todavía no tiene el registro de equipo propio.</span>
+        <span className={styles.note}>Pendiente: la API publicada todavía no tiene el registro de equipo propio.</span>
       ) : state === 'loading' ? (
-        <span>Consultando…</span>
+        <span className={styles.note}>Consultando…</span>
       ) : state === 'error' ? (
         <>
           <FormAlert inline>{error}</FormAlert>
@@ -155,17 +156,17 @@ function ParticipantGear({ reservationId, person, locked, onChanged }: { reserva
       ) : (
         <>
           {latest ? (
-            <span>
+            <span className={styles.note}>
               <StatusBadge tone={GEAR_BADGE[latest.state].tone}>{GEAR_BADGE[latest.state].label}</StatusBadge> {gearName(latest.gearId)} · {when(latest.dateUtc)}
               {latest.state === 'Rechazada' && ` · ${latest.matches === false ? 'no coincide con el registrado' : 'no cumple la condición del club'}`}
             </span>
           ) : (
-            <span>Sin equipo propio declarado.</span>
+            <span className={styles.note}>Sin equipo propio declarado.</span>
           )}
           {error && <FormAlert>{error}</FormAlert>}
 
           {!locked && mode === null && (
-            <div className={shared.row}>
+            <div className={styles.actions}>
               <Button variant="secondary" onClick={() => { setMode('declare'); setPick(gear[0]?.id ?? 'nuevo'); setError(null); }}>
                 {latest ? 'Cambiar equipo' : 'Declarar equipo'}
               </Button>
@@ -176,7 +177,7 @@ function ParticipantGear({ reservationId, person, locked, onChanged }: { reserva
           )}
 
           {mode === 'declare' && (
-            <div className={shared.stack}>
+            <div className={styles.form}>
               <ChipGroup label="Equipo que trae">
                 {gear.map((g) => (
                   <Chip key={g.id} selected={pick === g.id} onClick={() => setPick(g.id)}>
@@ -193,31 +194,35 @@ function ParticipantGear({ reservationId, person, locked, onChanged }: { reserva
                   <TextField label="Descripción" placeholder="Rifle PCP calibre .22, culata negra" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} />
                 </>
               ) : (
-                pick && <span>{gearName(pick)}</span>
+                pick && <span className={styles.note}>{gearName(pick)}</span>
               )}
-              <Button loading={busy} onClick={declare}>
-                Declarar para esta visita
-              </Button>
-              <Button variant="text" disabled={busy} onClick={() => setMode(null)}>
-                Cancelar
-              </Button>
+              <div className={styles.actions}>
+                <Button loading={busy} onClick={declare}>
+                  Declarar para esta visita
+                </Button>
+                <Button variant="text" disabled={busy} onClick={() => setMode(null)}>
+                  Cancelar
+                </Button>
+              </div>
             </div>
           )}
 
           {mode === 'review' && latest && (
-            <div className={shared.stack}>
-              <span>Revisa el equipo en persona: {gearName(latest.gearId)}.</span>
+            <div className={styles.form}>
+              <span className={styles.note}>Revisa el equipo en persona: {gearName(latest.gearId)}.</span>
               <Checkbox label="Coincide con el equipo registrado" checked={matches} onChange={(e) => setMatches(e.target.checked)} />
               <Checkbox label="Cumple la condición del club: menos de 140 julios" checked={meets} onChange={(e) => setMeets(e.target.checked)} />
-              <Button loading={busy} disabled={!matches || !meets} onClick={() => review(true)}>
-                Aprobar
-              </Button>
-              <Button variant="secondary" loading={busy} disabled={matches && meets} onClick={() => review(false)}>
-                Rechazar
-              </Button>
-              <Button variant="text" disabled={busy} onClick={() => setMode(null)}>
-                Cancelar
-              </Button>
+              <div className={styles.actions}>
+                <Button loading={busy} disabled={!matches || !meets} onClick={() => review(true)}>
+                  Aprobar
+                </Button>
+                <Button variant="secondary" loading={busy} disabled={matches && meets} onClick={() => review(false)}>
+                  Rechazar
+                </Button>
+                <Button variant="text" disabled={busy} onClick={() => setMode(null)}>
+                  Cancelar
+                </Button>
+              </div>
             </div>
           )}
         </>

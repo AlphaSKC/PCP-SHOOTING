@@ -342,6 +342,8 @@ async function createOrderApi(items: CartItem[]): Promise<Order> {
 async function getOrderApi(id: string): Promise<Order | null> {
   try {
     const o = await apiGet<ApiOrder>(`/api/pedidos/${id}`);
+    // Nombre y foto salen del catálogo; si no está cargado (p. ej. al abrir el enlace directo), se pide.
+    if (o.detalles.some((d) => !productById(d.productoId))) await getProducts().catch(() => undefined);
     return {
       id: o.resumen.id,
       folio: folioOf(o.resumen.id),
@@ -349,6 +351,8 @@ async function getOrderApi(id: string): Promise<Order | null> {
       lines: o.detalles.map((d) => ({
         productId: d.productoId,
         name: productById(d.productoId)?.name ?? 'Producto de la tienda',
+        image: productById(d.productoId)?.imageUrl ?? productById(d.productoId)?.images?.[0] ?? null,
+        href: (() => { const p = productById(d.productoId); return p ? productPath(p) : undefined; })(),
         size: d.opcionId ?? d.talla ?? undefined,
         variant: d.opcionValor ? `${d.nombreOpcion ?? 'Opción'} ${d.opcionValor}` : d.talla ? `Talla ${d.talla}` : undefined,
         quantity: d.cantidad,
@@ -416,7 +420,7 @@ export async function createOrder(items: CartItem[], contact: OrderContact): Pro
   const lines = items.map((i) => {
     const p = productById(i.productId);
     if (!p) throw new OrderError('Uno de los productos ya no está disponible.');
-    return { productId: p.id, name: p.name, size: i.size, variant: variantLabel(p, i.size), quantity: i.quantity, price: priceFor(p, i.size) };
+    return { productId: p.id, name: p.name, size: i.size, variant: variantLabel(p, i.size), quantity: i.quantity, price: priceFor(p, i.size), image: p.imageUrl ?? p.images?.[0] ?? null, href: productPath(p) };
   });
   if (lines.length === 0) throw new OrderError('Tu carrito está vacío.');
   const n = String(Math.floor(Math.random() * 9000) + 1000);

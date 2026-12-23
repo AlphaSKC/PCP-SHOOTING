@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { Photo } from '@/components/ui';
-import { categoryLabel, type BlogPost } from '@/data/blog';
+import { postCategoryLabel, type BlogPost } from '@/data/blog';
 import { formatDate } from '@/lib/format';
 import styles from './BlogCard.module.css';
 
@@ -14,7 +14,7 @@ export function BlogCard({ post }: { post: BlogPost }) {
       </div>
       <div className={styles.body}>
         <p className={styles.meta}>
-          <span className={styles.category}>{categoryLabel(post.category)}</span>
+          <span className={styles.category}>{postCategoryLabel(post)}</span>
           <span aria-hidden="true">·</span>
           <time dateTime={post.date}>{formatDate(post.date)}</time>
         </p>

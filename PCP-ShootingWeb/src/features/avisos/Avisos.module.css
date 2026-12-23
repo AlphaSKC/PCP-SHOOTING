@@ -10,9 +10,13 @@
 }
 
 .banner .strip {
-  max-width: var(--container-max);
-  margin-inline: auto;
   padding-inline: var(--gutter);
+}
+
+@media (min-width: 1024px) {
+  .banner .strip {
+    padding-inline: clamp(32px, 3vw, 56px);
+  }
 }
 
 .notice {

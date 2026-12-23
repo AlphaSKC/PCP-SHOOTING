@@ -17,6 +17,9 @@ type ApiSummary = {
   titulo: string;
   resumen: string;
   categoria: string | number;
+  /** F43 (propuesto): categoría administrable. */
+  categoriaSlug?: string | null;
+  categoriaNombre?: string | null;
   imagenUrl: string | null;
   destacado: boolean;
   publicarEnUtc: string | null;
@@ -25,7 +28,8 @@ type ApiDetail = ApiSummary & { contenidoMarkdown: string };
 
 const toPost = (a: ApiSummary): BlogPost => ({
   slug: a.slug,
-  category: toCategory(a.categoria),
+  category: a.categoriaSlug ?? toCategory(a.categoria),
+  ...(a.categoriaNombre ? { categoryName: a.categoriaNombre } : {}),
   title: a.titulo,
   excerpt: a.resumen,
   date: a.publicarEnUtc ?? new Date().toISOString(),

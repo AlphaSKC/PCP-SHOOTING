@@ -7,8 +7,14 @@
  *   POST /api/administracion/blog/{id}/portada   multipart { archivo, idOperacion } → { imagenUrl, version } (F16; JPG/PNG/WebP ≤ 5 MB)
  * Portada: subir archivo (artículo ya guardado) o pegar URL HTTPS; quitar = guardar con imagenUrl null.
  * Slug: minúsculas, números y guiones, único.
+ *
+ * F43 (PROPUESTO a Kevin, 23 dic): categorías del blog administrables.
+ *   GET  /api/administracion/blog/categorias   [{ id, slug, nombre, orden, activa }]
+ *   POST /api/administracion/blog/categorias   { nombre, slug } → la categoría creada
+ *   Artículos: POST/PUT aceptan `categoriaId`; las respuestas traen `categoriaId`, `categoriaSlug`, `categoriaNombre`.
+ * Mientras la ruta no exista (404/405) se usan las 4 fijas (`categoria` = Guias|Tecnica|Eventos|Club).
  */
-import { apiGetAll, apiPost, apiPut, apiUpload } from '@/lib/api';
+import { ApiError, apiGet, apiGetAll, apiPost, apiPut, apiUpload, type Page } from '@/lib/api';
 
 const BASE = '/api/administracion/blog';
 
@@ -20,6 +26,33 @@ export const CATEGORY_OPTIONS: { value: PostCategory; label: string }[] = [
   { value: 'Eventos', label: 'Eventos' },
   { value: 'Club', label: 'Club' },
 ];
+/** Opción de categoría: `value` = id de la API (F43) o el nombre fijo (Guias…) mientras F43 no exista. */
+export type BlogCategoryOption = { value: string; label: string; slug: string };
+type ApiBlogCategory = { id: string; slug: string; nombre: string; orden?: number; activa?: boolean };
+const FIXED_OPTIONS: BlogCategoryOption[] = CATEGORY_OPTIONS.map((c) => ({ ...c, slug: c.value.toLowerCase() }));
+const toOption = (c: ApiBlogCategory): BlogCategoryOption => ({ value: c.id, label: c.nombre, slug: c.slug });
+
+/** Categorías activas en su orden. `supported=false` = F43 no publicado (se muestran las 4 fijas). */
+export async function listBlogCategories(): Promise<{ supported: boolean; options: BlogCategoryOption[] }> {
+  try {
+    const r = await apiGet<ApiBlogCategory[] | Page<ApiBlogCategory>>(`${BASE}/categorias`);
+    const list = Array.isArray(r) ? r : r.elementos;
+    const options = list.filter((c) => c.activa !== false).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre, 'es')).map(toOption);
+    return { supported: true, options };
+  } catch (e) {
+    if (e instanceof ApiError && e.missingRoute) return { supported: false, options: FIXED_OPTIONS };
+    throw e;
+  }
+}
+
+/** F43: crea una categoría (slug derivado del nombre). `ApiError.missingRoute` = pendiente de Kevin. */
+export async function createBlogCategory(name: string): Promise<BlogCategoryOption> {
+  const nombre = name.trim();
+  return toOption(await apiPost<ApiBlogCategory>(`${BASE}/categorias`, { nombre, slug: suggestSlug(nombre) }));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const STATES: PostState[] = ['Borrador', 'Programado', 'Publicado', 'Archivado'];
 const CATS: PostCategory[] = ['Guias', 'Tecnica', 'Eventos', 'Club'];
 
@@ -30,6 +63,8 @@ type ApiPost = {
   resumen: string;
   contenidoMarkdown: string;
   categoria: PostCategory | number;
+  /** F43 (propuesto). */
+  categoriaId?: string | null;
   imagenUrl: string | null;
   destacado: boolean;
   estado: PostState | number;
@@ -45,7 +80,8 @@ export type PostDraft = {
   title: string;
   summary: string;
   markdown: string;
-  category: PostCategory;
+  /** Id de la categoría (F43) o nombre fijo (Guias|Tecnica|Eventos|Club) si F43 no existe. */
+  category: string;
   imageUrl: string;
   featured: boolean;
   state: PostState;
@@ -75,7 +111,7 @@ const toDraft = (p: ApiPost): PostDraft => ({
   title: p.titulo,
   summary: p.resumen,
   markdown: p.contenidoMarkdown,
-  category: typeof p.categoria === 'number' ? CATS[p.categoria] ?? 'Club' : p.categoria,
+  category: p.categoriaId ?? (typeof p.categoria === 'number' ? CATS[p.categoria] ?? 'Club' : p.categoria),
   imageUrl: p.imagenUrl ?? '',
   featured: p.destacado,
   state: typeof p.estado === 'number' ? STATES[p.estado] ?? 'Borrador' : p.estado,
@@ -126,7 +162,7 @@ export async function savePost(d: PostDraft, state: PostState, publishAt: string
     titulo: d.title.trim(),
     resumen: d.summary.trim(),
     contenidoMarkdown: d.markdown,
-    categoria: d.category,
+    ...(UUID.test(d.category) ? { categoriaId: d.category } : { categoria: d.category }),
     imagenUrl: d.imageUrl.trim() || null,
     destacado: d.featured,
     estado: state,

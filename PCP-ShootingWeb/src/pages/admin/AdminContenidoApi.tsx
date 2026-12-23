@@ -8,6 +8,9 @@ import { toast } from '@/lib/toast';
 import { usePaged } from '@/lib/usePaged';
 import {
   CATEGORY_OPTIONS,
+  createBlogCategory,
+  listBlogCategories,
+  type BlogCategoryOption,
   clubDateTimeToIso,
   emptyPost,
   isoToClubInput,
@@ -58,6 +61,37 @@ function BlogEditor() {
   const [coverMsg, setCoverMsg] = useState<Msg>(null);
   const coverPreview = cover?.preview;
   useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+  // F43: categorías administrables (propuesto). Sin la ruta, las 4 fijas y «Nueva categoría» avisa que está pendiente.
+  const [categories, setCategories] = useState<{ supported: boolean; options: BlogCategoryOption[] }>({ supported: false, options: CATEGORY_OPTIONS.map((c) => ({ ...c, slug: c.value.toLowerCase() })) });
+  const [newCat, setNewCat] = useState<string | null>(null);
+  const [catBusy, setCatBusy] = useState(false);
+  const [catMsg, setCatMsg] = useState<string | null>(null);
+  useEffect(() => {
+    listBlogCategories().then(setCategories, () => undefined);
+  }, []);
+
+  async function addCategory() {
+    const name = (newCat ?? '').trim();
+    if (!name) return setCatMsg('Escribe el nombre de la categoría.');
+    if (categories.options.some((c) => c.label.toLowerCase() === name.toLowerCase())) return setCatMsg('Ya existe una categoría con ese nombre.');
+    setCatBusy(true);
+    setCatMsg(null);
+    try {
+      const created = await createBlogCategory(name);
+      setCategories((c) => ({ supported: true, options: [...c.options, created] }));
+      setPost((p) => p && { ...p, category: created.value });
+      setNewCat(null);
+      toast.success(`Categoría «${created.label}» creada.`);
+    } catch (e) {
+      setCatMsg(
+        e instanceof ApiError && e.missingRoute
+          ? 'Pendiente: la API todavía no permite crear categorías (solicitud F43 a Kevin). Por ahora usa Guías, Técnica, Eventos o Club.'
+          : errorText(e, 'No pudimos crear la categoría.'),
+      );
+    } finally {
+      setCatBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -218,7 +252,7 @@ function BlogEditor() {
 
   const isPublic = post?.state === 'Publicado';
   const viewed = viewId ? (posts.find((p) => p.id === viewId) ?? null) : null;
-  const categoryOf = (p: PostDraft) => CATEGORY_OPTIONS.find((c) => c.value === p.category)?.label;
+  const categoryOf = (p: PostDraft) => categories.options.find((c) => c.value === p.category)?.label ?? CATEGORY_OPTIONS.find((c) => c.value === p.category)?.label ?? 'Sin categoría';
   const cols: Column<PostDraft>[] = [
     {
       key: 'title',
@@ -255,7 +289,14 @@ function BlogEditor() {
     <>
       <div className={styles.toolbar}>
         <span className={styles.muted}>{posts.length} {posts.length === 1 ? 'artículo' : 'artículos'}</span>
-        <Button iconStart={<IconPlus size={16} />} onClick={() => open(emptyPost(), true)}>
+        <Button iconStart={<IconPlus size={16} />} onClick={() => {
+          const draft = emptyPost();
+          // Con F43 la categoría es un id: por defecto «Club» si existe, si no la primera.
+          if (categories.supported && categories.options.length) draft.category = (categories.options.find((c) => c.slug === 'club') ?? categories.options[0]!).value;
+          setNewCat(null);
+          setCatMsg(null);
+          open(draft, true);
+        }}>
           Nuevo artículo
         </Button>
       </div>
@@ -394,7 +435,36 @@ function BlogEditor() {
               onChange={(e) => { setSlugTouched(true); setPost((p) => p && { ...p, slug: e.target.value.toLowerCase() }); }}
             />
             <TextareaField label="Resumen" hint="Aparece en la lista del blog." rows={2} maxLength={600} value={post.summary} onChange={(e) => setPost((p) => p && { ...p, summary: e.target.value })} />
-            <SelectField label="Categoría" value={post.category} onChange={(e) => setPost((p) => p && { ...p, category: e.target.value as PostDraft['category'] })} options={CATEGORY_OPTIONS} />
+            <div className={styles.categoryField}>
+              <SelectField
+                label="Categoría"
+                value={post.category}
+                onChange={(e) => setPost((p) => p && { ...p, category: e.target.value })}
+                options={categories.options.some((c) => c.value === post.category) ? categories.options : [...categories.options, { value: post.category, label: categoryOf(post), slug: '' }]}
+              />
+              {newCat === null ? (
+                <Button variant="secondary" iconStart={<IconPlus size={16} />} onClick={() => { setNewCat(''); setCatMsg(null); }}>
+                  Nueva categoría
+                </Button>
+              ) : (
+                <div className={styles.newCategory}>
+                  <TextField
+                    label="Nombre de la nueva categoría"
+                    placeholder="Ej. Torneos"
+                    maxLength={60}
+                    value={newCat}
+                    autoFocus
+                    onChange={(e) => setNewCat(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addCategory(); } }}
+                  />
+                  <div className={styles.newCategoryActions}>
+                    <Button loading={catBusy} onClick={() => void addCategory()}>Crear categoría</Button>
+                    <Button variant="text" disabled={catBusy} onClick={() => { setNewCat(null); setCatMsg(null); }}>Cancelar</Button>
+                  </div>
+                </div>
+              )}
+              {catMsg && <FormAlert inline>{catMsg}</FormAlert>}
+            </div>
 
             <div className={styles.subsection}>
               <h3 className={styles.subTitle}>Portada</h3>

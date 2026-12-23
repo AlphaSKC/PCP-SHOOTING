@@ -694,7 +694,7 @@ export default function AdminReservasApi() {
         <KpiGrid>
           <KpiCard label="Reservas" value={String(active.length)} hint="Sin contar vencidas" highlight />
           <KpiCard label="Personas" value={String(active.reduce((s, r) => s + r.people, 0))} hint="Líneas ocupadas en el día" />
-          <KpiCard label="Pagadas" value={String(list.filter((r) => r.state === 'Pagada').length)} hint={money(list.filter((r) => r.state === 'Pagada').reduce((s, r) => s + r.total, 0))} />
+          <KpiCard label="Pagadas" value={String(list.filter((r) => r.state === 'Pagada').length)} hint={`${money(list.filter((r) => r.state === 'Pagada').reduce((s, r) => s + r.total, 0))} · turnos de este día (los ingresos por fecha de pago están en Inicio)`} />
           <KpiCard label="Por cobrar" value={String(list.filter((r) => r.state === 'PendientePago').length)} hint="Pendientes de pago" />
         </KpiGrid>
 

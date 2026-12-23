@@ -10,6 +10,10 @@ type AuthContextValue = {
   status: Status;
   /** true mientras el usuario llegó desde el enlace de "recuperar contraseña". */
   recovering: boolean;
+  /** true después de «Cerrar sesión» (hasta volver a entrar): las rutas protegidas mandan al inicio, no al login. */
+  signedOut: boolean;
+  /** Ya se llegó al inicio tras cerrar sesión: las rutas protegidas vuelven a mandar al login. */
+  clearSignedOut: () => void;
   signIn: (email: string, password: string, remember: boolean) => Promise<SessionUser>;
   signInWithGoogle: (next?: string) => Promise<SessionUser>;
   signUp: (data: SignUpData) => Promise<SignUpResult>;
@@ -29,12 +33,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [recovering, setRecovering] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const userRef = useRef<SessionUser | null>(null);
   userRef.current = user;
 
   const apply = useCallback((u: SessionUser | null) => {
     setUser(u);
     setStatus(u ? 'authenticated' : 'anonymous');
+    if (u) setSignedOut(false);
     return u;
   }, []);
 
@@ -76,6 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       status,
       recovering,
+      signedOut,
+      clearSignedOut: () => setSignedOut(false),
       signIn: (email, password, remember) => service.signIn(email, password, remember).then(accept),
       signInWithGoogle: (next) => service.signInWithGoogle(next).then(accept),
       signUp: async (data) => {
@@ -87,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await service.signOut();
         setRecovering(false);
+        setSignedOut(true);
         apply(null);
       },
       resetPassword: service.resetPassword,
@@ -106,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         apply(await service.getSession());
       },
     }),
-    [user, status, recovering, accept, apply],
+    [user, status, recovering, signedOut, accept, apply],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

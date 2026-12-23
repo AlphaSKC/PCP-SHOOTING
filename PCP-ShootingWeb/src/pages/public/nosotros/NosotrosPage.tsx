@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import logoWhite from '@/assets/logo-pcp-blanco.png';
 import { useContenidoSitio } from '@/features/contenido/ContenidoProvider';
 import { DATA_SOURCE } from '@/lib/api';
-import { ButtonAnchor, ButtonLink, PageHero, Photo, SectionHeading, Skeleton } from '@/components/ui';
+import { ButtonLink, PageHero, Photo, SectionHeading, Skeleton } from '@/components/ui';
 import { getApiPackages, markdownItems, type ApiPackage } from '@/features/reservas/reservasApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { formatMXN } from '@/lib/format';
@@ -120,9 +120,9 @@ export default function NosotrosPage() {
             </p>
           </div>
           <div className={styles.safetyActions}>
-            <ButtonAnchor href={club.rulesHref} target="_blank" rel="noreferrer" variant="dark" size="lg">
+            <ButtonLink to={club.rulesHref} variant="dark" size="lg">
               Leer reglamento
-            </ButtonAnchor>
+            </ButtonLink>
             <ButtonLink to="/galeria" variant="secondary" size="lg" className={styles.desktopOnlyFlex}>
               Ver galería
             </ButtonLink>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { adminNav, adminTabBar } from '@/app/navigation';
 import { useAuth } from '@/app/auth';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
@@ -12,10 +12,10 @@ import styles from './AdminLayout.module.css';
 export default function AdminLayout() {
   const { user, signOut } = useAuth();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const handleSignOut = () => {
-    void signOut().then(() => navigate('/login', { replace: true }));
+    // RequireRole lleva al inicio al cerrar sesión (signedOut).
+    void signOut();
   };
 
   // RequireRole ya bloquea el acceso; esto es solo para que TypeScript sepa que hay usuario.

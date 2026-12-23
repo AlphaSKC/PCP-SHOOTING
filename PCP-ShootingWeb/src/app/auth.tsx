@@ -10,6 +10,9 @@ export { useAuth } from '@/features/auth/AuthProvider';
 /** URL de login que regresa a la página actual después de entrar. */
 function useLoginRedirect() {
   const { pathname, search } = useLocation();
+  const { signedOut } = useAuth();
+  // Tras «Cerrar sesión» se va al inicio (petición del cliente, 22 dic), no al login.
+  if (signedOut) return '/';
   return `/login?next=${encodeURIComponent(pathname + search)}`;
 }
 

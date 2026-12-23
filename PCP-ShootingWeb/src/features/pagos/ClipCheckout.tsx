@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Field';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { apiGet, apiPostQuiet, ApiError } from '@/lib/api';
 import { formatMXN } from '@/lib/format';
@@ -183,8 +184,7 @@ export default function ClipCheckout({ tipo, id, importe, versionReserva, onPaid
       <div ref={host} id={hostId} />
       {cardError && <div role="alert"><p className={styles.error}>{cardError}</p><Button variant="secondary" onClick={() => requiresReload ? window.location.reload() : setFormVersion(n => n + 1)}>{requiresReload ? 'Actualizar total' : 'Reintentar'}</Button></div>}
       {ready && !active && !uncertain && !requiresReload && <>
-        <label className={styles.consent}><input type="checkbox" checked={accepted} disabled={busy} onChange={e => setAccepted(e.target.checked)} />
-          Acepto las condiciones de compra: no hay cancelaciones, devoluciones ni reembolsos.</label>
+        <Checkbox label="Acepto las condiciones de compra: no hay cancelaciones, devoluciones ni reembolsos." checked={accepted} disabled={busy} onChange={e => setAccepted(e.target.checked)} />
         <Button type="submit" loading={busy} disabled={!accepted || !/^\d{10}$/.test(phone)}>Pagar {formatMXN(importe)}</Button>
       </>}
     </form>

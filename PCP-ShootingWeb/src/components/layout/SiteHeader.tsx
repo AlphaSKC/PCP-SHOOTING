@@ -55,6 +55,7 @@ export function SiteHeader({ cartCount, menuOpen, onOpenMenu, onOpenCart }: Prop
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to === '/'}
               className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
             >
               {item.label}
