@@ -793,8 +793,9 @@ export default function AdminProductosApi() {
                         disabled={toggling}
                         onChange={(active) => void onToggle(active)}
                       />
-                      <div>
-                        <span className={styles.muted}>Existencias</span>
+                      {/* subsection: separa los campos y el botón «Registrar entrada» (antes iban pegados). */}
+                      <div className={styles.subsection}>
+                        <h3 className={styles.subTitle}>Existencias</h3>
                         <p>
                           <strong>{current.stock} pzas.</strong>
                           {current.minStock != null && <span className={styles.muted}> · mínimo {current.minStock}</span>}

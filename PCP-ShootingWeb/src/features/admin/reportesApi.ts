@@ -285,3 +285,60 @@ export function dailySeries<T>(rows: T[], from: string, to: string, dayOf: (r: T
   for (let d = from; d <= to && out.length < 400; d = nextDay(d)) out.push({ date: d, value: sums.get(d) ?? 0 });
   return out;
 }
+
+/**
+ * Ingresos por reservas COBRADAS un día (fecha de pago, no de la actividad). El reporte de reservas filtra por fecha de
+ * la actividad, así que se piden las pagadas cuya actividad cae de ese día en adelante (no se paga un turno pasado) y se
+ * cuentan las que tienen `pagoConfirmadoEnUtc` en ese día del club. Pendiente F42: filtro por fecha de pago en la API.
+ */
+/** Primer día con cobros en la plataforma: «Todo» suma desde aquí. */
+export const INCOME_SINCE = '2026-01-01';
+
+const shiftDay = (day: string, days: number) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * Ingresos de reservas por FECHA DE PAGO entre `from` y `to` (días del club, incluidos). Mientras no exista F42
+ * (`fecha=Pago`), se piden las reservas pagadas con actividad desde una semana antes hasta `aheadDays` después
+ * y se filtran por `pagoConfirmadoEnUtc`.
+ */
+export async function reservationIncomeBetween(from: string, to: string, aheadDays = 120): Promise<{ amount: number; count: number }> {
+  const { rows } = await reservationsReport(shiftDay(from, -7), shiftDay(to, aheadDays), { estado: 'Pagada', estadoAsistencia: '' });
+  const paid = rows.filter((r) => {
+    if (!r.pagoConfirmadoEnUtc || r.total <= 0) return false;
+    const day = clubDay(r.pagoConfirmadoEnUtc);
+    return day >= from && day <= to;
+  });
+  return { amount: paid.reduce((s, r) => s + r.total, 0), count: paid.length };
+}
+
+export const reservationIncomeOn = (day: string, aheadDays = 120) => reservationIncomeBetween(day, day, aheadDays);
+
+export type IncomePart = { amount: number; count: number } | null;
+export type IncomeSummary = { amount: number; count: number; store: IncomePart; reservations: IncomePart; food: IncomePart; cartaq: IncomePart };
+
+/**
+ * Ingresos cobrados entre `from` y `to` por fecha de cobro: tienda, reservas, alimentos y CARTAQ (solo Production).
+ * Cada fuente es independiente: si una falla queda en null y las demás se suman. Error solo si fallan todas.
+ */
+export async function incomeBetween(from: string, to: string): Promise<IncomeSummary> {
+  const [store, reservations, food, cartaq] = await Promise.all([
+    paymentsReport(from, to).then((r) => ({ amount: r.confirmed ?? r.rows.reduce((s, p) => s + p.importe, 0), count: r.total }), () => null),
+    reservationIncomeBetween(from, to).catch(() => null),
+    foodOrdersReport(from, to, { base: 'Cobro', estado: '' }).then((r) => ({ amount: r.totals.importeConfirmado, count: new Set(r.rows.map((x) => x.ordenId)).size }), () => null),
+    cartaqReport(from, to, { origen: '', entorno: 'Production' }).then((r) => ({ amount: r.production, count: r.total }), () => null),
+  ]);
+  const parts = [store, reservations, food, cartaq];
+  if (parts.every((p) => p === null)) throw new Error('Sin datos de ingresos');
+  return {
+    amount: parts.reduce((s, p) => s + (p?.amount ?? 0), 0),
+    count: parts.reduce((s, p) => s + (p?.count ?? 0), 0),
+    store,
+    reservations,
+    food,
+    cartaq,
+  };
+}

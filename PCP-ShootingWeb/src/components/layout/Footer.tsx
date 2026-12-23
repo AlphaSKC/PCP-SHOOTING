@@ -21,12 +21,8 @@ export function Footer({ compact = false }: { compact?: boolean }) {
             © {year} PCP Shooting · {club.address} · {club.phone}
           </span>
           <span className={styles.legal}>
-            <a href={club.privacyHref} target="_blank" rel="noreferrer">
-              Políticas de privacidad
-            </a>
-            <a href={club.rulesHref} target="_blank" rel="noreferrer">
-              Reglamento del campo
-            </a>
+            <Link to={club.privacyHref}>Políticas de privacidad</Link>
+            <Link to={club.rulesHref}>Reglamento del campo</Link>
           </span>
         </div>
       </footer>
@@ -83,12 +79,8 @@ export function Footer({ compact = false }: { compact?: boolean }) {
         <div className={`container ${styles.bottomInner}`}>
           <span>© {year} PCP Shooting. Todos los derechos reservados.</span>
           <span className={styles.legal}>
-            <a href={club.privacyHref} target="_blank" rel="noreferrer">
-              Políticas de privacidad
-            </a>
-            <a href={club.rulesHref} target="_blank" rel="noreferrer">
-              Reglamento del campo
-            </a>
+            <Link to={club.privacyHref}>Políticas de privacidad</Link>
+            <Link to={club.rulesHref}>Reglamento del campo</Link>
           </span>
         </div>
       </div>

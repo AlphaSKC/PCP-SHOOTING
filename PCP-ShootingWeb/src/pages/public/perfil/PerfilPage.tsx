@@ -72,7 +72,8 @@ export default function PerfilPage() {
 
   const m = user.membership;
   const roleText = user.role === 'cliente' ? m?.plan : ROLE_LABEL[user.role];
-  const handleSignOut = () => void signOut().then(() => navigate('/', { replace: true }));
+  // RequireAuth lleva al inicio al cerrar sesión (signedOut).
+  const handleSignOut = () => void signOut();
 
   return (
     <>

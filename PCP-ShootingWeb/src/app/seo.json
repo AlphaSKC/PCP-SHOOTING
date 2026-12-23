@@ -105,6 +105,22 @@
       "h1": "Contacto",
       "priority": 0.7,
       "changefreq": "monthly"
+    },
+    {
+      "path": "/reglamento",
+      "title": "Reglamento del campo · PCP Shooting",
+      "description": "Reglamento del campo de tiro y uso seguro de rifles PCP: acceso, seguridad, menores de edad, convivencia y cuidado del equipo.",
+      "h1": "Reglamento del campo",
+      "priority": 0.5,
+      "changefreq": "yearly"
+    },
+    {
+      "path": "/privacidad",
+      "title": "Políticas de privacidad · PCP Shooting",
+      "description": "Políticas de privacidad de PCP Shooting: qué datos recopilamos, para qué los usamos, cookies, con quién los compartimos y cómo ejercer tus derechos.",
+      "h1": "Políticas de privacidad",
+      "priority": 0.3,
+      "changefreq": "yearly"
     }
   ],
   "noindex": ["/login", "/registro", "/recuperar", "/restablecer", "/perfil", "/tienda/carrito", "/tienda/checkout", "/tienda/pedido", "/reservar/confirmacion", "/admin", "/dev", "/clip-sandbox"]

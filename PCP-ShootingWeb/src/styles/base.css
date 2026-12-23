@@ -71,26 +71,34 @@ button {
   cursor: pointer;
 }
 
+/* El SDK de Clip inyecta `input[type="checkbox"] { appearance: none }` global y las casillas se vuelven
+   invisibles en toda la app (SPA). `html input…` gana por especificidad aunque su estilo cargue después. */
+html input[type='checkbox'],
+html input[type='radio'] {
+  -webkit-appearance: auto;
+  -moz-appearance: auto;
+  appearance: auto;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 /* Contenedor de 1280px con padding de 32px (16px en celular). */
-.container {
-  width: 100%;
-  max-width: var(--container-max);
-  margin-inline: auto;
-  padding-inline: var(--gutter);
-}
-
-/* Contenedor a todo el ancho (tienda en computadora): sin el máximo de 1280 px. */
+/*
+ * Contenedor de página. Desde el 23 dic todo el sitio usa el ancho de la tienda (petición del cliente):
+ * sin el máximo de 1280 px y con margen lateral que crece con la pantalla. Las páginas de lectura
+ * (artículo, reglamento, pedido…) limitan su propio ancho en su módulo.
+ */
+.container,
 .container-fluid {
   width: 100%;
   padding-inline: var(--gutter);
 }
 
 @media (min-width: 1024px) {
+  .container,
   .container-fluid {
     padding-inline: clamp(32px, 3vw, 56px);
   }

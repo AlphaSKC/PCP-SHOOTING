@@ -446,7 +446,6 @@ export default function AdminReportesApi() {
                 onClick={() => {
                   // F31: los eventos suelen ser futuros; si el rango termina hoy, se extiende 60 días.
                   if (c.id === 'eventos' && to === today()) setTo(daysAgo(-60));
-                  else if (c.id !== 'eventos' && to > today()) setTo(today());
                   setCat(c.id);
                 }}
               >
@@ -457,8 +456,33 @@ export default function AdminReportesApi() {
           </ChipGroup>
           {usesDates && meta.api && (
             <div className={styles.row}>
-              <TextField label="Desde" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-              <TextField label="Hasta" type="date" value={to} min={from} max={cat === 'eventos' ? undefined : today()} onChange={(e) => e.target.value && setTo(e.target.value)} />
+              {/* Cualquier fecha (pasada o futura). Si «Desde» queda después de «Hasta», se intercambian. */}
+              <TextField
+                label="Desde"
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  if (v > to) {
+                    setFrom(to);
+                    setTo(v);
+                  } else setFrom(v);
+                }}
+              />
+              <TextField
+                label="Hasta"
+                type="date"
+                value={to}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  if (v < from) {
+                    setTo(from);
+                    setFrom(v);
+                  } else setTo(v);
+                }}
+              />
             </div>
           )}
         </div>

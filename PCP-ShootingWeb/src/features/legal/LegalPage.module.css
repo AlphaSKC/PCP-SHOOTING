@@ -1,0 +1,276 @@
+.layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+
+/* Índice fijo al hacer scroll (escritorio). */
+.toc {
+  position: sticky;
+  top: 96px;
+  display: grid;
+  gap: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px;
+  font-size: 14px;
+}
+
+.tocPart {
+  display: block;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text);
+  text-decoration: none;
+  margin-bottom: 8px;
+}
+
+.tocList {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.tocList a {
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.tocList a:hover,
+.tocPart:hover {
+  color: var(--color-link);
+}
+
+.content {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+.part {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 96px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-link);
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.partTitle {
+  margin: 0 0 4px;
+  font-size: 28px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px 24px;
+  scroll-margin-top: 96px;
+}
+
+.num {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--color-primary);
+  line-height: 1;
+}
+
+.ruleBody {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ruleTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
+.highlight {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-primary-softer);
+  color: var(--color-link);
+  font-weight: 700;
+}
+
+.noTitle {
+  margin: 4px 0 0;
+  font-weight: 700;
+  color: var(--color-link);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.ok,
+.no {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.ok {
+  color: var(--status-success-fg);
+}
+
+.no {
+  color: var(--color-primary);
+}
+
+.warning {
+  background: var(--color-black);
+  color: var(--color-white);
+  border-radius: 16px;
+  padding: 24px;
+  display: grid;
+  gap: 8px;
+}
+
+.warning strong {
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+
+.warning p {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.warning .slogan {
+  color: var(--color-muted-dark);
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.legal,
+.updated {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Tableta/celular: el índice va arriba y deja de ser fijo. */
+  .toc {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .layout {
+    padding-top: 24px;
+    gap: 24px;
+  }
+
+  .partTitle {
+    font-size: 22px;
+  }
+
+  .rule {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 16px;
+  }
+
+  .num {
+    font-size: 22px;
+  }
+
+  .actions > * {
+    flex: 1 1 100%;
+  }
+}
+
+@media print {
+  .toc,
+  .actions {
+    display: none;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.contact {
+  font-style: normal;
+  display: grid;
+  gap: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px 24px;
+}
+
+.contact p {
+  margin: 0;
+}
+
+.contact a {
+  color: var(--color-link);
+}

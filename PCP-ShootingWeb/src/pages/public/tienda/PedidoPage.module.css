@@ -81,26 +81,136 @@
   list-style: none;
   display: flex;
   flex-direction: column;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.line:first-child {
+  padding-top: 4px;
+}
+
+.thumbLink {
+  display: block;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  display: block;
+}
+
+.thumbEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--color-muted-dark);
+}
+
+.lineInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lineName {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.lineName:hover {
+  color: var(--color-link);
+}
+
+.lineMeta {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.lineTotal {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.totals {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   font-size: 14px;
 }
 
-.lines li {
+.totals > div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
 }
 
-.qty {
+.totals dt {
   color: var(--color-muted);
 }
 
+.totals dd {
+  margin: 0;
+  text-align: right;
+}
+
+.grandTotal {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--color-black);
+  color: var(--color-white);
+  align-items: baseline;
+}
+
+.grandTotal dt {
+  color: var(--color-white);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.grandTotal dd {
+  font-size: 22px;
+  font-weight: 800;
+}
+
 .pickup {
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-primary-softer);
   font-size: 13px;
   line-height: 1.5;
   color: var(--color-muted);
+}
+
+.pickup svg {
+  flex: none;
+  color: var(--color-primary);
+  margin-top: 1px;
 }
 
 .pickup strong {
@@ -143,6 +253,20 @@
   .details {
     padding: 18px;
     border-radius: var(--radius-card);
+  }
+
+  .line {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .thumb {
+    width: 56px;
+    height: 56px;
+  }
+
+  .grandTotal dd {
+    font-size: 20px;
   }
 }
 

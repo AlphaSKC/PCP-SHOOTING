@@ -42,12 +42,15 @@ export const club = {
     { label: 'TikTok', href: 'https://www.tiktok.com/@pcp.shooting' },
     { label: 'YouTube', href: 'https://www.youtube.com/@pcpshooting' },
   ],
-  privacyHref: 'https://pcpshooting.com/politicas-y-privacidad/',
-  rulesHref: 'https://pcpshooting.com/reglamento-campo-de-tiro-y-uso-de-armas/',
+  /** Página propia de políticas de privacidad (antes en WordPress). */
+  privacyHref: '/privacidad',
+  /** Página propia del reglamento (antes apuntaba al WordPress). Debe coincidir con `UrlReglamento` de la API (F40). */
+  rulesHref: '/reglamento',
 } as const;
 
 /** Navegación central del header de escritorio. */
 export const mainNav: NavItem[] = [
+  { label: 'Inicio', to: '/' },
   { label: 'Catálogo', to: '/catalogo' },
   { label: 'Eventos', to: '/eventos' },
   { label: 'Membresía', to: '/membresias' },
@@ -65,6 +68,7 @@ export const sideMenu: { heading: string; items: NavItem[] }[] = [
       { label: 'Modos y actividades', to: '/nosotros#modos' },
       { label: 'Eventos y horarios', to: '/eventos' },
       { label: 'Membresía', to: '/membresias' },
+      { label: 'Reglamento del campo', to: '/reglamento' },
     ],
   },
   {

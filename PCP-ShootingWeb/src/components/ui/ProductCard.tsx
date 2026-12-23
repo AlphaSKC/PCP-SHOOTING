@@ -36,8 +36,9 @@ type Props = {
 };
 
 /** Rejilla de productos: columnas de 280px+ en escritorio/tableta, 2 columnas en celular. */
-export function ProductGrid({ children }: { children: ReactNode }) {
-  return <div className={styles.grid}>{children}</div>;
+/** `fill`: pocas tarjetas que se estiran a todo el ancho (portada) en lugar de dejar columnas vacías. */
+export function ProductGrid({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
+  return <div className={`${styles.grid} ${fill ? styles.gridFill : ''}`}>{children}</div>;
 }
 
 /**

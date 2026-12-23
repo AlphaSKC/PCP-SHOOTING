@@ -62,7 +62,9 @@ export type OrderContact = { nombre: string; email: string; telefono: string };
 export type OrderStatus = 'pendiente_pago' | 'pagado' | 'preparando' | 'listo_para_recoger' | 'entregado' | 'cancelada';
 
 /** `variant` = texto para mostrar («Talla M», «Calibre .22»). */
-export type OrderLine = { productId: string; name: string; size?: string; variant?: string; quantity: number; price: number };
+export type OrderLine = { productId: string; name: string; size?: string; variant?: string; quantity: number; price: number;
+  /** Foto y ficha del producto (del catálogo cargado; null si ya no se vende). */
+  image?: string | null; href?: string };
 
 export type Order = {
   id: string;

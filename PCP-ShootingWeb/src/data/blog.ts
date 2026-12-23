@@ -3,7 +3,8 @@
  * el contenido completo y las fechas los entrega el cliente (se publican desde el panel → Contenido).
  */
 
-export type BlogCategory = 'guias' | 'tecnica' | 'eventos' | 'club';
+/** Slug de la categoría: las 4 fijas o una creada en el panel (F43). */
+export type BlogCategory = string;
 
 export const blogCategories: { id: BlogCategory | 'todos'; label: string }[] = [
   { id: 'todos', label: 'Todos' },
@@ -14,10 +15,14 @@ export const blogCategories: { id: BlogCategory | 'todos'; label: string }[] = [
 ];
 
 export const categoryLabel = (id: BlogCategory) => blogCategories.find((c) => c.id === id)?.label ?? id;
+/** Nombre visible: el que manda la API (F43) o el de las 4 fijas. */
+export const postCategoryLabel = (p: { category: BlogCategory; categoryName?: string }) => p.categoryName ?? categoryLabel(p.category);
 
 export type BlogPost = {
   slug: string;
   category: BlogCategory;
+  /** F43: nombre de una categoría creada en el panel. */
+  categoryName?: string;
   title: string;
   excerpt: string;
   /** ISO yyyy-mm-dd */

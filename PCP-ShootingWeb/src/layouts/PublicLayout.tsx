@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Outlet, useMatches, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { tabBar } from '@/app/navigation';
 import { RouteSeo } from '@/app/seo';
 import { SiteHeader } from '@/components/layout/SiteHeader';
@@ -13,6 +14,12 @@ import { productPath } from '@/features/tienda/api';
 import styles from './PublicLayout.module.css';
 
 export default function PublicLayout() {
+  // Tras «Cerrar sesión» se llega al inicio; ya ahí, /perfil escrito a mano vuelve a pedir login.
+  const { signedOut, clearSignedOut } = useAuth();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (signedOut && pathname === '/') clearSignedOut();
+  }, [signedOut, pathname, clearSignedOut]);
   const [menuOpen, setMenuOpen] = useState(false);
   const cart = useCart();
   const navigate = useNavigate();

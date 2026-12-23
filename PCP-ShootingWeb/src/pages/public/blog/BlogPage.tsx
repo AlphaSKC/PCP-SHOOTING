@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { Button, ButtonLink, Chip, ChipGroup, EmptyState, PageHero, Pagination, Photo, TextField } from '@/components/ui';
 import { IconArrowRight, IconSearch } from '@/components/icons/icons';
 import { NewsletterCard } from '@/features/contacto/NewsletterCard';
-import { blogCategories, categoryLabel, type BlogCategory } from '@/data/blog';
+import { blogCategories, postCategoryLabel, type BlogCategory } from '@/data/blog';
 import { listPosts } from '@/features/blog/api';
 import { useAsync } from '@/features/reservas/useAsync';
 import { formatDate } from '@/lib/format';
@@ -38,6 +38,13 @@ export default function BlogPage() {
   const [attempt, setAttempt] = useState(0);
   const posts = useAsync(listPosts, [attempt]);
   const blogPosts = useMemo(() => posts.data ?? [], [posts.data]);
+
+  // Chips: las 4 fijas + las categorías nuevas (F43) que ya tengan artículos públicos.
+  const chips = useMemo(() => {
+    const extra = new Map<string, string>();
+    for (const p of blogPosts) if (!blogCategories.some((c) => c.id === p.category)) extra.set(p.category, postCategoryLabel(p));
+    return [...blogCategories, ...[...extra].map(([id, label]) => ({ id, label }))];
+  }, [blogPosts]);
 
   const featured = blogPosts.find((p) => p.featured);
   const showFeatured = Boolean(featured) && category === 'todos' && !query && page === 1;
@@ -85,7 +92,7 @@ export default function BlogPage() {
 
       <div className={`container ${styles.main}`}>
         <ChipGroup label="Categorías del blog">
-          {blogCategories.map((c) => (
+          {chips.map((c) => (
             <Chip
               key={c.id}
               selected={category === c.id}
@@ -103,7 +110,7 @@ export default function BlogPage() {
             </div>
             <div className={styles.featuredBody}>
               <p className={styles.featuredMeta}>
-                <span className={styles.badge}>Destacado · {categoryLabel(featured.category)}</span>
+                <span className={styles.badge}>Destacado · {postCategoryLabel(featured)}</span>
                 <time dateTime={featured.date}>{formatDate(featured.date)}</time>
               </p>
               <h2 id="destacado-titulo" className={styles.featuredTitle}>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useClub } from '@/features/contenido/ContenidoProvider';
 import { Button, ButtonLink, EmptyState, FormAlert, StatusBadge } from '@/components/ui';
-import { IconCheck, IconClock } from '@/components/icons/icons';
+import { IconCheck, IconClock, IconPin } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsync } from '@/features/reservas/useAsync';
 import { ONLINE_PAYMENT, cancelOrder, getOrder } from '@/features/tienda/api';
@@ -12,6 +12,15 @@ import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './PedidoPage.module.css';
 import ClipCheckout from '@/features/pagos/ClipCheckout';
 import { confirmDialog } from '@/lib/confirm';
+
+/** Foto del producto; sin foto, la inicial sobre fondo neutro (sin el texto del marcador genérico). */
+function Thumb({ image, name }: { image?: string | null; name: string }) {
+  return image ? (
+    <img src={image} alt="" loading="lazy" decoding="async" className={styles.thumb} />
+  ) : (
+    <span className={`${styles.thumb} ${styles.thumbEmpty}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
+  );
+}
 
 /** Pedido confirmado (MPedidoOk). Se recoge en el club; se avisa por WhatsApp cuando esté listo. */
 export default function PedidoPage() {
@@ -141,18 +150,48 @@ export default function PedidoPage() {
             <StatusBadge status={order.status} />
           </div>
           <ul className={styles.lines}>
-            {order.lines.map((l) => (
-              <li key={`${l.productId}:${l.size ?? ''}`}>
-                <span>
-                  {l.name}
-                  {(l.variant ?? (l.size ? `Talla ${l.size}` : '')) && ` · ${l.variant ?? `Talla ${l.size}`}`} <span className={styles.qty}>× {l.quantity}</span>
-                </span>
-                <strong>{formatMXN(l.price * l.quantity)}</strong>
-              </li>
-            ))}
+            {order.lines.map((l) => {
+              const variant = l.variant ?? (l.size ? `Talla ${l.size}` : '');
+              return (
+                <li key={`${l.productId}:${l.size ?? ''}`} className={styles.line}>
+                  {l.href ? (
+                    <Link to={l.href} className={styles.thumbLink} tabIndex={-1} aria-hidden="true">
+                      <Thumb image={l.image} name={l.name} />
+                    </Link>
+                  ) : (
+                    <Thumb image={l.image} name={l.name} />
+                  )}
+                  <div className={styles.lineInfo}>
+                    {l.href ? <Link to={l.href} className={styles.lineName}>{l.name}</Link> : <span className={styles.lineName}>{l.name}</span>}
+                    {variant && <span className={styles.lineMeta}>{variant}</span>}
+                    <span className={styles.lineMeta}>
+                      {l.quantity} × {formatMXN(l.price)}
+                    </span>
+                  </div>
+                  <strong className={styles.lineTotal}>{formatMXN(l.price * l.quantity)}</strong>
+                </li>
+              );
+            })}
           </ul>
+          <dl className={styles.totals}>
+            <div>
+              <dt>Productos</dt>
+              <dd>{order.lines.reduce((s, l) => s + l.quantity, 0)}</dd>
+            </div>
+            <div>
+              <dt>Entrega</dt>
+              <dd>Recoger en el club · sin costo</dd>
+            </div>
+            <div className={styles.grandTotal}>
+              <dt>Total{paid ? ' pagado' : ''}</dt>
+              <dd>{formatMXN(order.total)}</dd>
+            </div>
+          </dl>
           <p className={styles.pickup}>
-            <strong>Recoge en el club:</strong> {club.address} · {club.hours}. Presenta tu número de pedido.
+            <IconPin size={18} aria-hidden="true" />
+            <span>
+              <strong>Recoge en el club:</strong> {club.address} · {club.hours}. Presenta tu número de pedido <strong>#{order.folio}</strong>.
+            </span>
           </p>
         </section>
       </div>

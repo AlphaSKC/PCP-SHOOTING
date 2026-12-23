@@ -3,7 +3,7 @@ import { PageHero, Photo, SectionHeading } from '@/components/ui';
 import { IconArrowLeft } from '@/components/icons/icons';
 import { NewsletterCard } from '@/features/contacto/NewsletterCard';
 import { JsonLd, absoluteUrl, articleJsonLd, seo } from '@/app/seo';
-import { categoryLabel } from '@/data/blog';
+import { postCategoryLabel } from '@/data/blog';
 import { getPost, listPosts } from '@/features/blog/api';
 import { Markdown } from '@/features/blog/Markdown';
 import { useAsync } from '@/features/reservas/useAsync';
@@ -41,7 +41,7 @@ export default function BlogPostPage() {
 
       <PageHero
         compact
-        eyebrow={`${categoryLabel(post.category)} · ${formatDate(post.date)}`}
+        eyebrow={`${postCategoryLabel(post)} · ${formatDate(post.date)}`}
         title={post.title}
         lead={post.excerpt}
       />

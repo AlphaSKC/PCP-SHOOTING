@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminPageHeader } from '@/components/layout/AdminPageHeader';
-import { ButtonLink, KpiCard, KpiGrid, StatusBadge } from '@/components/ui';
+import { ButtonLink, Chip, ChipGroup, KpiCard, KpiGrid, StatusBadge } from '@/components/ui';
 import { longDay, money, when } from '@/features/admin/format';
 import { listStock, type StockItem } from '@/features/admin/inventarioApi';
 import { listOrders, type AdminOrderApi } from '@/features/admin/pedidosApi';
-import { clubDay, paymentsReport } from '@/features/admin/reportesApi';
+import { INCOME_SINCE, clubDay, incomeBetween, type IncomePart, type IncomeSummary } from '@/features/admin/reportesApi';
 import { STATE_VIEW, listReservationsByDate, type AdminReservation } from '@/features/admin/reservasAdminApi';
 import { FREE_REWARD_LABEL } from '@/features/reservas/reservasApi';
 import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
@@ -16,13 +16,32 @@ import shared from './AdminShared.module.css';
 type Data<T> = { value: T | null; error: boolean };
 const empty = <T,>(): Data<T> => ({ value: null, error: false });
 
+/** Periodo de «Ingresos» (por fecha de cobro). Por defecto «Todo»: el club quiere ver el acumulado. */
+type Period = 'todo' | 'mes' | 'hoy';
+const PERIODS: { id: Period; label: string; hint: string }[] = [
+  { id: 'todo', label: 'Todo', hint: 'acumulado' },
+  { id: 'mes', label: 'Este mes', hint: 'este mes' },
+  { id: 'hoy', label: 'Hoy', hint: 'hoy' },
+];
+const periodFrom = (p: Period, today: string) => (p === 'hoy' ? today : p === 'mes' ? `${today.slice(0, 8)}01` : INCOME_SINCE);
+
+/** «reservas $X · tienda $Y…» (las fuentes sin datos dicen «sin datos»; las de $0 se omiten). */
+function incomeHint(v: IncomeSummary, period: Period) {
+  const parts: [string, IncomePart][] = [['reservas', v.reservations], ['tienda', v.store], ['alimentos', v.food], ['CARTAQ', v.cartaq]];
+  const detail = parts.filter(([, p]) => p === null || p.amount > 0).map(([n, p]) => `${n} ${p ? money(p.amount) : 'sin datos'}`);
+  const label = PERIODS.find((x) => x.id === period)!.hint;
+  return `${v.count} ${v.count === 1 ? 'cobro' : 'cobros'} ${label}${detail.length ? ` · ${detail.join(' · ')}` : ''}`;
+}
+
 /** Inicio del panel con datos reales: reservas del día, pedidos, ingresos del día e inventario. */
 export default function AdminInicioApi() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const today = clubDay(new Date().toISOString());
   const [orders, setOrders] = useState<Data<AdminOrderApi[]>>(empty);
-  const [income, setIncome] = useState<Data<{ amount: number; count: number }>>(empty);
+  // Ingresos por FECHA DE COBRO (una reserva pagada hoy para tirar en enero cuenta hoy): tienda, reservas, alimentos y CARTAQ.
+  const [period, setPeriod] = useState<Period>('todo');
+  const [income, setIncome] = useState<Data<IncomeSummary>>(empty);
   const [stock, setStock] = useState<Data<StockItem[]>>(empty);
   const [reservations, setReservations] = useState<Data<AdminReservation[]>>(empty);
 
@@ -32,13 +51,20 @@ export default function AdminInicioApi() {
     // F02: reservas del día del club (Administrador y Recepción).
     listReservationsByDate(today).then((v) => setReservations({ value: v, error: false }), () => setReservations({ value: null, error: true }));
     if (isAdmin) {
-      paymentsReport(today, today).then(
-        (r) => setIncome({ value: { amount: r.confirmed ?? r.rows.reduce((s, p) => s + p.importe, 0), count: r.total }, error: false }),
-        () => setIncome({ value: null, error: true }),
-      );
       listStock().then((v) => setStock({ value: v, error: false }), () => setStock({ value: null, error: true }));
     }
   }, [isAdmin, today]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let live = true;
+    setIncome(empty);
+    incomeBetween(periodFrom(period, today), today).then(
+      (v) => live && setIncome({ value: v, error: false }),
+      () => live && setIncome({ value: null, error: true }),
+    );
+    return () => void (live = false);
+  }, [isAdmin, period, today]);
 
   const toCollect = orders.value?.filter((o) => o.status === 'pendiente_pago') ?? [];
   const toDeliver = orders.value?.filter((o) => o.status === 'pagado') ?? [];
@@ -61,8 +87,17 @@ export default function AdminInicioApi() {
         }
       />
       <AdminBody>
+        {isAdmin && (
+          <ChipGroup label="Periodo de ingresos" className={shared.periodChips}>
+            {PERIODS.map((p) => (
+              <Chip key={p.id} selected={period === p.id} onClick={() => setPeriod(p.id)}>
+                {p.label}
+              </Chip>
+            ))}
+          </ChipGroup>
+        )}
         <KpiGrid>
-          {isAdmin && <KpiCard label="Ingresos de hoy" value={show(income, (v) => money(v.amount))} hint={show(income, (v) => `${v.count} pagos confirmados`)} highlight />}
+          {isAdmin && <KpiCard label={period === 'todo' ? 'Ingresos totales' : period === 'mes' ? 'Ingresos del mes' : 'Ingresos de hoy'} value={show(income, (v) => money(v.amount))} hint={show(income, (v) => incomeHint(v, period))} highlight />}
           <KpiCard label="Reservas de hoy" value={show(reservations, () => String(todays.length))} hint={show(reservations, () => `${people} ${people === 1 ? 'persona' : 'personas'} · sin vencidas`)} highlight={!isAdmin} />
           <KpiCard label="Pedidos por cobrar" value={show(orders, () => String(toCollect.length))} hint="Pendientes de pago" />
           {/* Administrador: 4 indicadores (los pedidos por entregar tienen su sección abajo). */}

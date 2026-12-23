@@ -80,6 +80,8 @@ const publicRoutes: RouteObject[] = [
   { path: 'blog', lazy: page(() => import('@/pages/public/blog/BlogPage')) },
   { path: 'blog/:slug', lazy: page(() => import('@/pages/public/blog/BlogPostPage')) },
   { path: 'contacto', lazy: page(() => import('@/pages/public/contacto/ContactoPage')) },
+  { path: 'reglamento', lazy: page(() => import('@/pages/public/reglamento/ReglamentoPage')) },
+  { path: 'privacidad', lazy: page(() => import('@/pages/public/privacidad/PrivacidadPage')) },
   {
     handle: { compactFooter: true },
     children: [
