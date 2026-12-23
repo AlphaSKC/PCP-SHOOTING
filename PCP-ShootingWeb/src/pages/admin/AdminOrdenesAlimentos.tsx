@@ -514,7 +514,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
         {tabs}
         {off && (
           <DemoNote>
-            {DISABLED_TEXT} Puedes ver las órdenes, pero crear, preparar, cobrar y entregar responde «no habilitado» hasta que se active <code>Alimentos:OrdenesHabilitadas</code> en Azure (OQ-05).
+            {DISABLED_TEXT} Puedes ver las órdenes, pero crear, preparar, cobrar y entregar responde «no habilitado» hasta que se active el módulo.
           </DemoNote>
         )}
         <KpiGrid>

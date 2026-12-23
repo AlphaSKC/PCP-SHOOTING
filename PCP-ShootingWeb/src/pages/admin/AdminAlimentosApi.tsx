@@ -8,7 +8,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { money } from '@/features/admin/format';
 import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, addStock, setProductActive, suggestSku, uploadProductImage } from '@/features/admin/productosApi';
 import { RichTextEditor } from '@/features/admin/RichTextEditor';
-import { AdminBody, AdminDrawer, DemoNote, IconAction, RowActions, UploadDrop } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, IconAction, RowActions, UploadDrop } from '@/features/admin/ui';
 import { MENU_SECTIONS, emptyFood, listFoodProducts, saveFood, toFoodDraft, validateFood, type FoodDraft, type FoodProduct } from '@/features/alimentos/alimentosApi';
 import { Markdown } from '@/features/blog/Markdown';
 import { ApiError } from '@/lib/api';
@@ -265,9 +265,6 @@ export default function AdminAlimentosApi({ tabs }: { tabs?: ReactNode }) {
       />
       <AdminBody>
         {tabs}
-        <DemoNote>
-          Productos, precios y existencias de la carta. Los pedidos (web y mostrador) se atienden en la pestaña «Pedidos». Pendiente con el cliente (OQ-05): pago en línea, subcategorías y horario de cocina.
-        </DemoNote>
         {status === 'error' ? (
           <EmptyState title="No pudimos cargar la carta" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
         ) : (

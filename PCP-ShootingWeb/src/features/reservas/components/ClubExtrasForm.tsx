@@ -77,7 +77,7 @@ export function ClubExtrasForm({ reservationId, packageCode, people, onDone }: {
     <div className={shared.subsection}>
       <h3 className={shared.subTitle}>Extras en el club</h3>
       {pending ? (
-        <FormAlert inline>Agregar extras en el club: pendiente. La API publicada todavía no tiene esta acción (solicitud F36 a Kevin).</FormAlert>
+        <FormAlert inline>Agregar extras en el club todavía no está disponible.</FormAlert>
       ) : !open ? (
         <Button variant="secondary" onClick={() => setOpen(true)}>
           Agregar extra (se cobra aquí)

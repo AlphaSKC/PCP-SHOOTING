@@ -152,7 +152,7 @@ export function AdminGaleria() {
         </Button>
       }
     >
-      <p className={shared.muted}>Un álbum aparece en /galeria cuando está publicado y tiene fotos publicadas; la primera por orden es su portada. La API no borra: para quitar algo, ocúltalo.</p>
+      <p className={shared.muted}>Un álbum aparece en /galeria cuando está publicado y tiene fotos publicadas; la primera por orden es su portada. Para quitar algo, ocúltalo.</p>
       {error ? (
         <EmptyState title="No pudimos cargar la galería" description={error} action={<Button onClick={refrescar}>Reintentar</Button>} />
       ) : (

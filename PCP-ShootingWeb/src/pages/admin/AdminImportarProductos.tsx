@@ -327,7 +327,7 @@ export function AdminImportarProductos() {
           {stage === 'preview' && (
             <>
               {ctx.categories === null ? (
-                <FormAlert inline>Categorías y marcas de la tienda: pendiente de backend (F24). Los productos se importarán sin categoría ni marca.</FormAlert>
+                <FormAlert inline>Categorías y marcas de la tienda todavía no están disponibles. Los productos se importarán sin categoría ni marca.</FormAlert>
               ) : (
                 <div className={own.maps}>
                   <Section title="Categorías del archivo">

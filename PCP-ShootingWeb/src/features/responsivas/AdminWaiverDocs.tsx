@@ -141,7 +141,7 @@ export function AdminWaiverDocs() {
       }
     >
       {missing ? (
-        <p className={shared.muted}>Pendiente: la API de responsivas aún no está publicada.</p>
+        <p className={shared.muted}>Las cartas responsivas todavía no están disponibles.</p>
       ) : error ? (
         <>
           <FormAlert inline>{error}</FormAlert>
@@ -164,7 +164,7 @@ export function AdminWaiverDocs() {
                     <span>
                       {aud === 'Adultos'
                         ? active?.adultsRequired
-                          ? 'El servidor está configurado para exigir carta a los adultos (Responsivas:AdultosRequierenResponsiva = true). El club decidió que no firman: pide a Kevin apagarlo.'
+                          ? 'El sistema todavía exige carta a los adultos, aunque el club decidió que no firman. Hay que desactivarlo en la configuración del servidor.'
                           : a
                             ? `${a.title} activo, pero los adultos no firman (decisión del club): páusalo.`
                             : 'No firman carta responsiva (decisión del club, 22 dic).'

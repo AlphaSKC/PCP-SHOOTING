@@ -92,7 +92,7 @@ export function AdminReservationWaivers({ reservationId, isAdmin, onChanged }: {
     <div className={shared.subsection}>
       <h3 className={shared.subTitle}>Cartas responsivas</h3>
       {missing ? (
-        <p className={shared.muted}>Pendiente: la API de responsivas aún no está publicada.</p>
+        <p className={shared.muted}>Las cartas responsivas todavía no están disponibles.</p>
       ) : error ? (
         <>
           <FormAlert inline>{error}</FormAlert>

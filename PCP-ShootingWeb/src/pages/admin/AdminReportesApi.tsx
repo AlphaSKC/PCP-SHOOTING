@@ -244,7 +244,7 @@ export default function AdminReportesApi() {
             ['Pendientes de pago', String(rows.filter((r) => r.estado === 'PendientePago').length), `${rows.filter((r) => r.estado === 'Vencida').length} vencidas`],
             hasAttendance
               ? ['Asistieron', String(attendance.utilizadas), `${attendance.noAsistio} no asistieron · ${attendance.pendientes} sin registrar (incluye impagas y vencidas)`]
-              : ['Asistencia', 'Pendiente', 'La API publicada aún no envía asistencia (R08)'],
+              : ['Asistencia', 'Pendiente', 'Todavía no disponible'],
           ],
           series: chart(dailySeries(paid, from, to, (r) => r.fecha, (r) => r.total)),
           seriesTitle: 'Reservas pagadas por día de actividad',
@@ -568,7 +568,7 @@ export default function AdminReportesApi() {
         {!meta.api || status === 'pending' ? (
           <EmptyState
             title={`Reporte de ${meta.label.toLowerCase()}: pendiente`}
-            description="La API publicada todavía no tiene este reporte. No mostramos datos de ejemplo para no confundir."
+            description="Este reporte todavía no está disponible."
           />
         ) : status === 'error' ? (
           <EmptyState title="No pudimos generar el reporte" description={error} action={<Button onClick={() => setReload((n) => n + 1)}>Reintentar</Button>} />
@@ -596,7 +596,7 @@ export default function AdminReportesApi() {
               )}
               {cat === 'eventos' && (
                 <p className={styles.muted}>
-                  Reporte informativo: eventos que <strong>inician</strong> en el periodo, con su estado actual. El cupo, los inscritos y los ingresos llegarán cuando se definan las inscripciones a eventos (OQ-04); «No definido» no significa cero lugares.
+                  Reporte informativo: eventos que <strong>inician</strong> en el periodo, con su estado actual. «No definido» en el cupo no significa cero lugares.
                 </p>
               )}
               {cat === 'alimentos' && (
@@ -611,7 +611,7 @@ export default function AdminReportesApi() {
           </>
         )}
         <DemoNote>
-          Los importes vienen del backend. No sumes reportes entre sí: pueden repetir importes («Ingresos (pagos)» y «Membresías» comparten pagos; «Alimentos en pedidos de tienda» ya está dentro de «Ventas de tienda»). «Pedidos de alimentos» es otro flujo y no está en «Ingresos (pagos)».
+          No sumes reportes entre sí: pueden repetir importes («Ingresos (pagos)» y «Membresías» comparten pagos; «Alimentos en pedidos de tienda» ya está dentro de «Ventas de tienda»). «Pedidos de alimentos» es otro flujo y no está en «Ingresos (pagos)».
         </DemoNote>
       </AdminBody>
     </>

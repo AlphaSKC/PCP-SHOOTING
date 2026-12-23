@@ -205,7 +205,7 @@ function probeEnabled(staff: boolean): Promise<boolean | null> {
 }
 
 /** Mensaje para el 503 del módulo apagado. */
-export const DISABLED_TEXT = 'El pedido de alimentos en línea todavía no está activo en el servidor (falta que Kevin lo habilite).';
+export const DISABLED_TEXT = 'El pedido de alimentos en línea todavía no está activo.';
 export const isDisabledError = (e: unknown) => e instanceof ApiError && e.status === 503;
 
 /* ---------- Cliente ---------- */
