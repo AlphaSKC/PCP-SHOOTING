@@ -30,6 +30,9 @@ public sealed class ReportesPostgresTests(PostgresEscriturasFixture fixture) : I
                 InicioVigencia = new DateOnly(2026, 1, 1), FinVigenciaExclusivo = new DateOnly(2027, 1, 1) });
             await db.SaveChangesAsync();
         }
+        using var ingresos = JsonDocument.Parse(await admin.GetStringAsync("/api/reportes/ingresos?desdeUtc=2026-01-11T12:00:00Z"));
+        Assert.Equal(20.50m, ingresos.RootElement.GetProperty("importeConfirmado").GetDecimal());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/reportes/reservas?fecha=Pago")).StatusCode);
         var consultas = new[]
         {
             $"pedidos?usuarioId={OperacionesFactory.ClienteId}&busqueda=reporte&estado=1&desdeUtc=2026-01-01T12:00:00Z&hastaUtc=2026-01-02T12:00:00Z",

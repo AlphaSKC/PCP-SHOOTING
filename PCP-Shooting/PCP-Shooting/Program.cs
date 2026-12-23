@@ -197,6 +197,12 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
     policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
         .AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddOptions<PCP_Shooting.Domain.Services.ReglamentoOpciones>()
+    .BindConfiguration("Reservas")
+    .Validate(o => o.UrlReglamento is { Length: <= 2048 } && Uri.TryCreate(o.UrlReglamento, UriKind.Absolute, out var url)
+        && url.Scheme == Uri.UriSchemeHttps && url.UserInfo.Length == 0 && url.Host.Length > 0,
+        "Reservas:UrlReglamento requiere una URL HTTPS sin credenciales.")
+    .ValidateOnStart();
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();

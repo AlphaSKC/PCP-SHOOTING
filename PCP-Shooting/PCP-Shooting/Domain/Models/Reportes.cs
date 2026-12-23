@@ -44,15 +44,29 @@ public sealed record AlimentoReporte(Guid Id, Guid PedidoId, Guid UsuarioId, str
     public string FolioPedido => PedidoId.ToString("N")[..8].ToUpperInvariant();
 }
 
+public enum FechaReporteReservas { Actividad, Pago }
+
 public sealed class FiltroReporteReservas : FiltroFechas
 {
+    [EnumDataType(typeof(FechaReporteReservas))] public FechaReporteReservas Fecha { get; init; }
     public Guid? UsuarioId { get; init; }
     [EnumDataType(typeof(EstadoReservaWeb))] public EstadoReservaWeb? Estado { get; init; }
     [EnumDataType(typeof(EstadoAsistenciaReserva))] public EstadoAsistenciaReserva? EstadoAsistencia { get; init; }
 }
 
 public sealed record ResumenAsistenciaReservas(long Pendientes,long Utilizadas,long NoAsistio);
-public sealed record ReporteReservas(PaginaConsulta<ReservaReporte> Datos,decimal ImporteConfirmado,ResumenAsistenciaReservas Asistencia);
+public sealed record ReporteReservas(PaginaConsulta<ReservaReporte> Datos,decimal ImporteConfirmado,ResumenAsistenciaReservas Asistencia)
+{
+    public decimal? ImporteExtrasClub { get; init; }
+}
+
+public sealed record IngresoFuente(string Fuente, decimal Produccion, decimal Sandbox, decimal SinClasificar);
+public sealed record ReporteIngresos(IngresoFuente[] Fuentes)
+{
+    public decimal ImporteConfirmado => Fuentes.Sum(f => f.Produccion);
+    public decimal ImporteSandbox => Fuentes.Sum(f => f.Sandbox);
+    public decimal ImporteSinClasificar => Fuentes.Sum(f => f.SinClasificar);
+}
 
 public sealed record ReservaReporte(Guid Id, Guid UsuarioId, string NombreCliente, string? TelefonoCliente,
     string NombrePaquete, DateOnly Fecha, TimeOnly Hora, string ZonaHoraria, DateTime InicioUtc,

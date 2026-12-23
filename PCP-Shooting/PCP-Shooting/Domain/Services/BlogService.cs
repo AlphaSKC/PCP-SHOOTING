@@ -11,7 +11,7 @@ namespace PCP_Shooting.Domain.Services;
 
 public sealed class BlogService(PcpShootingDbContext db, TimeProvider reloj) : IBlogService
 {
-    private IQueryable<ArticuloBlog> Publicos(DateTime ahora) => db.ArticulosBlog.AsNoTracking().Where(a =>
+    private IQueryable<ArticuloBlog> Publicos(DateTime ahora) => db.ArticulosBlog.AsNoTracking().Where(a => a.Clasificacion.Activa &&
         (a.Estado == EstadoArticuloBlog.Publicado || a.Estado == EstadoArticuloBlog.Programado) && a.PublicarEnUtc <= ahora);
 
     public Task<PaginaConsulta<ArticuloBlogResumen>> ListarPublicosAsync(FiltroBlog filtro, CancellationToken ct)
@@ -19,13 +19,13 @@ public sealed class BlogService(PcpShootingDbContext db, TimeProvider reloj) : I
         Validar(filtro);
         return PaginacionConsulta.CrearAsync(Filtrar(Publicos(reloj.GetUtcNow().UtcDateTime), filtro)
             .OrderByDescending(a => a.PublicarEnUtc).ThenBy(a => a.Id)
-            .Select(a => new ArticuloBlogResumen(a.Id, a.Slug, a.Titulo, a.Resumen, a.Categoria, a.ImagenUrl, a.Destacado, a.PublicarEnUtc)), filtro, ct);
+            .Select(a => new ArticuloBlogResumen(a.Id, a.Slug, a.Titulo, a.Resumen, a.Categoria, a.ImagenUrl, a.Destacado, a.PublicarEnUtc) { CategoriaId = a.CategoriaId, CategoriaSlug = a.Clasificacion.Slug, CategoriaNombre = a.Clasificacion.Nombre }), filtro, ct);
     }
 
     public Task<ArticuloBlogDetalle?> ConsultarPublicoAsync(string slug, CancellationToken ct) =>
         Publicos(reloj.GetUtcNow().UtcDateTime).Where(a => a.Slug == slug)
             .Select(a => new ArticuloBlogDetalle(a.Id, a.Slug, a.Titulo, a.Resumen, a.ContenidoMarkdown,
-                a.Categoria, a.ImagenUrl, a.Destacado, a.PublicarEnUtc)).SingleOrDefaultAsync(ct);
+                a.Categoria, a.ImagenUrl, a.Destacado, a.PublicarEnUtc) { CategoriaId = a.CategoriaId, CategoriaSlug = a.Clasificacion.Slug, CategoriaNombre = a.Clasificacion.Nombre }).SingleOrDefaultAsync(ct);
 
     public Task<PaginaConsulta<ArticuloBlogGestion>> ListarGestionAsync(FiltroBlogGestion filtro, CancellationToken ct)
     {
@@ -74,7 +74,12 @@ public sealed class BlogService(PcpShootingDbContext db, TimeProvider reloj) : I
         articulo.Titulo = datos.Titulo.Trim();
         articulo.Resumen = datos.Resumen.Trim();
         articulo.ContenidoMarkdown = datos.ContenidoMarkdown.Trim();
-        articulo.Categoria = datos.Categoria;
+        var categoriaId = datos.CategoriaId ?? CategoriaArticuloBlog.Inicial(datos.Categoria);
+        if (!await db.Set<CategoriaArticuloBlog>().AnyAsync(c => c.Id == categoriaId && (c.Activa ||
+                (id.HasValue && c.Id == articulo.CategoriaId)), ct))
+            throw new ValidationException("Categoría inexistente o inactiva.");
+        articulo.CategoriaId = categoriaId;
+        articulo.Categoria = Enum.GetValues<CategoriaBlog>().FirstOrDefault(c => CategoriaArticuloBlog.Inicial(c) == categoriaId, CategoriaBlog.Club);
         articulo.ImagenUrl = imagenUrl;
         articulo.Destacado = datos.Destacado;
         articulo.Estado = datos.Estado;
@@ -91,7 +96,9 @@ public sealed class BlogService(PcpShootingDbContext db, TimeProvider reloj) : I
 
     private static IQueryable<ArticuloBlog> Filtrar(IQueryable<ArticuloBlog> consulta, FiltroBlog filtro)
     {
-        if (filtro.Categoria.HasValue) consulta = consulta.Where(a => a.Categoria == filtro.Categoria);
+        if (filtro.CategoriaId.HasValue) consulta = consulta.Where(a => a.CategoriaId == filtro.CategoriaId);
+        if (filtro.CategoriaSlug != null) consulta = consulta.Where(a => a.Clasificacion.Slug == filtro.CategoriaSlug);
+        if (filtro.Categoria.HasValue) consulta = consulta.Where(a => a.CategoriaId == CategoriaArticuloBlog.Inicial(filtro.Categoria.Value));
         if (filtro.Destacado.HasValue) consulta = consulta.Where(a => a.Destacado == filtro.Destacado);
         var busqueda = filtro.Busqueda?.Trim().ToUpperInvariant();
         if (!string.IsNullOrEmpty(busqueda)) consulta = consulta.Where(a => a.Titulo.ToUpper().Contains(busqueda) || a.Resumen.ToUpper().Contains(busqueda));
@@ -101,7 +108,7 @@ public sealed class BlogService(PcpShootingDbContext db, TimeProvider reloj) : I
     private static Expression<Func<ArticuloBlog, ArticuloBlogGestion>> Proyectar(DateTime ahora) => a => new(
         a.Id, a.Slug, a.Titulo, a.Resumen, a.ContenidoMarkdown, a.Categoria, a.ImagenUrl, a.Destacado,
         a.Estado == EstadoArticuloBlog.Programado && a.PublicarEnUtc <= ahora ? EstadoArticuloBlog.Publicado : a.Estado,
-        a.PublicarEnUtc, a.CreadoEnUtc, a.ActualizadoEnUtc, a.AutorId, a.Version);
+        a.PublicarEnUtc, a.CreadoEnUtc, a.ActualizadoEnUtc, a.AutorId, a.Version) { CategoriaId = a.CategoriaId, CategoriaSlug = a.Clasificacion.Slug, CategoriaNombre = a.Clasificacion.Nombre };
 
     private static void Validar(object datos) => Validator.ValidateObject(datos, new ValidationContext(datos), true);
 }

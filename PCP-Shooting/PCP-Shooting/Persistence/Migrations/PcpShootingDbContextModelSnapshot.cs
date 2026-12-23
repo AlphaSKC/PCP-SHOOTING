@@ -203,6 +203,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<int>("Categoria")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("CategoriaId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ContenidoMarkdown")
                         .IsRequired()
                         .HasMaxLength(100000)
@@ -246,6 +249,8 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AutorId");
+
+                    b.HasIndex("CategoriaId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -664,6 +669,78 @@ namespace PCP_Shooting.Persistence.Migrations
                             t.HasCheckConstraint("CK_CargaPortada_Disponible", "NOT \"Disponible\" OR \"SubidaEnUtc\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_CargaPortada_Tamano", "\"Tamano\" > 0 AND \"Tamano\" <= 8388608");
+                        });
+                });
+
+            modelBuilder.Entity("PCP_Shooting.Persistence.Models.CategoriaArticuloBlog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("CategoriasBlog", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("fa430000-0000-0000-0000-000000000000"),
+                            Activa = true,
+                            Nombre = "Guías",
+                            Orden = 0,
+                            Slug = "guias",
+                            Version = new Guid("fa430000-0000-0000-0000-000000000000")
+                        },
+                        new
+                        {
+                            Id = new Guid("fa430000-0000-0000-0000-000000000001"),
+                            Activa = true,
+                            Nombre = "Técnica",
+                            Orden = 1,
+                            Slug = "tecnica",
+                            Version = new Guid("fa430000-0000-0000-0000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("fa430000-0000-0000-0000-000000000002"),
+                            Activa = true,
+                            Nombre = "Eventos",
+                            Orden = 2,
+                            Slug = "eventos",
+                            Version = new Guid("fa430000-0000-0000-0000-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("fa430000-0000-0000-0000-000000000003"),
+                            Activa = true,
+                            Nombre = "Club",
+                            Orden = 3,
+                            Slug = "club",
+                            Version = new Guid("fa430000-0000-0000-0000-000000000003")
                         });
                 });
 
@@ -4591,6 +4668,14 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasForeignKey("AutorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.CategoriaArticuloBlog", "Clasificacion")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Clasificacion");
                 });
 
             modelBuilder.Entity("PCP_Shooting.Persistence.Models.BloqueoEvento", b =>

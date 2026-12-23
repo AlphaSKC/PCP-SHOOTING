@@ -78,9 +78,29 @@ public sealed class BlogPostgresTests(PostgresEscriturasFixture fixture) : IClas
         Assert.StartsWith("pcp_test_", esquema);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CargasImagenContenido\" DROP CONSTRAINT \"FK_CargasImagenContenido_ArticulosBlog_ArticuloBlogId\"");
         await db.Database.ExecuteSqlRawAsync("DROP TABLE \"ArticulosBlog\"");
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE \"CategoriasBlog\"");
         var migracion = new BlogArticulos();
         foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(migracion.UpOperations, db.Model))
             await db.Database.ExecuteSqlRawAsync(comando.CommandText);
+        var anterior = new PerfilUsuario { Id = Guid.NewGuid(), Nombre = "Autor anterior" };
+        db.PerfilesUsuario.Add(anterior);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "ArticulosBlog" ("Id", "Slug", "Titulo", "Resumen", "ContenidoMarkdown", "Categoria",
+                "Destacado", "Estado", "CreadoEnUtc", "ActualizadoEnUtc", "AutorId", "Version")
+            SELECT gen_random_uuid(), 'anterior-' || n, 'Titulo', 'Resumen', 'Texto', n, false, 0,
+                now(), now(), {anterior.Id}, gen_random_uuid() FROM generate_series(0,3) AS n
+            """);
+        foreach (var comando in db.GetService<IMigrationsSqlGenerator>().Generate(new F43CategoriasBlog().UpOperations, db.Model))
+            await db.Database.ExecuteSqlRawAsync(comando.CommandText);
+        Assert.Equal(4, await db.Set<CategoriaArticuloBlog>().CountAsync());
+        Assert.Equal(new[] { "guias", "tecnica", "eventos", "club" }, await db.ArticulosBlog
+            .OrderBy(a => a.Categoria).Select(a => a.Clasificacion.Slug).ToArrayAsync());
+        Assert.True(await db.Database.SqlQueryRaw<bool>("""
+            SELECT relrowsecurity AND NOT has_table_privilege('anon', oid, 'SELECT')
+                AND NOT has_table_privilege('authenticated', oid, 'SELECT') AS "Value"
+            FROM pg_class WHERE oid = '"CategoriasBlog"'::regclass
+            """).SingleAsync());
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CargasImagenContenido\" ADD CONSTRAINT \"FK_CargasImagenContenido_ArticulosBlog_ArticuloBlogId\" FOREIGN KEY (\"ArticuloBlogId\") REFERENCES \"ArticulosBlog\" (\"Id\") ON DELETE RESTRICT");
         var rls = await db.Database.SqlQueryRaw<bool>("""
             SELECT relrowsecurity AS "Value" FROM pg_class WHERE oid = '"ArticulosBlog"'::regclass

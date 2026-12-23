@@ -7,7 +7,7 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Services;
 
-public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj) : IReportesService
+public sealed partial class ReportesService(PcpShootingDbContext db, TimeProvider reloj) : IReportesService
 {
     public Task<Reporte<EventoReporte>> EventosAsync(FiltroReporteEventos filtro,bool exportar,CancellationToken ct)
     {
@@ -84,30 +84,40 @@ public sealed class ReportesService(PcpShootingDbContext db, TimeProvider reloj)
         var ahora = reloj.GetUtcNow().UtcDateTime;
         var consulta = db.ReservasWeb.AsNoTracking();
         if (filtro.UsuarioId.HasValue) consulta = consulta.Where(r => r.UsuarioId == filtro.UsuarioId);
-        if (filtro.DesdeUtc.HasValue) consulta = consulta.Where(r => r.InicioUtc >= filtro.DesdeUtc.Value.UtcDateTime);
-        if (filtro.HastaUtc.HasValue) consulta = consulta.Where(r => r.InicioUtc < filtro.HastaUtc.Value.UtcDateTime);
         if (filtro.EstadoAsistencia.HasValue) consulta = consulta.Where(r => r.EstadoAsistencia == filtro.EstadoAsistencia);
         if (filtro.Estado == EstadoReservaWeb.Pagada) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc != null);
         if (filtro.Estado == EstadoReservaWeb.PendientePago) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc == null &&
             (r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)));
         if (filtro.Estado == EstadoReservaWeb.Vencida) consulta = consulta.Where(r => r.PagoConfirmadoEnUtc == null &&
             (r.LiberadoEnUtc != null || r.VencePagoEnUtc <= ahora) && !r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso));
+        var pago = filtro.Fecha == FechaReporteReservas.Pago;
+        decimal? extras = null;
+        if (pago)
+        {
+            consulta = consulta.Where(r => r.PagoConfirmadoEnUtc != null);
+            var cobrados = consulta.SelectMany(r => r.Participantes).SelectMany(p => p.Extras).Where(e => e.EnClub);
+            if (filtro.DesdeUtc.HasValue) cobrados = cobrados.Where(e => e.CreadoEnUtc >= filtro.DesdeUtc.Value.UtcDateTime);
+            if (filtro.HastaUtc.HasValue) cobrados = cobrados.Where(e => e.CreadoEnUtc < filtro.HastaUtc.Value.UtcDateTime);
+            extras = await cobrados.SumAsync(e => e.Precio * e.Cantidad, ct);
+        }
+        if (filtro.DesdeUtc.HasValue) consulta = consulta.Where(r => (pago ? r.PagoConfirmadoEnUtc : r.InicioUtc) >= filtro.DesdeUtc.Value.UtcDateTime);
+        if (filtro.HastaUtc.HasValue) consulta = consulta.Where(r => (pago ? r.PagoConfirmadoEnUtc : r.InicioUtc) < filtro.HastaUtc.Value.UtcDateTime);
         var resumen=await consulta.GroupBy(r=>1).Select(g=>new
         {
-            Confirmado=g.Sum(r=>r.PagoConfirmadoEnUtc!=null?r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad):0m),
+            Confirmado=g.Sum(r=>r.PagoConfirmadoEnUtc!=null?r.Total + (pago ? 0m : r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad)):0m),
             Pendientes=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.Pendiente),
             Utilizadas=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.Utilizada),
             NoAsistio=g.LongCount(r=>r.EstadoAsistencia==EstadoAsistenciaReserva.NoAsistio)
         }).SingleOrDefaultAsync(ct);
-        var filas = consulta.OrderByDescending(r => r.InicioUtc).ThenBy(r => r.Id)
+        var filas = consulta.OrderByDescending(r => pago ? r.PagoConfirmadoEnUtc : r.InicioUtc).ThenBy(r => r.Id)
             .Select(r => new ReservaReporte(r.Id, r.UsuarioId, r.Usuario.Nombre, r.Usuario.Telefono,
             r.NombrePaquete, r.Fecha, r.Hora, r.ZonaHoraria, r.InicioUtc,
             r.PagoConfirmadoEnUtc != null ? EstadoReservaWeb.Pagada :
                 r.LiberadoEnUtc == null && r.VencePagoEnUtc > ahora || r.Pagos.Any(p => p.Estado == EstadoPago.Pendiente || p.ConciliacionEnCurso)
                     ? EstadoReservaWeb.PendientePago : EstadoReservaWeb.Vencida,
-            r.Participantes.Count, r.Total + r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad), r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr,r.LiberadoEnUtc));
+            r.Participantes.Count, r.Total + (pago ? 0m : r.Participantes.SelectMany(p => p.Extras).Where(e => e.EnClub).Sum(e => e.Precio * e.Cantidad)), r.PagoConfirmadoEnUtc,r.EstadoAsistencia,r.AsistenciaRegistradaEnUtc,r.AsistenciaRegistradaPorId,r.LlegadaConQr,r.LiberadoEnUtc));
         var pagina=await CrearAsync(filas,filtro,exportar,resumen?.Confirmado??0m,ct);
-        return new(pagina.Datos,resumen?.Confirmado??0m,new(resumen?.Pendientes??0,resumen?.Utilizadas??0,resumen?.NoAsistio??0));
+        return new(pagina.Datos,resumen?.Confirmado??0m,new(resumen?.Pendientes??0,resumen?.Utilizadas??0,resumen?.NoAsistio??0)) { ImporteExtrasClub = extras };
     }
 
     public Task<Reporte<PedidoReporte>> PedidosAsync(FiltroPedidos filtro, bool exportar, CancellationToken ct)
