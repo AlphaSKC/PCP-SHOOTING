@@ -1,8 +1,14 @@
 # Ampliaciones para frontend
 
+## F42 y F43 · Ingresos y blog
+
+- Inicio (Todo, Este mes y Hoy) puede reemplazar el cálculo provisional por [GET /api/reportes/ingresos](REPORTES.md) con los límites del periodo. Mostrar producción y separar Sandbox y sin clasificar. No volver a sumar los reportes individuales.
+- [Reservas](REPORTES-RESERVAS.md) admite `fecha=Actividad` o `fecha=Pago`. En Pago mostrar `importeExtrasClub` separado de `importeConfirmado`.
+- [Blog](BLOG.md) ya acepta `categoriaId`. Tras aplicar F43 comprobar alta, selección, edición y filtros públicos con una categoría personalizada. Usar `categoriaNombre` y `categoriaSlug`.
+
 ## F40 y F41 · Reglamento y responsivas
 
-- [F40](RESERVAS-WEB.md) exige `aceptaReglamento: true` al crear reservas web y de mostrador. Web ya envía la casilla. Thiago debe añadir confirmación explícita en mostrador y mostrar en el detalle administrativo `reglamentoAceptadoPorId`, `reglamentoAceptadoEnUtc` y `reglamentoUrl`. Mostrar «Sin registro» cuando sean null.
+- [F40](RESERVAS-WEB.md) exige `aceptaReglamento: true` al crear reservas web y de mostrador. Web y mostrador ya envían la casilla. Verificar que el enlace coincida con `Reservas__UrlReglamento` y comprobar en el detalle administrativo `reglamentoAceptadoPorId`, `reglamentoAceptadoEnUtc` y `reglamentoUrl`. Mostrar «Sin registro» cuando sean null.
 - [F41](RESPONSIVAS-BASE.md) devuelve `adultosRequierenResponsiva` en el GET activo. Para `NoRequiere` ocultar acciones de firma y revisión. Probar reservas de adultos, menores y grupos mixtos. El tutor firma por el menor y solo personal autorizado revisa.
 
 ## E01–E04 · Correos

@@ -6,6 +6,10 @@ Reporte de reservas ampliado en backend con asistencia, filtro e indicadores glo
 
 R06.1 ya expone estado de asistencia en reservas propias/administrativas e historial del cliente y `ultimaVisitaEnUtc` en la ficha administrativa. Ese historial no deduce visitas de un pago. R08 añade los mismos estados al reporte. La admisión real sigue bloqueada por responsivas R06.3; estos reportes no habilitan ni simulan llegadas. [Contrato de llegadas](LLEGADAS.md).
 
+## F42 · Fecha de cobro
+
+`GET /api/reportes/reservas?fecha=Pago&desdeUtc=2026-12-23T00:00:00Z&hastaUtc=2026-12-24T00:00:00Z` ordena por pago descendente. Filas, asistencia e `importeConfirmado` corresponden a reservas pagadas en el intervalo. El total de cada fila incluye extras prepagados. Los extras posteriores se informan solo en JSON como `importeExtrasClub` por su propio CreadoEnUtc, incluso si se pagó la reserva fuera del intervalo. Respeta filtros de cliente, estado y asistencia. Puede haber extras sin filas. En Actividad se incluyen en el total de la reserva y el campo separado queda nulo. El reporte operativo incluye pruebas. Usar [ingresos](REPORTES.md) para separar entornos.
+
 ## Endpoint y filtros
 
 `GET /api/reportes/reservas`, solo **Administrador activo**, autenticado y no-store. Sin sesión 401; Cliente, Recepción, Barra e inactivos 403, tanto para JSON como CSV.
@@ -15,7 +19,8 @@ R06.1 ya expone estado de asistencia en reservas propias/administrativas e histo
 | usuarioId | UUID del titular; incluye web y mostrador. |
 | estado | Estado financiero existente: PendientePago, Vencida o Pagada. |
 | estadoAsistencia | Nuevo: Pendiente, Utilizada o NoAsistio. También acepta sus valores 0/1/2; inválido → 400. |
-| desdeUtc / hastaUtc | Rango sobre **InicioUtc de la actividad**: desde inclusivo, hasta exclusivo, ISO 8601 con zona u offset. No filtra la fecha del cobro ni la del cierre de asistencia. |
+| fecha | Actividad (predeterminada, InicioUtc) o Pago (PagoConfirmadoEnUtc, solo pagadas). También aplica a CSV. |
+| desdeUtc / hastaUtc | Desde inclusivo, hasta exclusivo, ISO 8601 con zona u offset, según fecha. |
 | pagina / tamanoPagina | Paginación JSON existente; los indicadores siempre abarcan todo el conjunto filtrado. |
 | formato | json por defecto o csv. |
 
@@ -48,7 +53,7 @@ Cada elemento conserva ID/folio, titular, nombre/teléfono actual, nombre histó
 
 **Pendiente no equivale a próxima llegada:** incluye cualquier reserva cuyo estado de asistencia siga Pendiente, incluso si está impaga, vencida o su turno pasó sin cierre manual. No se crea NoAsistio por consultar ni se inventa asistencia desde el calendario. Para contar solo pendientes pagadas, combinar `estadoAsistencia=Pendiente&estado=Pagada`.
 
-`importeConfirmado` sigue sumando el total contratado de las reservas con pago confirmado dentro del conjunto seleccionado. **NoAsistio conserva el cobro**; la ausencia no resta ese importe ni equivale a reembolso. Utilizada no agrega un ingreso nuevo. Este importe no es una agrupación por fecha de cobro ni debe sumarse otra vez a reportes de pagos.
+En modo Actividad, `importeConfirmado` sigue sumando el total contratado de las reservas con pago confirmado dentro del conjunto seleccionado. **NoAsistio conserva el cobro**; la ausencia no resta ese importe ni equivale a reembolso. Utilizada no agrega un ingreso nuevo. Este importe no es una agrupación por fecha de cobro ni debe sumarse otra vez a reportes de pagos.
 
 Las consultas de indicadores, cantidad y detalle usan una misma transacción de lectura RepeatableRead cuando no hay una transacción exterior. Distintas solicitudes (por ejemplo, JSON y luego CSV) pueden ver cambios realizados entre ellas.
 

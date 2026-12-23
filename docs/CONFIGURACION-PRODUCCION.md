@@ -1,5 +1,7 @@
 # PCP Shooting · Activación de reservas, Clip y Resend
 
+Antes de abrir reservas, configurar `Reservas__UrlReglamento` en la API con el destino HTTPS absoluto del enlace de aceptación web y mostrador. Por defecto usa `https://pcp-shooting.vercel.app/reglamento`. Al cambiar al dominio del cliente, reiniciar y verificar el enlace en una reserva nueva. El historial conserva el anterior.
+
 Guía para B05.1. El entorno de Vercel llamado Production puede servir la web de demostración con Clip Sandbox. El entorno de pagos se elige explícitamente en frontend y backend. Las variables locales de User Secrets no se copian a Azure.
 
 ## 1. Preparación

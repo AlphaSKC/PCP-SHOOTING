@@ -9,11 +9,17 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Services;
 
+public sealed class ReglamentoOpciones
+{
+    public string UrlReglamento { get; set; } = "https://pcp-shooting.vercel.app/reglamento";
+}
+
 public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPersistence transacciones, TimeProvider reloj,
-    IDisponibilidadService disponibilidad, IOperacionService operacion, ISupabaseUsuariosPersistence cuentas) : IReservasWebService
+    IDisponibilidadService disponibilidad, IOperacionService operacion, ISupabaseUsuariosPersistence cuentas,
+    Microsoft.Extensions.Options.IOptions<ReglamentoOpciones>? reglamento = null) : IReservasWebService
 {
     // Mantener en sincronía con club.rulesHref del frontend. La reserva conserva su URL original.
-    private const string UrlReglamento = "https://pcpshooting.com/reglamento-campo-de-tiro-y-uso-de-armas/";
+    private readonly string UrlReglamento = (reglamento?.Value ?? new ReglamentoOpciones()).UrlReglamento;
 
     public Task<PaginaConsulta<ClienteMostradorConsulta>> BuscarClientesMostradorAsync(FiltroClientesMostrador filtro, CancellationToken ct)
     {

@@ -223,6 +223,21 @@ public sealed class PcpShootingDbContext(DbContextOptions<PcpShootingDbContext> 
         modelBuilder.ApplyConfiguration<Apartado>(apartados);
         modelBuilder.ApplyConfiguration<LineaApartado>(apartados);
         modelBuilder.ApplyConfiguration(new ArticuloBlogConfiguration());
+        var categoriasBlog = modelBuilder.Entity<CategoriaArticuloBlog>();
+        categoriasBlog.ToTable("CategoriasBlog");
+        categoriasBlog.Property(c => c.Nombre).HasMaxLength(100);
+        categoriasBlog.Property(c => c.Slug).HasMaxLength(120);
+        categoriasBlog.HasIndex(c => c.Slug).IsUnique();
+        categoriasBlog.Property(c => c.Version).IsConcurrencyToken();
+        string[] nombres = ["Guías", "Técnica", "Eventos", "Club"];
+        foreach (var categoria in Enum.GetValues<CategoriaBlog>())
+        {
+            var id = CategoriaArticuloBlog.Inicial(categoria);
+            categoriasBlog.HasData(new CategoriaArticuloBlog { Id = id, Version = id, Nombre = nombres[(int)categoria],
+                Slug = categoria.ToString().ToLowerInvariant(), Orden = (int)categoria });
+        }
+        modelBuilder.Entity<ArticuloBlog>().HasOne(a => a.Clasificacion).WithMany()
+            .HasForeignKey(a => a.CategoriaId).OnDelete(DeleteBehavior.Restrict);
         var paquetes = new PaqueteConfiguration();
         modelBuilder.ApplyConfiguration<Paquete>(paquetes);
         modelBuilder.ApplyConfiguration<ConsumiblePaquete>(paquetes);

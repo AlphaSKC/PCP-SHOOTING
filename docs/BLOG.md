@@ -35,6 +35,18 @@ Límites: slug 160, título 200, resumen 600, contenido Markdown 100000 e imagen
 
 La portada es opcional y debe ser una URL HTTPS absoluta sin credenciales. Además de referenciar imágenes ya alojadas, F16 agrega `POST /api/administracion/blog/{id}/portada` para cargar PNG/JPG/WebP hasta 5 MiB a Storage. Devuelve URL y versión actualizada; no publica borradores. Ver [contrato de carga](MARCAS-Y-PORTADAS.md). El servidor no descarga las URLs introducidas manualmente. Markdown se guarda y devuelve como texto: el frontend deberá usar un renderizador seguro, sin HTML crudo y con enlaces seguros; no debe insertarlo directamente como HTML.
 
+## F43 · Categorías administrables
+
+Aplicar `20261223224328_F43CategoriasBlog` antes de arrancar la API. Migra cada artículo a su categoría original y crea guias, tecnica, eventos y club. La reversión se bloquea si hay categorías nuevas o modificadas.
+
+Solo Administrador activo en `/api/administracion/blog/categorias`:
+
+- GET devuelve un arreglo ordenado por orden, nombre e id, incluidas las inactivas. Cada elemento contiene `{ id, nombre, slug, orden, activa, version }`.
+- POST recibe `{"nombre":"Noticias","slug":"noticias"}` y devuelve 201 con el objeto. Nombre obligatorio hasta 100 caracteres, slug único hasta 120 con minúsculas ASCII, dígitos y guiones internos simples. Orden opcional entero no negativo (0), activa opcional (true).
+- PUT `/{id}` requiere nombre, slug y version UUID vigente. Orden y activa se conservan si faltan. Devuelve 200 con versión nueva. Datos inválidos 400, id desconocido 404, slug duplicado o versión obsoleta 409.
+
+POST y PUT de artículos priorizan `categoriaId` sobre `categoria`. Una categoría inactiva solo se puede conservar en un artículo ya asociado. Desactivarla oculta sus artículos del listado y detalle público sin cambiar sus estados. Reactivarla restablece la visibilidad según estado y fecha. Ambos listados admiten filtros `categoriaId` y `categoriaSlug`. Listas y detalles públicos y administrativos devuelven `categoriaId`, `categoriaSlug` y `categoriaNombre`. Usar esos campos al editar. El campo antiguo `categoria` representa las nuevas como Club por compatibilidad. El filtro antiguo selecciona únicamente la categoría original.
+
 ## Categorías y estados
 
 Categorías: `Guias`, `Tecnica`, `Eventos`, `Club` (valores internos 0, 1, 2, 3). Estados: `Borrador`, `Programado`, `Publicado`, `Archivado` (0, 1, 2, 3). JSON devuelve los nombres; las peticiones aceptan nombres sin distinguir mayúsculas o los valores numéricos válidos.

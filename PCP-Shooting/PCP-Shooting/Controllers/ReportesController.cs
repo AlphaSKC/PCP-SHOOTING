@@ -13,6 +13,10 @@ namespace PCP_Shooting.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReportesController(IReportesService reportes) : ControllerBase
 {
+    [HttpGet("ingresos")]
+    public Task<ReporteIngresos> Ingresos([FromQuery] FiltroFechas filtro, CancellationToken ct) =>
+        reportes.IngresosAsync(filtro, ct);
+
     [HttpGet("cartaq")]
     public async Task<IActionResult> Cartaq([FromQuery] FiltroHistorialCartaq filtro, CancellationToken ct,
         [FromQuery, RegularExpression("^(json|csv)$")] string formato = "json")

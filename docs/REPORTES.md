@@ -2,6 +2,20 @@
 
 Requieren un token de usuario activo con rol **Administrador**. Cliente, Recepción y Barra reciben 403; una petición sin sesión recibe 401. Los reportes son consultas y no requieren migraciones.
 
+## F42 · Ingresos por cobro
+
+`GET /api/reportes/ingresos?desdeUtc=2026-12-01T00:00:00Z&hastaUtc=2027-01-01T00:00:00Z`. Resumen JSON sin paginación ni CSV. Límites opcionales, desde inclusivo y hasta exclusivo, 400 si están invertidos o son iguales. Para Hoy y Este mes enviar los límites locales del club convertidos a UTC.
+
+Respuesta `{ importeConfirmado, importeSandbox, importeSinClasificar, fuentes: [{ fuente, produccion, sandbox, sinClasificar }] }`. Los importes son brutos en MXN. Cada total suma únicamente su columna. Mostrar `importeConfirmado` como ingreso de producción. Las seis fuentes aparecen incluso en cero.
+
+| Fuente | Regla |
+| --- | --- |
+| Tienda | Pagos confirmados por ConfirmadoEnUtc. Clip usa el intento aplicado del pedido. Clip sin intento y Mercado Pago sin entorno histórico quedan sin clasificar. Cobros manuales cuentan en producción. |
+| Reservas | Pagos confirmados por ConfirmadoEnUtc y EsPrueba, con extras prepagados incluidos. |
+| ExtrasClub | Precio por cantidad al registrar el cobro en club, por CreadoEnUtc. Hereda Sandbox si la reserva tiene pago de prueba confirmado. |
+| Eventos y CARTAQ | Dos fuentes, pagos confirmados por ConfirmadoEnUtc y entorno. Las membresías históricas cobradas como pedido quedan solo en Tienda. |
+| Alimentos | ImporteConfirmado de órdenes con PagoConfirmadoEnUtc. Cobro local en producción. Las partidas de pedidos ya están en Tienda. |
+
 ## Endpoints
 
 | GET | Filtros |
@@ -10,7 +24,7 @@ Requieren un token de usuario activo con rol **Administrador**. Cliente, Recepci
 | `/api/reportes/pagos` | `usuarioId`, `pedidoId`, `estado`, `referencia`, `desdeUtc`, `hastaUtc` |
 | `/api/reportes/membresias` | `usuarioId`, `desde`, `hasta`, `vigenteEn` |
 | `/api/reportes/inventario` | `categoria`, `busqueda`, `activo`, `esVendible`, `conExistencias`, `bajoMinimo` |
-| `/api/reportes/reservas` | `usuarioId`, `estado` financiero, `estadoAsistencia` (`Pendiente`, `Utilizada`, `NoAsistio`), `desdeUtc`, `hastaUtc`; [contrato R08](REPORTES-RESERVAS.md) |
+| `/api/reportes/reservas` | `fecha` (Actividad o Pago), `usuarioId`, `estado` financiero, `estadoAsistencia` (`Pendiente`, `Utilizada`, `NoAsistio`), `desdeUtc`, `hastaUtc`; [contrato R08](REPORTES-RESERVAS.md) |
 | `/api/reportes/alimentos` | `usuarioId`, `productoId`, `desdeUtc`, `hastaUtc`; solo partidas de alimentos en pedidos pagados/recogidos |
 | `/api/reportes/eventos` | F31: `estado`, `desdeUtc`, `hastaUtc` por inicio del evento; [contrato](REPORTES-EVENTOS.md) |
 | `/api/reportes/cartaq` | `beneficiarioId`, `origen`, `entorno`, `estadoPago`, `desdeUtc`, `hastaUtc`; [contrato y totales por entorno](REPORTES-CARTAQ.md) |

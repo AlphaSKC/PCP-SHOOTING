@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -95,10 +96,15 @@ public sealed class ReservasWebApiTests
     private static object Datos(DisponibilidadTestApp app, Guid id, Guid apartado, string nacimiento = "2000-01-01", string? tutor = null, string? nacimientoTutor = null) =>
         new { idOperacion = id, aceptaReglamento = true, apartadoId = apartado, participantes = new[] { new { lineaId = Linea(app), nombre = "Participante", nacimiento, tutorNombre = tutor, tutorNacimiento = nacimientoTutor } } };
 
-    [Fact]
-    public async Task ReglamentoObligatorioYRegistroEstableEnReintentos()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://club.example/reglas")]
+    public async Task ReglamentoObligatorioYRegistroEstableEnReintentos(string? url)
     {
-        using var app = new DisponibilidadTestApp();
+        using var app = new DisponibilidadTestApp(services =>
+        {
+            if (url != null) services.Configure<PCP_Shooting.Domain.Services.ReglamentoOpciones>(o => o.UrlReglamento = url);
+        });
         using var cliente = app.ClientePara("cliente");
         using var admin = app.ClientePara("admin");
         var apartadoId = await Apartar(app, cliente);
@@ -115,7 +121,7 @@ public sealed class ReservasWebApiTests
         var detalle = await admin.GetFromJsonAsync<JsonElement>($"{ruta}/administracion/{idOperacion}");
         Assert.Equal(PerfilesFactory.ClienteId, detalle.GetProperty("reglamentoAceptadoPorId").GetGuid());
         Assert.Equal(ahora, detalle.GetProperty("reglamentoAceptadoEnUtc").GetDateTime());
-        Assert.StartsWith("https://pcpshooting.com/", detalle.GetProperty("reglamentoUrl").GetString());
+        Assert.Equal(url ?? "https://pcp-shooting.vercel.app/reglamento", detalle.GetProperty("reglamentoUrl").GetString());
     }
 
     [Fact]

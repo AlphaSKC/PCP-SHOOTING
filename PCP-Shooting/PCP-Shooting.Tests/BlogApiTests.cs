@@ -9,6 +9,31 @@ namespace PCP_Shooting.Tests;
 
 public sealed class BlogApiTests
 {
+    [Fact]
+    public async Task CategoriaPersonalizadaSePublicaYSePuedeOcultar()
+    {
+        using var factory = new PerfilesFactory();
+        using var admin = factory.CrearCliente("admin");
+        using var publico = factory.CrearCliente(null);
+        const string ruta = Gestion + "/categorias";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await publico.GetAsync(ruta)).StatusCode);
+        Assert.Equal(4, (await admin.GetFromJsonAsync<JsonElement>(ruta)).GetArrayLength());
+        var datos = new { nombre = "Noticias", slug = "noticias" };
+        var alta = await admin.PostAsJsonAsync(ruta, datos);
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        var categoria = await alta.Content.ReadFromJsonAsync<JsonElement>();
+        var categoriaId = categoria.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(ruta, datos)).StatusCode);
+        var articulo = await Crear(admin, new { categoriaId, titulo = "Hoy", slug = "hoy", resumen = "Resumen",
+            contenidoMarkdown = "Texto", estado = "Publicado" });
+        Assert.Equal(categoriaId, articulo.GetProperty("categoriaId").GetGuid());
+        Assert.Equal("Noticias", (await publico.GetFromJsonAsync<JsonElement>("/api/blog/hoy")).GetProperty("categoriaNombre").GetString());
+        Assert.Equal(1, (await publico.GetFromJsonAsync<JsonElement>("/api/blog?categoriaSlug=noticias")).GetProperty("total").GetInt32());
+        var editar = new { datos.nombre, datos.slug, activa = false, version = categoria.GetProperty("version") };
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"{ruta}/{categoriaId}", editar)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await publico.GetAsync("/api/blog/hoy")).StatusCode);
+    }
+
     private const string Gestion = "/api/administracion/blog";
     private static object Datos(string slug, string estado = "Borrador", DateTimeOffset? fecha = null, Guid? version = null,
         string titulo = "Noticias del club", string? imagen = "https://example.com/portada.jpg") => new
