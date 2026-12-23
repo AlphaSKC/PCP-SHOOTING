@@ -124,7 +124,7 @@ export default function AdminPortadasPage() {
     setFile(next);
     setEdit({ ...edit, position: DEFAULT_POSITION, active: true });
     if (mode === 'live') void upload(next);
-    else setMsg({ tone: 'success', text: 'Vista previa lista. Aún no se guarda: falta que el backend publique Portadas (F21).' });
+    else setMsg({ tone: 'success', text: 'Vista previa lista. Todavía no se puede guardar.' });
   }
 
   async function upload(f: { file: File; preview: string; op: string }) {
@@ -213,7 +213,7 @@ export default function AdminPortadasPage() {
       <AdminBody>
         {mode === 'preview' && (
           <DemoNote>
-            Modo vista previa: el backend aún no guarda portadas (solicitud F21 para Kevin en el roadmap). Puedes probar cómo se vería cada página, pero no se guarda. Hoy el sitio solo tiene la foto fija de Inicio.
+            Modo vista previa: las portadas todavía no se pueden guardar. Puedes probar cómo se vería cada página, pero no se guarda. Hoy el sitio solo tiene la foto fija de Inicio.
           </DemoNote>
         )}
         <Split
@@ -325,14 +325,14 @@ export default function AdminPortadasPage() {
                       </>
                     ) : (
                       <p className={shared.muted}>
-                        <strong>Pendiente de backend (F25).</strong> Cuando Kevin lo publique, aquí subirás esta foto. Mientras tanto el recuadro no se muestra en la página.
+                        <strong>Todavía no disponible.</strong> Aquí podrás subir esta foto. Mientras tanto el recuadro no se muestra en la página.
                       </p>
                     )}
                   </div>
                 )}
 
                 <Button size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null || mode !== 'live'} onClick={() => void onSave()}>
-                  {mode === 'live' ? 'Guardar portada' : 'Guardar (pendiente de backend)'}
+                  {mode === 'live' ? 'Guardar portada' : 'Guardar (todavía no disponible)'}
                 </Button>
                 {edit.updatedUtc && <p className={shared.muted}>Última actualización: {when(edit.updatedUtc)}</p>}
               </Panel>

@@ -200,8 +200,8 @@ export function AdminCategoriasTienda() {
   if (status === 'missing') {
     return (
       <EmptyState
-        title="Categorías de la tienda: pendiente de backend (F24)"
-        description="Aquí crearás las categorías de la tienda (Rifles, Municiones, Cargadores, Accesorios, Tanques, Compresores, Repuestos, Ropa PCP…) con su foto y orden, y en cada producto elegirás su categoría y marca. La pantalla ya está lista; falta que Kevin publique F24 (prioridad 1 en el roadmap). Mientras tanto la tienda se ve como lista única."
+        title="Categorías de la tienda: todavía no disponibles"
+        description="Aquí crearás las categorías de la tienda (Rifles, Municiones, Cargadores, Accesorios, Tanques, Compresores, Repuestos, Ropa PCP…) con su foto y orden, y en cada producto elegirás su categoría y marca. Mientras tanto la tienda se ve como lista única."
       />
     );
   }

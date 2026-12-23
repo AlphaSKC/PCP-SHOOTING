@@ -34,7 +34,7 @@ export function ClientMinors({ userId, readOnly = false }: { userId: string; rea
       <h3 className={shared.subTitle}>{`Menores a cargo${minors ? ` (${minors.length})` : ''}`}</h3>
       {state === 'pending' ? (
         <p className={shared.muted}>
-          <strong>Pendiente.</strong> La API publicada todavía no tiene menores (F32.3.1).
+          <strong>Pendiente.</strong> Los menores todavía no están disponibles.
         </p>
       ) : state === 'error' ? (
         <>

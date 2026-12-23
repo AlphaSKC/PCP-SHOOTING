@@ -760,7 +760,7 @@ export default function AdminProductosApi() {
                     </div>
                   ) : (
                     <p className={styles.muted}>
-                      <strong>Categoría de la tienda y marca:</strong> pendiente de backend (F24). Cuando Kevin lo publique, aquí elegirás en qué botón de la tienda aparece el producto (Rifles, Municiones…) y su marca.
+                      <strong>Categoría de la tienda y marca:</strong> todavía no disponible. Aquí elegirás en qué botón de la tienda aparece el producto (Rifles, Municiones…) y su marca.
                     </p>
                   )}
 

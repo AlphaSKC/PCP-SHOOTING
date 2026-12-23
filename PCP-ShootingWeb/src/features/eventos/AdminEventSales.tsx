@@ -241,7 +241,7 @@ function TransferForm({ r, events, onDone }: { r: Registration; events: EventDra
       />
       {targetOp && (
         <p className={shared.muted}>
-          {money(targetOp.price)} por persona · {targetOp.available} lugares disponibles{targetOp.price !== r.total / r.quantity ? ' · ⚠ el precio no coincide: la API lo rechazará' : ''}
+          {money(targetOp.price)} por persona · {targetOp.available} lugares disponibles{targetOp.price !== r.total / r.quantity ? ' · ⚠ el precio no coincide: el sistema lo rechazará' : ''}
         </p>
       )}
       <TextareaField label="Motivo" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Destino acordado con el comprador tras la cancelación" />
@@ -288,7 +288,7 @@ function OperationForm({ event, op, onSaved, onStale }: { event: EventDraft; op:
 
   async function save() {
     if (!event.id) return;
-    if (started) return invalid('El evento ya empezó o terminó: la API no permite configurar su venta.');
+    if (started) return invalid('El evento ya empezó o terminó: ya no se puede configurar su venta.');
     const capacity = int(d.capacity);
     const price = Number(d.price.replace(',', '.'));
     const minAge = int(d.minAge);
@@ -319,7 +319,7 @@ function OperationForm({ event, op, onSaved, onStale }: { event: EventDraft; op:
   return (
     <div className={shared.subsection}>
       {started && <FormAlert inline>Este evento ya empezó o terminó: su venta ya no se puede configurar.</FormAlert>}
-      {committed && <p className={shared.muted}>Ya hay lugares apartados o pagados: precio, cupo y condiciones quedan protegidos por la API. Sí puedes abrir o cerrar la venta.</p>}
+      {committed && <p className={shared.muted}>Ya hay lugares apartados o pagados: precio, cupo y condiciones ya no se pueden cambiar. Sí puedes abrir o cerrar la venta.</p>}
       <div className={shared.grid2}>
         <TextField label="Precio por persona (MXN)" inputMode="decimal" placeholder="350" value={d.price} onChange={(e) => setD({ ...d, price: e.target.value.replace(/[^\d.,]/g, '') })} />
         <TextField label="Cupo (personas)" inputMode="numeric" value={d.capacity} onChange={(e) => setD({ ...d, capacity: e.target.value.replace(/\D/g, '') })} />
