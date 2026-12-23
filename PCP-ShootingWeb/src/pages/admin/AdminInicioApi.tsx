@@ -5,7 +5,7 @@ import { ButtonLink, Chip, ChipGroup, KpiCard, KpiGrid, StatusBadge } from '@/co
 import { longDay, money, when } from '@/features/admin/format';
 import { listStock, type StockItem } from '@/features/admin/inventarioApi';
 import { listOrders, type AdminOrderApi } from '@/features/admin/pedidosApi';
-import { INCOME_SINCE, clubDay, incomeBetween, type IncomePart, type IncomeSummary } from '@/features/admin/reportesApi';
+import { clubDay, incomeBetween, type IncomeSummary } from '@/features/admin/reportesApi';
 import { STATE_VIEW, listReservationsByDate, type AdminReservation } from '@/features/admin/reservasAdminApi';
 import { FREE_REWARD_LABEL } from '@/features/reservas/reservasApi';
 import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
@@ -23,14 +23,16 @@ const PERIODS: { id: Period; label: string; hint: string }[] = [
   { id: 'mes', label: 'Este mes', hint: 'este mes' },
   { id: 'hoy', label: 'Hoy', hint: 'hoy' },
 ];
-const periodFrom = (p: Period, today: string) => (p === 'hoy' ? today : p === 'mes' ? `${today.slice(0, 8)}01` : INCOME_SINCE);
+/** Primer día del periodo (null = desde el inicio, sin límite). */
+const periodFrom = (p: Period, today: string) => (p === 'hoy' ? today : p === 'mes' ? `${today.slice(0, 8)}01` : null);
 
-/** «reservas $X · tienda $Y…» (las fuentes sin datos dicen «sin datos»; las de $0 se omiten). */
+/** «reservas $X · tienda $Y…» (fuentes sin datos dicen «sin datos»; las de $0 se omiten). Pruebas de Clip aparte. */
 function incomeHint(v: IncomeSummary, period: Period) {
-  const parts: [string, IncomePart][] = [['reservas', v.reservations], ['tienda', v.store], ['alimentos', v.food], ['CARTAQ', v.cartaq]];
-  const detail = parts.filter(([, p]) => p === null || p.amount > 0).map(([n, p]) => `${n} ${p ? money(p.amount) : 'sin datos'}`);
+  const detail = v.sources.filter((p) => p.amount === null || p.amount > 0).map((p) => `${p.label} ${p.amount !== null ? money(p.amount) : 'sin datos'}`);
   const label = PERIODS.find((x) => x.id === period)!.hint;
-  return `${v.count} ${v.count === 1 ? 'cobro' : 'cobros'} ${label}${detail.length ? ` · ${detail.join(' · ')}` : ''}`;
+  const head = v.count !== null ? `${v.count} ${v.count === 1 ? 'cobro' : 'cobros'} ${label}` : `Cobrado ${label}`;
+  const extra = [v.sandbox > 0 && `pruebas (no cuentan) ${money(v.sandbox)}`, v.unclassified > 0 && `sin clasificar ${money(v.unclassified)}`].filter(Boolean);
+  return [head, ...detail, ...extra].join(' · ');
 }
 
 /** Inicio del panel con datos reales: reservas del día, pedidos, ingresos del día e inventario. */

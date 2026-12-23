@@ -8,8 +8,8 @@
  * Portada: subir archivo (artículo ya guardado) o pegar URL HTTPS; quitar = guardar con imagenUrl null.
  * Slug: minúsculas, números y guiones, único.
  *
- * F43 (PROPUESTO a Kevin, 23 dic): categorías del blog administrables.
- *   GET  /api/administracion/blog/categorias   [{ id, slug, nombre, orden, activa }]
+ * F43 (backend implementado 23 dic, docs/BLOG.md): categorías del blog administrables.
+ *   GET  /api/administracion/blog/categorias   [{ id, slug, nombre, orden, activa, version }] (incluye inactivas)
  *   POST /api/administracion/blog/categorias   { nombre, slug } → la categoría creada
  *   Artículos: POST/PUT aceptan `categoriaId`; las respuestas traen `categoriaId`, `categoriaSlug`, `categoriaNombre`.
  * Mientras la ruta no exista (404/405) se usan las 4 fijas (`categoria` = Guias|Tecnica|Eventos|Club).
@@ -33,14 +33,15 @@ const FIXED_OPTIONS: BlogCategoryOption[] = CATEGORY_OPTIONS.map((c) => ({ ...c,
 const toOption = (c: ApiBlogCategory): BlogCategoryOption => ({ value: c.id, label: c.nombre, slug: c.slug });
 
 /** Categorías activas en su orden. `supported=false` = F43 no publicado (se muestran las 4 fijas). */
-export async function listBlogCategories(): Promise<{ supported: boolean; options: BlogCategoryOption[] }> {
+export async function listBlogCategories(): Promise<{ supported: boolean; options: BlogCategoryOption[]; all: BlogCategoryOption[] }> {
   try {
     const r = await apiGet<ApiBlogCategory[] | Page<ApiBlogCategory>>(`${BASE}/categorias`);
     const list = Array.isArray(r) ? r : r.elementos;
-    const options = list.filter((c) => c.activa !== false).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre, 'es')).map(toOption);
-    return { supported: true, options };
+    const sorted = [...list].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre, 'es'));
+    // `options` = activas (para elegir); `all` incluye inactivas para nombrar la de un artículo que ya la tiene.
+    return { supported: true, options: sorted.filter((c) => c.activa !== false).map(toOption), all: sorted.map((c) => ({ ...toOption(c), label: c.activa === false ? `${c.nombre} (inactiva)` : c.nombre })) };
   } catch (e) {
-    if (e instanceof ApiError && e.missingRoute) return { supported: false, options: FIXED_OPTIONS };
+    if (e instanceof ApiError && e.missingRoute) return { supported: false, options: FIXED_OPTIONS, all: FIXED_OPTIONS };
     throw e;
   }
 }
