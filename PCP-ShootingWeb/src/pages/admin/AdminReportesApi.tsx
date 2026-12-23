@@ -94,6 +94,10 @@ const PAY_STATES: { id: ReservationFilters['estado']; label: string }[] = [
   { id: 'Pagada', label: 'Pagada' },
   { id: 'Vencida', label: 'Vencida' },
 ];
+const RES_DATE_BASES: { id: NonNullable<ReservationFilters['fecha']>; label: string }[] = [
+  { id: 'Actividad', label: 'Día de la actividad' },
+  { id: 'Pago', label: 'Día del cobro' },
+];
 const ATTENDANCE: { id: ReservationFilters['estadoAsistencia']; label: string }[] = [
   { id: '', label: 'Todas' },
   { id: 'Pendiente', label: 'Sin registrar' },
@@ -149,7 +153,7 @@ export default function AdminReportesApi() {
   // F27: base de fechas y estado del reporte de pedidos de alimentos.
   const [food, setFood] = useState<FoodOrderFilters>({ base: 'Creacion', estado: '' });
   // R08 y F31.
-  const [resv, setResv] = useState<ReservationFilters>({ estado: '', estadoAsistencia: '' });
+  const [resv, setResv] = useState<ReservationFilters>({ estado: '', estadoAsistencia: '', fecha: 'Actividad' });
   const [eventState, setEventState] = useState<EventReportState>('');
   // B04: origen y entorno del reporte CARTAQ.
   const [cq, setCq] = useState<CartaqFilters>({ origen: '', entorno: '' });
@@ -218,7 +222,8 @@ export default function AdminReportesApi() {
         };
       }
       if (cat === 'reservas') {
-        const { rows, total, confirmed, attendance } = await reservationsReport(from, to, resv);
+        const byPay = resv.fecha === 'Pago';
+        const { rows, total, confirmed, attendance, extrasClub } = await reservationsReport(from, to, resv);
         const live = rows.filter((r) => r.estado !== 'Vencida');
         const paid = rows.filter((r) => r.estado === 'Pagada');
         const hasAttendance = attendance !== null;
@@ -239,15 +244,15 @@ export default function AdminReportesApi() {
             ],
           })),
           kpis: [
-            ['Reservas pagadas', money(confirmed ?? 0), `${paid.length} ${paid.length === 1 ? 'reserva' : 'reservas'} con pago confirmado`],
+            [byPay ? 'Cobrado en el periodo' : 'Reservas pagadas', money(confirmed ?? 0), `${paid.length} ${paid.length === 1 ? 'reserva' : 'reservas'} con pago confirmado${byPay && extrasClub ? ` · extras cobrados en el club ${money(extrasClub)} aparte` : ''}`],
             ['Reservas', String(total), `${live.reduce((s, r) => s + r.cantidadParticipantes, 0)} personas (sin vencidas)`],
             ['Pendientes de pago', String(rows.filter((r) => r.estado === 'PendientePago').length), `${rows.filter((r) => r.estado === 'Vencida').length} vencidas`],
             hasAttendance
               ? ['Asistieron', String(attendance.utilizadas), `${attendance.noAsistio} no asistieron · ${attendance.pendientes} sin registrar (incluye impagas y vencidas)`]
               : ['Asistencia', 'Pendiente', 'Todavía no disponible'],
           ],
-          series: chart(dailySeries(paid, from, to, (r) => r.fecha, (r) => r.total)),
-          seriesTitle: 'Reservas pagadas por día de actividad',
+          series: chart(dailySeries(paid, from, to, (r) => (byPay ? (r.pagoConfirmadoEnUtc ? clubDay(r.pagoConfirmadoEnUtc) : null) : r.fecha), (r) => r.total)),
+          seriesTitle: byPay ? 'Reservas cobradas por día de pago' : 'Reservas pagadas por día de actividad',
         };
       }
       if (cat === 'cartaq') {
@@ -510,14 +515,22 @@ export default function AdminReportesApi() {
 
         {cat === 'reservas' && (
           <div className={styles.toolbar}>
-            <span className={styles.muted}>Pago</span>
-            <ChipGroup label="Estado de pago">
+            <span className={styles.muted}>Fechas por</span>
+            <ChipGroup label="Las fechas filtran por">
+              {RES_DATE_BASES.map((b) => (
+                <Chip key={b.id} selected={(resv.fecha ?? 'Actividad') === b.id} onClick={() => setResv((f) => ({ ...f, fecha: b.id, ...(b.id === 'Pago' ? { estado: '' } : {}) }))}>
+                  {b.label}
+                </Chip>
+              ))}
+            </ChipGroup>
+            {resv.fecha !== 'Pago' && <span className={styles.muted}>Pago</span>}
+            {resv.fecha !== 'Pago' && <ChipGroup label="Estado de pago">
               {PAY_STATES.map((st) => (
                 <Chip key={st.id || 'todos'} selected={resv.estado === st.id} onClick={() => setResv((f) => ({ ...f, estado: st.id }))}>
                   {st.label}
                 </Chip>
               ))}
-            </ChipGroup>
+            </ChipGroup>}
             <span className={styles.muted}>Asistencia</span>
             <ChipGroup label="Asistencia">
               {ATTENDANCE.map((st) => (
@@ -591,7 +604,12 @@ export default function AdminReportesApi() {
               {cat === 'inventario' && <p className={styles.muted}>Existencias actuales (no depende de las fechas).</p>}
               {cat === 'reservas' && (
                 <p className={styles.muted}>
-                  Las fechas filtran el <strong>día de la actividad</strong>, no el de la compra. Pago y asistencia son independientes: «No asistió» conserva el cobro (no hay reembolso) y «Sin registrar» incluye reservas impagas, vencidas o cuyo turno pasó sin cerrar. Los indicadores cuentan reservas (no personas) de todo el filtro. El CSV incluye además quién registró la asistencia.
+                  {resv.fecha === 'Pago' ? (
+                    <>Las fechas filtran el <strong>día del cobro</strong> (solo reservas pagadas); los extras cobrados después en el club se cuentan aparte, por su propia fecha.</>
+                  ) : (
+                    <>Las fechas filtran el <strong>día de la actividad</strong>, no el de la compra.</>
+                  )}{' '}
+                  Pago y asistencia son independientes: «No asistió» conserva el cobro (no hay reembolso) y «Sin registrar» incluye reservas impagas, vencidas o cuyo turno pasó sin cerrar. Los indicadores cuentan reservas (no personas) de todo el filtro. El CSV incluye además quién registró la asistencia.
                 </p>
               )}
               {cat === 'eventos' && (

@@ -62,7 +62,7 @@ function BlogEditor() {
   const coverPreview = cover?.preview;
   useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
   // F43: categorías administrables (propuesto). Sin la ruta, las 4 fijas y «Nueva categoría» avisa que está pendiente.
-  const [categories, setCategories] = useState<{ supported: boolean; options: BlogCategoryOption[] }>({ supported: false, options: CATEGORY_OPTIONS.map((c) => ({ ...c, slug: c.value.toLowerCase() })) });
+  const [categories, setCategories] = useState<{ supported: boolean; options: BlogCategoryOption[]; all: BlogCategoryOption[] }>({ supported: false, options: CATEGORY_OPTIONS.map((c) => ({ ...c, slug: c.value.toLowerCase() })), all: CATEGORY_OPTIONS.map((c) => ({ ...c, slug: c.value.toLowerCase() })) });
   const [newCat, setNewCat] = useState<string | null>(null);
   const [catBusy, setCatBusy] = useState(false);
   const [catMsg, setCatMsg] = useState<string | null>(null);
@@ -73,12 +73,12 @@ function BlogEditor() {
   async function addCategory() {
     const name = (newCat ?? '').trim();
     if (!name) return setCatMsg('Escribe el nombre de la categoría.');
-    if (categories.options.some((c) => c.label.toLowerCase() === name.toLowerCase())) return setCatMsg('Ya existe una categoría con ese nombre.');
+    if (categories.all.some((c) => c.label.replace(/ \(inactiva\)$/, '').toLowerCase() === name.toLowerCase())) return setCatMsg('Ya existe una categoría con ese nombre.');
     setCatBusy(true);
     setCatMsg(null);
     try {
       const created = await createBlogCategory(name);
-      setCategories((c) => ({ supported: true, options: [...c.options, created] }));
+      setCategories((c) => ({ supported: true, options: [...c.options, created], all: [...c.all, created] }));
       setPost((p) => p && { ...p, category: created.value });
       setNewCat(null);
       toast.success(`Categoría «${created.label}» creada.`);
@@ -252,7 +252,7 @@ function BlogEditor() {
 
   const isPublic = post?.state === 'Publicado';
   const viewed = viewId ? (posts.find((p) => p.id === viewId) ?? null) : null;
-  const categoryOf = (p: PostDraft) => categories.options.find((c) => c.value === p.category)?.label ?? CATEGORY_OPTIONS.find((c) => c.value === p.category)?.label ?? 'Sin categoría';
+  const categoryOf = (p: PostDraft) => categories.all.find((c) => c.value === p.category)?.label ?? CATEGORY_OPTIONS.find((c) => c.value === p.category)?.label ?? 'Sin categoría';
   const cols: Column<PostDraft>[] = [
     {
       key: 'title',

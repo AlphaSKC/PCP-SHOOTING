@@ -14,7 +14,7 @@
  *   R08 (2 dic): reservas + `estadoAsistencia` (Pendiente|Utilizada|NoAsistio), filtro aparte del de pago y `asistencia` global. REPORTES-RESERVAS.md
  *   F31 (2 dic): GET /api/reportes/eventos ?estado&desdeUtc&hastaUtc (inicio del evento); cupo e importe null. REPORTES-EVENTOS.md
  */
-import { apiDownload, apiGet, type Page, type Query } from '@/lib/api';
+import { ApiError, apiDownload, apiGet, type Page, type Query } from '@/lib/api';
 
 type Report<T> = { datos: Page<T>; importeConfirmado: number | null };
 
@@ -78,12 +78,15 @@ export type ReservationRow = {
   llegadaConQr?: boolean;
 };
 export type AttendanceState = 'Pendiente' | 'Utilizada' | 'NoAsistio';
-export type ReservationFilters = { estado: '' | ReservationRow['estado']; estadoAsistencia: '' | AttendanceState };
+/** F42: `fecha` = base del rango (Actividad = día de la actividad; Pago = día del cobro, solo pagadas). */
+export type ReservationDateBase = 'Actividad' | 'Pago';
+export type ReservationFilters = { estado: '' | ReservationRow['estado']; estadoAsistencia: '' | AttendanceState; fecha?: ReservationDateBase };
 export type AttendanceTotals = { pendientes: number; utilizadas: number; noAsistio: number };
-type ReservationReport = Report<ReservationRow> & { asistencia?: AttendanceTotals };
+type ReservationReport = Report<ReservationRow> & { asistencia?: AttendanceTotals; importeExtrasClub?: number | null };
 
 const reservationQuery = (from: string, to: string, f: ReservationFilters): Query => ({
   ...utcRange(from, to),
+  ...(f.fecha === 'Pago' ? { fecha: 'Pago' } : {}),
   ...(f.estado ? { estado: f.estado } : {}),
   ...(f.estadoAsistencia ? { estadoAsistencia: f.estadoAsistencia } : {}),
 });
@@ -98,7 +101,14 @@ export async function reservationsReport(from: string, to: string, f: Reservatio
     rows.push(...r.datos.elementos);
     if (rows.length >= r.datos.total || r.datos.elementos.length === 0) break;
   }
-  return { rows, total: last?.datos.total ?? 0, confirmed: last?.importeConfirmado ?? null, attendance: last?.asistencia ?? null };
+  return {
+    rows,
+    total: last?.datos.total ?? 0,
+    confirmed: last?.importeConfirmado ?? null,
+    attendance: last?.asistencia ?? null,
+    /** F42 (solo fecha=Pago): extras cobrados en el club en el rango, aparte de `confirmed`. */
+    extrasClub: last?.importeExtrasClub ?? null,
+  };
 }
 
 /** F31: un evento por fila (informativo; sin cupo ni ingresos hasta OQ-04). */
@@ -318,27 +328,77 @@ export async function reservationIncomeBetween(from: string, to: string, aheadDa
 export const reservationIncomeOn = (day: string, aheadDays = 120) => reservationIncomeBetween(day, day, aheadDays);
 
 export type IncomePart = { amount: number; count: number } | null;
-export type IncomeSummary = { amount: number; count: number; store: IncomePart; reservations: IncomePart; food: IncomePart; cartaq: IncomePart };
+/** Desglose de ingresos de producción por fuente (`amount` null = esa fuente no respondió). */
+export type IncomeSource = { label: string; amount: number | null };
+export type IncomeSummary = {
+  /** Ingresos de producción (cobros reales). */
+  amount: number;
+  /** Cobros contados (solo con el cálculo provisional; la API F42 no da conteos). */
+  count: number | null;
+  sources: IncomeSource[];
+  /** F42: cobros de prueba (Clip Sandbox) y sin clasificar; nunca se suman a `amount`. */
+  sandbox: number;
+  unclassified: number;
+};
+
+type ApiIncome = {
+  importeConfirmado: number;
+  importeSandbox: number;
+  importeSinClasificar: number;
+  fuentes: { fuente: string; produccion: number; sandbox: number; sinClasificar: number }[];
+};
+const SOURCE_LABEL: Record<string, string> = {
+  Tienda: 'tienda',
+  Reservas: 'reservas',
+  ExtrasClub: 'extras en el club',
+  Eventos: 'eventos',
+  CARTAQ: 'CARTAQ',
+  Alimentos: 'alimentos',
+};
 
 /**
- * Ingresos cobrados entre `from` y `to` por fecha de cobro: tienda, reservas, alimentos y CARTAQ (solo Production).
- * Cada fuente es independiente: si una falla queda en null y las demás se suman. Error solo si fallan todas.
+ * F42 · GET /api/reportes/ingresos: ingresos por FECHA DE COBRO de todas las fuentes, separados por entorno.
+ * `from` null = desde el inicio (sin límite). Días del club → [desdeUtc, hastaUtc).
  */
-export async function incomeBetween(from: string, to: string): Promise<IncomeSummary> {
+async function incomeReport(from: string | null, to: string): Promise<IncomeSummary> {
+  const r = await apiGet<ApiIncome>('/api/reportes/ingresos', from ? utcRange(from, to) : { hastaUtc: utcRange(to, to).hastaUtc });
+  return {
+    amount: r.importeConfirmado,
+    count: null,
+    sources: r.fuentes.map((f) => ({ label: SOURCE_LABEL[f.fuente] ?? f.fuente, amount: f.produccion })),
+    sandbox: r.importeSandbox,
+    unclassified: r.importeSinClasificar,
+  };
+}
+
+/**
+ * Cálculo provisional (antes de F42): suma tienda, reservas, alimentos y CARTAQ (Production) con los reportes
+ * individuales. Cada fuente es independiente: si una falla queda en null. Error solo si fallan todas.
+ */
+async function incomeFromReports(from: string, to: string): Promise<IncomeSummary> {
   const [store, reservations, food, cartaq] = await Promise.all([
     paymentsReport(from, to).then((r) => ({ amount: r.confirmed ?? r.rows.reduce((s, p) => s + p.importe, 0), count: r.total }), () => null),
     reservationIncomeBetween(from, to).catch(() => null),
     foodOrdersReport(from, to, { base: 'Cobro', estado: '' }).then((r) => ({ amount: r.totals.importeConfirmado, count: new Set(r.rows.map((x) => x.ordenId)).size }), () => null),
     cartaqReport(from, to, { origen: '', entorno: 'Production' }).then((r) => ({ amount: r.production, count: r.total }), () => null),
   ]);
-  const parts = [store, reservations, food, cartaq];
-  if (parts.every((p) => p === null)) throw new Error('Sin datos de ingresos');
+  const parts: [string, IncomePart][] = [['reservas', reservations], ['tienda', store], ['alimentos', food], ['CARTAQ', cartaq]];
+  if (parts.every(([, p]) => p === null)) throw new Error('Sin datos de ingresos');
   return {
-    amount: parts.reduce((s, p) => s + (p?.amount ?? 0), 0),
-    count: parts.reduce((s, p) => s + (p?.count ?? 0), 0),
-    store,
-    reservations,
-    food,
-    cartaq,
+    amount: parts.reduce((s, [, p]) => s + (p?.amount ?? 0), 0),
+    count: parts.reduce((s, [, p]) => s + (p?.count ?? 0), 0),
+    sources: parts.map(([label, p]) => ({ label, amount: p?.amount ?? null })),
+    sandbox: 0,
+    unclassified: 0,
   };
+}
+
+/** Ingresos cobrados entre `from` (null = desde el inicio) y `to`. Usa F42; si la ruta no está publicada, el cálculo provisional. */
+export async function incomeBetween(from: string | null, to: string): Promise<IncomeSummary> {
+  try {
+    return await incomeReport(from, to);
+  } catch (e) {
+    if (e instanceof ApiError && e.missingRoute) return incomeFromReports(from ?? INCOME_SINCE, to);
+    throw e;
+  }
 }
