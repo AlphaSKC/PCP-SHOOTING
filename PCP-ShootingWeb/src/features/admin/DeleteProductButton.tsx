@@ -22,7 +22,7 @@ export async function deleteProductFlow(id: string, name: string, hideHint = 'oc
     await deleteProduct(id);
     return true;
   } catch (e) {
-    if (e instanceof ApiError && e.missingRoute) return 'Borrar productos todavía no está disponible en el servidor (pendiente de backend, F22). Mientras tanto, ' + hideHint + '.';
+    if (e instanceof ApiError && e.missingRoute) return 'Borrar productos todavía no está disponible. Mientras tanto, ' + hideHint + '.';
     // Ya lo borró otra persona: se recarga la lista.
     if (e instanceof ApiError && e.status === 404) return true;
     if (e instanceof ApiError && e.status === 409) {

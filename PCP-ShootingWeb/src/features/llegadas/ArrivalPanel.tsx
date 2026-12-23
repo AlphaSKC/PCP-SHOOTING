@@ -69,7 +69,7 @@ export function ArrivalPanel({ reservationId, qr, onChanged }: { reservationId: 
       <h3 className={shared.subTitle}>Llegada</h3>
       {state === 'pending' ? (
         <p className={shared.muted}>
-          <strong>Registro de llegada: pendiente.</strong> La API publicada todavía no tiene llegadas con QR (R06).
+          <strong>Registro de llegada: pendiente.</strong> El registro de llegadas todavía no está disponible.
         </p>
       ) : state === 'error' ? (
         <>

@@ -216,7 +216,7 @@ export function PackageExtrasSection({
       <h3 className={shared.subTitle}>Extras con costo</h3>
       <p className={shared.muted}>Lo que el cliente puede elegir al reservar y se suma a su total (p. ej. tipo de rifle o mira telescópica). No son consumibles: los consumibles se descuentan del inventario al llegar y no se cobran.</p>
       {state === 'pending' ? (
-        <FormAlert inline>Extras: pendiente. La API publicada todavía no tiene los extras por paquete (solicitud F36 a Kevin).</FormAlert>
+        <FormAlert inline>Los extras por paquete todavía no están disponibles.</FormAlert>
       ) : state === 'error' ? (
         <>
           <FormAlert inline>{error}</FormAlert>

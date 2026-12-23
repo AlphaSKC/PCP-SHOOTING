@@ -88,7 +88,7 @@ export default function AdminSociosPage() {
         ) : (
           <>
             {plan && !plan.enabled && (
-              <DemoNote>La contratación CARTAQ está apagada en el servidor (`Cartaq__Habilitada`): se pueden consultar vigencias y solicitudes, pero no crear nuevas ni cobrar.</DemoNote>
+              <DemoNote>La contratación CARTAQ está apagada: se pueden consultar vigencias y solicitudes, pero no crear nuevas ni cobrar.</DemoNote>
             )}
             <Section title="Buscar socio">
               <form

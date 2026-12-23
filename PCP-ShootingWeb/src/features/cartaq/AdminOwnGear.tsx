@@ -143,7 +143,7 @@ function ParticipantGear({ reservationId, person, locked, onChanged }: { reserva
         Línea {person.lane} · {person.name}
       </strong>
       {state === 'pending' ? (
-        <span className={styles.note}>Pendiente: la API publicada todavía no tiene el registro de equipo propio.</span>
+        <span className={styles.note}>El registro de equipo propio todavía no está disponible.</span>
       ) : state === 'loading' ? (
         <span className={styles.note}>Consultando…</span>
       ) : state === 'error' ? (

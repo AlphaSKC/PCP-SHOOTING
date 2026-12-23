@@ -85,7 +85,7 @@ function BlogEditor() {
     } catch (e) {
       setCatMsg(
         e instanceof ApiError && e.missingRoute
-          ? 'Pendiente: la API todavía no permite crear categorías (solicitud F43 a Kevin). Por ahora usa Guías, Técnica, Eventos o Club.'
+          ? 'Crear categorías todavía no está disponible. Por ahora usa Guías, Técnica, Eventos o Club.'
           : errorText(e, 'No pudimos crear la categoría.'),
       );
     } finally {

@@ -583,7 +583,7 @@ function TemplatesSection() {
       ) : (
         <>
           <p className={shared.muted}>
-            Textos que usa el equipo. Hoy la plantilla de «pedido listo» rellena el mensaje de WhatsApp en Pedidos. El envío automático de correos y WhatsApp aún no existe (R07): guardar no envía nada.
+            Textos que usa el equipo. Hoy la plantilla de «pedido listo» rellena el mensaje de WhatsApp en Pedidos. El envío automático de correos y WhatsApp aún no está activo: guardar no envía nada.
           </p>
           {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
           <TextField
@@ -706,7 +706,7 @@ function LoyaltyProgramSection() {
     <Section title="Tarjeta de fidelidad">
       {enabled === null ? (
         <p className={shared.muted}>
-          <strong>Tarjeta de fidelidad: pendiente.</strong> La API publicada todavía no tiene la tarjeta por paquetes (F32.3.4).
+          <strong>Tarjeta de fidelidad: pendiente.</strong> La tarjeta por paquetes todavía no está disponible.
         </p>
       ) : (
         <p className={shared.muted}>
@@ -760,7 +760,7 @@ function LoyaltyProgramSection() {
           <strong>
             Premios: {onOff(card?.rewards)} · Canje: {onOff(card?.redeem)}.
           </strong>{' '}
-          {isAdmin ? 'La configuración del premio todavía no está publicada en la API (F35): por ahora la cambia Kevin en el servidor.' : 'Solo un Administrador cambia el premio.'}
+          {isAdmin ? 'La configuración del premio todavía no está disponible en el panel.' : 'Solo un Administrador cambia el premio.'}
         </p>
       )}
       <p className={shared.muted}>Las tarjetas de cada cliente se ven en Clientes → ficha.</p>

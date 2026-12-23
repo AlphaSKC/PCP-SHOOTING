@@ -523,7 +523,7 @@ export default function AdminInventarioApi() {
                       />
                     )}
                     <p className={styles.muted}>
-                      Las ventas pagadas de la tienda descuentan solas. Los consumibles se descontarán al registrar llegadas (pendiente en backend).
+                      Las ventas pagadas de la tienda descuentan solas. Los consumibles se descuentan al registrar la llegada de la reserva.
                     </p>
                     </>
                   )}

@@ -383,7 +383,7 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
             ))}
           </>
         ) : (
-          <FormAlert inline>Pendiente de publicar en el servidor: Recepción todavía no puede buscar clientes (F18). Por ahora, la reserva de mostrador la hace un Administrador.</FormAlert>
+          <FormAlert inline>Recepción todavía no puede buscar clientes. Por ahora, la reserva de mostrador la hace un Administrador.</FormAlert>
         )}
       </div>
 
@@ -430,7 +430,7 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
         <div className={shared.subsection}>
           <h3 className={shared.subTitle}>3. Líneas ({lanes.length}/{people})</h3>
           {insideWindow && (
-            <p className={shared.muted}>Turno próximo: la API no publica qué líneas están libres para turnos a menos de 1 hora (F19). Elige las líneas; si alguna está ocupada, la API lo rechaza.</p>
+            <p className={shared.muted}>Turno próximo: para turnos que empiezan en menos de 1 hora no se muestra qué líneas están libres. Elige las líneas; si alguna está ocupada, el sistema te avisa.</p>
           )}
           <LineMap title="Elige las líneas" lines={lineList} selected={lanes.map((l) => l.numero)} onSelect={toggleLane} />
         </div>
@@ -617,7 +617,7 @@ export default function AdminReservasApi() {
     setScanError(null);
     try {
       const c = await readArrivalQr(qr);
-      if (!c) return setScanError('Lectura de QR: pendiente. La API publicada todavía no tiene llegadas con QR (R06).');
+      if (!c) return setScanError('La lectura de QR todavía no está disponible.');
       setScannedQr({ id: c.reservationId, qr });
       await open(c.reservationId);
     } catch (e) {

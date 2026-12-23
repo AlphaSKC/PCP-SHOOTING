@@ -79,7 +79,7 @@ export function ClientPackageLoyalty({ personId, userId, name, readOnly = false 
       <h3 className={shared.subTitle}>Tarjeta de fidelidad</h3>
       {state.kind === 'pending' ? (
         <p className={shared.muted}>
-          <strong>Pendiente.</strong> La API publicada todavía no tiene la tarjeta por paquetes (F32.3.4).
+          <strong>Pendiente.</strong> La tarjeta por paquetes todavía no está disponible.
         </p>
       ) : state.kind === 'loading' ? (
         <p className={shared.muted}>Cargando tarjeta…</p>
@@ -96,7 +96,7 @@ export function ClientPackageLoyalty({ personId, userId, name, readOnly = false 
           <PackageStampsView b={state.me} holder={name} rewards={state.rewards} pageSize={3} />
           {state.rewards === null ? (
             <p className={shared.muted}>
-              <strong>Premios: pendiente.</strong> La API publicada todavía no tiene premios ni canje (F32.3.5).
+              <strong>Premios: pendiente.</strong> Los premios y el canje todavía no están disponibles.
             </p>
           ) : (
             <RewardsPanel rewards={state.rewards} holder={{ name, kind: 'Adulto', birth: null }} staff readOnly={readOnly} redeemEnabled={state.me.redeemEnabled !== false} onChanged={reloadQuiet} />

@@ -157,7 +157,7 @@ function SignupForm({ o, onStale, onDone }: { o: EventOperation; onStale: () => 
 
   if (me.loading || minorsQ.loading) return <p className={styles.muted}>Cargando tus datos…</p>;
   if (me.data === undefined && !me.loading && !me.error) {
-    return <p className={styles.muted}>Inscripción: pendiente (la API todavía no tiene la matrícula de clientes).</p>;
+    return <p className={styles.muted}>La inscripción en línea todavía no está disponible.</p>;
   }
 
   return (

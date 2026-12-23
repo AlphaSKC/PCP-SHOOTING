@@ -224,8 +224,8 @@ export function AdminMarcasApi() {
   if (status === 'missing') {
     return (
       <EmptyState
-        title="Marcas: pendiente de API"
-        description="El backend aún no guarda las marcas (solicitud F17 en el roadmap). Mientras tanto la portada muestra la lista fija del sitio. En cuanto Kevin publique los endpoints, aquí podrás agregar, ordenar, ocultar y subir el logo de cada marca."
+        title="Marcas: todavía no disponibles"
+        description="Mientras tanto la portada muestra la lista fija del sitio. Aquí podrás agregar, ordenar, ocultar y subir el logo de cada marca."
       />
     );
   }

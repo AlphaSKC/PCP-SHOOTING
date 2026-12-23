@@ -21,7 +21,7 @@ import {
 } from '@/features/admin/clientesApi';
 import { STATE_VIEW } from '@/features/admin/reservasAdminApi';
 import { downloadCsv, waLink } from '@/features/admin/store';
-import { AdminBody, AdminDrawer, DemoNote, IconAction, RowActions } from '@/features/admin/ui';
+import { AdminBody, AdminDrawer, IconAction, RowActions } from '@/features/admin/ui';
 import { ClientPackageLoyalty } from '@/features/fidelidad/ClientPackageLoyalty';
 import { ATTENDANCE_BADGE } from '@/features/llegadas/api';
 import { formatNumber } from '@/features/clientes/api';
@@ -243,7 +243,6 @@ export default function AdminClientesApi() {
               <KpiCard label="Activos" value={String(clients.filter((c) => c.active).length)} hint="Pueden iniciar sesión" />
               <KpiCard label="Desactivados" value={String(clients.filter((c) => !c.active).length)} hint="Sin acceso" />
             </KpiGrid>
-            <DemoNote>Pendiente en la API: cartas responsivas y última visita (llegan con el registro de llegadas, R06). Una reserva pagada no significa que el cliente asistió.</DemoNote>
 
                             <>
                   <div className={styles.toolbar}>
@@ -313,12 +312,12 @@ export default function AdminClientesApi() {
                       ) : history && history.email === null ? (
                         <span className={styles.muted}>Sin correo vinculado</span>
                       ) : history ? (
-                        <span className={styles.muted}>Correo: pendiente de publicar en la API</span>
+                        <span className={styles.muted}>Correo: todavía no disponible</span>
                       ) : null}
                       {history && (
                         <span className={styles.muted}>
                           Última visita:{' '}
-                          {history.lastVisitUtc === undefined ? 'pendiente de publicar en la API (R06)' : history.lastVisitUtc === null ? 'sin visitas registradas' : clubWhen(history.lastVisitUtc)}
+                          {history.lastVisitUtc === undefined ? 'pendiente' : history.lastVisitUtc === null ? 'sin visitas registradas' : clubWhen(history.lastVisitUtc)}
                         </span>
                       )}
                     </p>

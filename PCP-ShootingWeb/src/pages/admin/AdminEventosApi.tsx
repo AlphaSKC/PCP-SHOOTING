@@ -49,7 +49,7 @@ const errorText = (e: unknown, fallback: string) =>
       : e.message
     : fallback;
 
-const MISSING_UPLOAD = 'Subir archivos de eventos aún no está en la API (pendiente, ya se le pidió a Kevin). Mientras tanto pega el enlace https de la imagen.';
+const MISSING_UPLOAD = 'Subir la imagen del evento todavía no está disponible. Mientras tanto pega el enlace https de la imagen.';
 
 const isPast = (d: EventDraft) => !!d.endUtc && new Date(d.endUtc).getTime() <= Date.now();
 
