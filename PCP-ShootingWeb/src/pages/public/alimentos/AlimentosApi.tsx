@@ -114,7 +114,8 @@ function OrderSummary({ order }: { order: ApiFoodOrder }) {
 
 /**
  * Carta con la API (GET /api/alimentos) y pedido en línea (A01, POST /api/ordenes-alimentos).
- * Se recoge en barra y se paga ahí con tarjeta o transferencia. Sin cuenta o con el módulo apagado: solo consulta.
+ * Pago solo con tarjeta (cliente, 28 dic). El cliente pidió cobro por adelantado: requiere F44 (Clip para órdenes de alimentos);
+ * mientras tanto se paga con tarjeta en la barra. Sin cuenta o con el módulo apagado: solo consulta.
  */
 export function AlimentosApiPage() {
   const { user, status: authStatus } = useAuth();
@@ -260,7 +261,7 @@ export function AlimentosApiPage() {
 
   const info =
     mode === 'on'
-      ? 'Arma tu pedido y recógelo en la barra con tu folio. Pagas al recogerlo, con tarjeta o transferencia. Precios en pesos mexicanos.'
+      ? 'Arma tu pedido y recógelo en la barra con tu folio. El pago es solo con tarjeta. Precios en pesos mexicanos.'
       : mode === 'guest'
         ? 'Para pedir en línea inicia sesión con tu cuenta. También puedes pedir directamente en la barra del club. Precios en pesos mexicanos.'
         : 'Por ahora los alimentos se piden y pagan en la barra del club. El pedido en línea llegará pronto. Precios en pesos mexicanos.';
@@ -308,7 +309,7 @@ export function AlimentosApiPage() {
             </div>
           </dl>
           {formError && <FormAlert>{formError}</FormAlert>}
-          <p className={styles.payNote}>Recoges en la barra con tu folio y pagas ahí con tarjeta o transferencia.</p>
+          <p className={styles.payNote}>Recoges en la barra con tu folio. Pago solo con tarjeta.</p>
           <Button size="lg" fullWidth loading={sending} onClick={() => void submit()} className={styles.desktopSubmit}>
             Enviar pedido · {formatMXN(total)}
           </Button>

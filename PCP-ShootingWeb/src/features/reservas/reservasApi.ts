@@ -283,6 +283,43 @@ export function participantProblem(p: Participant, activityDate: string, index: 
   return null;
 }
 
+/** Mensaje cuando una misma persona (número de cliente) aparece en dos líneas. */
+export const DUPLICATE_BENEFICIARY = 'Una misma persona no puede ocupar dos líneas. Para llevar varios paquetes, súbelos en «Paquetes» de su participante.';
+
+/** Números de cliente que ya usan los demás participantes (para no repetir a la misma persona en dos líneas). */
+export const numbersTakenByOthers = (list: Participant[], index: number) =>
+  list.filter((_, j) => j !== index).map((x) => x.beneficiary?.number).filter((n): n is string => Boolean(n));
+
+/** Índice del primer participante cuyo número de cliente ya está en otra línea (-1 = ninguno). */
+export function duplicateBeneficiaryIndex(list: Participant[]): number {
+  const seen = new Set<string>();
+  for (const [i, p] of list.entries()) {
+    const n = p.beneficiary?.number;
+    if (!n) continue;
+    if (seen.has(n)) return i;
+    seen.add(n);
+  }
+  return -1;
+}
+
+/** Lo mismo que `participantProblem`, pero por campo (para marcar cada campo en rojo con su mensaje). */
+export type ParticipantFieldErrors = Partial<Record<'name' | 'birth' | 'tutorName' | 'tutorBirth', string>>;
+export function participantFieldErrors(p: Participant, activityDate: string): ParticipantFieldErrors {
+  const out: ParticipantFieldErrors = {};
+  if (p.name.trim().length < 2) out.name = 'Escribe su nombre completo.';
+  if (!p.birth) out.birth = 'Escribe su fecha de nacimiento.';
+  else {
+    const age = ageOn(p.birth, activityDate);
+    if (age < MIN_AGE) out.birth = `La edad mínima es de ${MIN_AGE} años.`;
+    else if (age < ADULT_AGE) {
+      if (p.tutorName.trim().length < 2) out.tutorName = 'Escribe el nombre de su tutor.';
+      if (!p.tutorBirth) out.tutorBirth = 'Escribe la fecha de nacimiento de su tutor.';
+      else if (ageOn(p.tutorBirth, activityDate) < ADULT_AGE) out.tutorBirth = 'El tutor debe ser mayor de edad.';
+    }
+  }
+  return out;
+}
+
 const time = new Intl.DateTimeFormat('es-MX', { timeZone: CLUB_TZ, hour: '2-digit', minute: '2-digit', hour12: false });
 const utc = (s: string) => new Date(/Z$|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
 /** Hora del club de un instante UTC ("14:35"). */

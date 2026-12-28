@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import logoWhite from '@/assets/logo-pcp-blanco.png';
 import { sideMenu } from '@/app/navigation';
@@ -6,6 +6,7 @@ import { useClub } from '@/features/contenido/ContenidoProvider';
 import { IconChevronRight, IconClose, IconUser } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { initialsOf, isStaff, ROLE_LABEL } from '@/features/auth/types';
+import { LANG_LABEL, currentLang, onLangChange, setLang } from '@/features/idioma/translate';
 import styles from './SideMenu.module.css';
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
  * trae el foco atrapado, cierre con Escape y fondo inerte sin código extra.
  */
 export function SideMenu({ open, onClose }: Props) {
+  const [lang, setLangState] = useState(currentLang);
+  useEffect(() => onLangChange(setLangState), []);
   const club = useClub();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -106,6 +109,25 @@ export function SideMenu({ open, onClose }: Props) {
           <a href={club.whatsappHref} className={styles.secondary} target="_blank" rel="noreferrer">
             WhatsApp · {club.phone}
           </a>
+          {/* Idioma (también en el botón flotante; en celular algunas pantallas lo ocultan por su barra fija). */}
+          <div className={`${styles.langs} notranslate`} translate="no" role="group" aria-label="Idioma / Language">
+            {(['es', 'en'] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                lang={l}
+                className={styles.lang}
+                aria-pressed={lang === l}
+                onClick={() => {
+                  if (lang === l) return;
+                  onClose();
+                  void setLang(l);
+                }}
+              >
+                {LANG_LABEL[l]}
+              </button>
+            ))}
+          </div>
         </div>
       </nav>
     </dialog>

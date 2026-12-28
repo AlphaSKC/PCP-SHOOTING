@@ -19,6 +19,8 @@ export function BeneficiaryPicker({
   minors,
   tutor,
   otherLabel = 'Otra persona con número de cliente',
+  taken = [],
+  selfNote = true,
 }: {
   p: Participant;
   onChange: (patch: Partial<Participant>) => void;
@@ -29,6 +31,10 @@ export function BeneficiaryPicker({
   /** Datos del tutor para los menores (se copian a los campos de tutor). */
   tutor: { name: string; birth: string | null };
   otherLabel?: string;
+  /** Números de cliente que ya están en otras líneas de la reserva: esa persona no se ofrece otra vez (cliente, 28 dic). */
+  taken?: string[];
+  /** Mostrar «Tú ya estás en otra línea…» (la página lo muestra solo una vez). */
+  selfNote?: boolean;
 }) {
   const b = p.beneficiary ?? { mode: 'none' as const, number: null };
   const [query, setQuery] = useState(b.mode === 'other' ? (b.number ?? '') : '');
@@ -36,9 +42,11 @@ export function BeneficiaryPicker({
   const [lookupError, setLookupError] = useState('');
 
   const value = b.mode === 'minor' ? `minor:${b.personId}` : b.mode;
+  // Una persona = una línea: quien ya está en otra línea no aparece (salvo que sea la selección actual).
+  const free = (number: string, current: boolean) => current || !taken.includes(number);
   const options = [
-    ...(self ? [{ value: 'self', label: `Yo · ${self.name} (N.º ${formatNumber(self.number)})` }] : []),
-    ...minors.map((m) => ({ value: `minor:${m.id}`, label: `${m.name} · menor (N.º ${formatNumber(m.number)})` })),
+    ...(self && free(self.number, value === 'self') ? [{ value: 'self', label: `Yo · ${self.name} (N.º ${formatNumber(self.number)})` }] : []),
+    ...minors.filter((m) => free(m.number, value === `minor:${m.id}`)).map((m) => ({ value: `minor:${m.id}`, label: `${m.name} · menor (N.º ${formatNumber(m.number)})` })),
     { value: 'other', label: otherLabel },
     { value: 'none', label: 'Sin número de cliente (no acumula sellos)' },
   ];
@@ -76,6 +84,10 @@ export function BeneficiaryPicker({
         onChange({ beneficiary: { mode: 'other', number: null } });
         return setLookupError('No encontramos ese número (o es un menor de otra familia).');
       }
+      if (taken.includes(found.number)) {
+        onChange({ beneficiary: { mode: 'other', number: null } });
+        return setLookupError('Esa persona ya está en otra línea de esta reserva. Para llevar varios paquetes, súbelos en «Paquetes» de su línea.');
+      }
       onChange({ beneficiary: { mode: 'other', number: found.number, personId: found.id, label: found.name }, name: found.name });
     } catch (e) {
       setLookupError(e instanceof ApiError ? e.message : 'No pudimos buscar el número.');
@@ -93,6 +105,9 @@ export function BeneficiaryPicker({
           <QuantityStepper label="paquetes" value={qtyOf(p)} min={1} max={MAX_PACKAGES_PER_PERSON} onChange={(quantity) => onChange({ quantity })} />
         </div>
       </div>
+      {selfNote && self && value !== 'self' && taken.includes(self.number) && (
+        <p className={styles.note}>Tú ya estás en otra línea. Si quieres más paquetes para ti, súbelos en «Paquetes» de tu línea: una persona usa una sola línea.</p>
+      )}
       {b.mode === 'other' && (
         <div className={styles.lookup}>
           <TextField

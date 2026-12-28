@@ -88,29 +88,30 @@
   cursor: not-allowed;
 }
 
-/* Celular: días en carrusel horizontal y horas a 3 columnas (MReserva2). */
+/* Celular: días en cuadrícula de 4 (sin deslizar de lado; petición del cliente, 28 dic) y horas a 3 columnas. */
 @media (max-width: 767px) {
   .days {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: calc(var(--gutter) * -1);
-    padding: 0 var(--gutter) 2px;
-    scroll-padding-inline: var(--gutter);
-    scroll-snap-type: x proximity;
-  }
-
-  .days::-webkit-scrollbar {
-    display: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .day {
-    flex: none;
-    width: 74px;
-    scroll-snap-align: start;
+    min-height: 60px;
+    min-width: 0;
+  }
+
+  .date {
+    font-size: 16px;
+    white-space: nowrap;
   }
 
   .times {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Celulares muy angostos: 3 por fila para que la fecha no se corte. */
+@media (max-width: 359px) {
+  .days {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

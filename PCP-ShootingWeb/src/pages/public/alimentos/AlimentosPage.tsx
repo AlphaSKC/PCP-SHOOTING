@@ -278,7 +278,7 @@ function AlimentosPageDemo() {
               <p className={styles.payNote}>
                 {FOOD_PAYMENT_MODE === 'en_linea'
                   ? 'Pagas en Mercado Pago antes de que preparemos tu pedido.'
-                  : 'Pagas al recibir tu pedido en el club (efectivo o tarjeta).'}
+                  : 'Pago solo con tarjeta.'}
               </p>
               <Button size="lg" fullWidth loading={sending} onClick={submit} className={styles.desktopSubmit}>
                 {submitLabel}

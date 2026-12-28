@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { adminNav, adminTabBar } from '@/app/navigation';
 import { useAuth } from '@/app/auth';
@@ -7,12 +7,17 @@ import { AdminTopBar } from '@/components/layout/AdminTopBar';
 import { AdminMenu } from '@/components/layout/AdminMenu';
 import { TabBar, type TabBarItem } from '@/components/layout/TabBar';
 import { IconGrid } from '@/components/icons/icons';
+import { isTranslated } from '@/features/idioma/translate';
 import styles from './AdminLayout.module.css';
 
 export default function AdminLayout() {
   const { user, signOut } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  // El panel siempre en español: si se llegó desde el sitio traducido por Google, se recarga sin el traductor.
+  useEffect(() => {
+    if (isTranslated() || document.getElementById('pcp-google-translate')) window.location.reload();
+  }, []);
   const handleSignOut = () => {
     // RequireRole lleva al inicio al cerrar sesión (signedOut).
     void signOut();
@@ -31,7 +36,7 @@ export default function AdminLayout() {
   ];
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} notranslate`} translate="no">
       {/* El panel nunca se indexa (también está bloqueado en robots.txt). */}
       <meta name="robots" content="noindex, nofollow" />
       <a href="#contenido" className="skip-link">
