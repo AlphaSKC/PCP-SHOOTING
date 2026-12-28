@@ -1,5 +1,9 @@
 # R04.1 · Reservaciones web
 
+## K7 · Identificación de participantes
+
+Web y mostrador aceptan `numeroCliente` y/o `clientePersonaId` por participante. Enviar identidades de todos o mantener la asignación posterior por PUT. Una línea por persona y varias unidades mediante `cantidadPaquetes`. [Contrato, errores y ejemplo](BENEFICIARIOS-RESERVA.md).
+
 ## F40 · Aceptación del reglamento
 
 Tanto `POST /api/reservas` como `POST /api/reservas/mostrador` requieren `"aceptaReglamento": true` en la raíz del JSON. La omisión, null o false devuelven 400. La web lo envía tras marcar la casilla. En mostrador, el personal debe confirmar la aceptación del cliente antes de enviar el formulario. No preseleccionar la casilla ni enviar true automáticamente.

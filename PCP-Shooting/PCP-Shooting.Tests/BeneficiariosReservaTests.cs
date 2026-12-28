@@ -9,6 +9,59 @@ namespace PCP_Shooting.Tests;
 public sealed class BeneficiariosReservaTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnaPersonaPorLineaEnAltaYReasignacion(bool mostrador)
+    {
+        using var app = new DisponibilidadTestApp();
+        using var cliente = app.ClientePara("cliente");
+        using var personal = app.ClientePara("recepcion");
+        var titular = Persona(app, "824716953");
+        var invitado = Guid.NewGuid();
+        app.Modificar(db =>
+        {
+            db.PerfilesUsuario.Single(p => p.Id == PerfilesFactory.AdminId).Nombre = "Participante";
+            db.Add(new ClientePersona { Id = invitado, UsuarioId = PerfilesFactory.AdminId, NumeroCliente = "695184237", Activo = true });
+        });
+        var lineas = app.Leer(db => db.LineasTiro.OrderBy(l => l.Numero).Take(2).Select(l => l.Id).ToArray());
+        var idOperacion = Guid.NewGuid();
+        var apartadoId = Guid.NewGuid();
+        var paqueteId = app.PaqueteId;
+        const string fecha = "2026-11-20", hora = "13:00:00";
+        if (!mostrador)
+            (await cliente.PostAsJsonAsync("/api/apartados", new { idOperacion = apartadoId, paqueteId, fecha, hora, lineas })).EnsureSuccessStatusCode();
+
+        Task<HttpResponseMessage> CrearCon(Guid otro)
+        {
+            object[] participantes = [
+                new { lineaId = lineas[0], nombre = "Participante", nacimiento = "2000-01-01", numeroCliente = "824716953", cantidadPaquetes = 2 },
+                new { lineaId = lineas[1], nombre = "Participante", nacimiento = "2000-01-01", clientePersonaId = otro }
+            ];
+            return mostrador ? personal.PostAsJsonAsync("/api/reservas/mostrador", new
+                { idOperacion, aceptaReglamento = true, clienteId = PerfilesFactory.ClienteId, paqueteId, fecha, hora, participantes })
+                : cliente.PostAsJsonAsync("/api/reservas", new { idOperacion, aceptaReglamento = true, apartadoId, participantes });
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await CrearCon(titular)).StatusCode);
+        Assert.False(app.Leer(db => db.ReservasWeb.Any()));
+        (await CrearCon(invitado)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await CrearCon(titular)).StatusCode);
+        var version = app.Leer(db => db.ReservasWeb.Single().VersionBeneficiarios);
+        var ruta = mostrador ? "/api/reservas/administracion" : "/api/reservas";
+        foreach (var duplicado in new object[] { new { lineaId = lineas[1], numeroCliente = "824716953" },
+            new { lineaId = lineas[1], clientePersonaId = titular } })
+        {
+            var respuesta = await (mostrador ? personal : cliente).PutAsJsonAsync($"{ruta}/{idOperacion}/beneficiarios", new
+            {
+                idOperacion = Guid.NewGuid(), version,
+                asignaciones = new object[] { new { lineaId = lineas[0], numeroCliente = "824716953" }, duplicado }
+            });
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        }
+        Assert.Equal(version, app.Leer(db => db.ReservasWeb.Single().VersionBeneficiarios));
+        Assert.Equal(invitado, app.Leer(db => db.ParticipantesReserva.Single(p => p.LineaId == lineas[1]).ClientePersonaId));
+    }
+
+    [Theory]
     [InlineData(false, "2026-11-21", EntornoClip.Sandbox, 240)]
     [InlineData(true, "2026-11-21", EntornoClip.Sandbox, 240)]
     [InlineData(false, "2026-11-20", EntornoClip.Sandbox, 300)]

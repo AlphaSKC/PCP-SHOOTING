@@ -17,9 +17,11 @@ public sealed class ContratacionCartaqController(IContratacionCartaqService cart
     [HttpPost("/api/administracion/cartaq/clientes/{persona:guid}/regularizacion"),Authorize(Policy="Administrador")]
     public Task<PCP_Shooting.Persistence.Models.RegularizacionCartaq> Regularizar(Guid persona,RegularizarCartaq datos,[FromServices]OperacionCartaqService servicio,CancellationToken ct)=>servicio.RegularizarAsync(Actor,persona,datos,ct);
     [HttpGet("recargas"),AllowAnonymous]
-    public Task<ConfiguracionCartaqConsulta> Recargas([FromServices]OperacionCartaqService servicio,CancellationToken ct)=>servicio.ConfiguracionAsync(ct);
+    // Compatibilidad con el panel anterior sin publicar las tarifas históricas.
+    public ConfiguracionCartaqConsulta Recargas() => new(Guid.Empty, null, null, null);
+
     [HttpPut("/api/administracion/cartaq/recargas"),Authorize(Policy="Administrador")]
-    public Task<ConfiguracionCartaqConsulta> Configurar(GuardarConfiguracionCartaq datos,[FromServices]OperacionCartaqService servicio,CancellationToken ct)=>servicio.GuardarAsync(Actor,datos,ct);
+    public IActionResult Configurar() => Problem(statusCode: 410, title: "El plan CARTAQ ya no incluye recargas.");
     private Guid Actor => Guid.Parse(User.FindFirstValue("sub")!);
     [HttpGet("historial")]
     public Task<PaginaConsulta<FilaHistorialCartaq>> HistorialUnificado([FromQuery] FiltroHistorialCartaq filtro,

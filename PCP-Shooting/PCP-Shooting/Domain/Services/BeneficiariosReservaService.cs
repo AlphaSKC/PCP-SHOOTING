@@ -37,6 +37,8 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
         }, Json);
         if (datos.Asignaciones.Any(a => a.CantidadPaquetes.HasValue))
             contenidoHash += "|unidades:" + JsonSerializer.Serialize(datos.Asignaciones.OrderBy(a => a.LineaId).Select(a => new { a.LineaId, a.CantidadPaquetes }), Json);
+        if (datos.Asignaciones.Any(a => a.ClientePersonaId.HasValue))
+            contenidoHash += "|personas:" + JsonSerializer.Serialize(datos.Asignaciones.OrderBy(a => a.LineaId).Select(a => new { a.LineaId, a.ClientePersonaId }), Json);
         var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(contenidoHash)));
 
         async Task<BeneficiariosReservaConsulta> Operacion()
@@ -57,44 +59,7 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
                 409, "Los beneficiarios solo se pueden asignar antes de iniciar el pago de una reserva vigente.");
             Exigir(reserva.Participantes.Count == datos.Asignaciones.Count && reserva.Participantes.All(p => datos.Asignaciones.Any(a => a.LineaId == p.LineaId)),
                 400, "Asigna un beneficiario a cada participante de la reserva.");
-            var numeros = datos.Asignaciones.Select(a => a.NumeroCliente).Distinct().ToArray();
-            var personas = await db.Set<ClientePersona>().AsNoTracking().Include(p => p.Usuario).Include(p => p.Tutor)
-                .Where(p => numeros.Contains(p.NumeroCliente) && p.Activo &&
-                    (p.UsuarioId != null && p.Usuario!.Activo || p.TutorUsuarioId == reserva.UsuarioId && p.Tutor!.Activo)).ToListAsync(ct);
-            Exigir(personas.Count == numeros.Length, 404, "Algún beneficiario no está disponible para esta reserva.");
-            // Resolver y validar el lote completo antes de modificar participantes o versiones.
-            foreach (var participante in reserva.Participantes) {
-                var numero = datos.Asignaciones.Single(a => a.LineaId == participante.LineaId).NumeroCliente;
-                var persona = personas.Single(p => p.NumeroCliente == numero);
-                var nombre = persona.UsuarioId.HasValue ? persona.Usuario!.Nombre : persona.NombreMenor!;
-                var edad = reserva.Fecha.Year - participante.Nacimiento.Year - (participante.Nacimiento.AddYears(reserva.Fecha.Year - participante.Nacimiento.Year) > reserva.Fecha ? 1 : 0);
-                Exigir(string.Equals(nombre.Trim(), participante.Nombre.Trim(), StringComparison.OrdinalIgnoreCase)
-                    && (!persona.Nacimiento.HasValue || persona.Nacimiento.Value == participante.Nacimiento)
-                    && (persona.UsuarioId.HasValue ? edad >= 18 : edad < 18), 409,
-                    "La identidad del beneficiario no coincide con los datos del participante.");
-            }
-            var cantidades = reserva.Participantes.ToDictionary(p => p.LineaId,
-                p => datos.Asignaciones.Single(a => a.LineaId == p.LineaId).CantidadPaquetes ?? p.CantidadPaquetes);
-            var unidades = UnidadesReserva.Contar(cantidades.Values);
-            var cambiaUnidades = datos.Asignaciones.Any(a => a.CantidadPaquetes.HasValue);
-            var consumos = cambiaUnidades ? reserva.Consumibles.ToDictionary(c => c.Id, c => UnidadesReserva.Consumo(c.CantidadPorPersona, unidades)) : null;
-            var entorno = clip?.Value.Environment ?? EntornoClip.Sandbox;
-            var socios = reserva.PrecioSocioInformativo.HasValue
-                ? await VigenciasCartaq.BuscarAsync(db, personas.Select(p => p.Id).ToArray(), reserva.Fecha, entorno, ct)
-                : [];
-            foreach (var participante in reserva.Participantes) {
-                var numero = datos.Asignaciones.Single(a => a.LineaId == participante.LineaId).NumeroCliente;
-                var persona = personas.Single(p => p.NumeroCliente == numero);
-                participante.ClientePersonaId = persona.Id;
-                participante.NumeroCliente = numero;
-                Exigir(!participante.Extras.Any() || participante.CantidadPaquetes == cantidades[participante.LineaId],
-                    409, "Para cambiar unidades con extras vuelve a seleccionar el paquete.");
-                participante.CantidadPaquetes = cantidades[participante.LineaId];
-                participante.PrecioUnitarioCartaq = socios.Contains(persona.Id) ? reserva.PrecioSocioInformativo : null;
-            }
-            reserva.EntornoTarifaCartaq = socios.Count > 0 ? entorno : null;
-            reserva.Total = UnidadesReserva.ImporteCotizado(reserva);
-            if (consumos is not null) foreach (var consumo in reserva.Consumibles) consumo.CantidadTotal = consumos[consumo.Id];
+            await AplicarAsync(db, reserva, datos.Asignaciones, clip?.Value.Environment ?? EntornoClip.Sandbox, ct);
             // Tocar la reserva serializa el cambio con los servicios que abren su pago.
             reserva.VersionBeneficiarios = Guid.NewGuid();
             var resultado = Consulta(reserva);
@@ -118,6 +83,62 @@ public sealed class BeneficiariosReservaService(PcpShootingDbContext db, ITransa
 
     private async Task Autorizar(Guid actor, bool administracion, CancellationToken ct) => Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p => p.Id == actor && p.Activo
         && (!administracion || p.Rol == RolUsuario.Administrador || p.Rol == RolUsuario.Recepcion), ct), 403, "No tienes permiso para gestionar esta asignación.");
+    internal static async Task AplicarAsync(PcpShootingDbContext db, ReservaWeb reserva,
+        IReadOnlyList<AsignacionBeneficiarioReserva> asignaciones, EntornoClip entorno, CancellationToken ct)
+    {
+        const string duplicado = "Una persona solo puede ocupar una línea por reserva. Usa cantidadPaquetes para agregar paquetes.";
+        Exigir(asignaciones.All(a => a.ClientePersonaId != Guid.Empty &&
+            (a.NumeroCliente == null || a.NumeroCliente.Length == 9) &&
+            (a.ClientePersonaId.HasValue || a.NumeroCliente != null)), 400, "Identifica a cada participante por matrícula o UUID.");
+        var numeros = asignaciones.Where(a => a.NumeroCliente != null).Select(a => a.NumeroCliente!).ToArray();
+        var ids = asignaciones.Where(a => a.ClientePersonaId.HasValue).Select(a => a.ClientePersonaId!.Value).ToArray();
+        Exigir(numeros.Distinct().Count() == numeros.Length && ids.Distinct().Count() == ids.Length, 400, duplicado);
+        var personas = await db.Set<ClientePersona>().AsNoTracking().Include(p => p.Usuario).Include(p => p.Tutor)
+            .Where(p => (numeros.Contains(p.NumeroCliente) || ids.Contains(p.Id)) && p.Activo &&
+                (p.UsuarioId != null && p.Usuario!.Activo || p.TutorUsuarioId == reserva.UsuarioId && p.Tutor!.Activo)).ToListAsync(ct);
+        var porLinea = new Dictionary<Guid, ClientePersona>();
+        var usados = new HashSet<Guid>();
+        foreach (var a in asignaciones)
+        {
+            var persona = personas.SingleOrDefault(p => (!a.ClientePersonaId.HasValue || a.ClientePersonaId == p.Id)
+                && (a.NumeroCliente == null || a.NumeroCliente == p.NumeroCliente))
+                ?? throw new OperacionException(404, "Algún beneficiario no está disponible para esta reserva.");
+            Exigir(usados.Add(persona.Id), 400, duplicado);
+            porLinea.Add(a.LineaId, persona);
+        }
+        foreach (var participante in reserva.Participantes)
+        {
+            var persona = porLinea[participante.LineaId];
+            var nombre = persona.UsuarioId.HasValue ? persona.Usuario!.Nombre : persona.NombreMenor!;
+            var edad = reserva.Fecha.Year - participante.Nacimiento.Year - (participante.Nacimiento.AddYears(reserva.Fecha.Year - participante.Nacimiento.Year) > reserva.Fecha ? 1 : 0);
+            Exigir(string.Equals(nombre.Trim(), participante.Nombre.Trim(), StringComparison.OrdinalIgnoreCase)
+                && (!persona.Nacimiento.HasValue || persona.Nacimiento.Value == participante.Nacimiento)
+                && (persona.UsuarioId.HasValue ? edad >= 18 : edad < 18), 409,
+                "La identidad del beneficiario no coincide con los datos del participante.");
+        }
+        var cantidades = reserva.Participantes.ToDictionary(p => p.LineaId,
+            p => asignaciones.Single(a => a.LineaId == p.LineaId).CantidadPaquetes ?? p.CantidadPaquetes);
+        var unidades = UnidadesReserva.Contar(cantidades.Values);
+        var cambiaUnidades = asignaciones.Any(a => a.CantidadPaquetes.HasValue);
+        var consumos = cambiaUnidades ? reserva.Consumibles.ToDictionary(c => c.Id, c => UnidadesReserva.Consumo(c.CantidadPorPersona, unidades)) : null;
+
+        var socios = reserva.PrecioSocioInformativo.HasValue
+            ? await VigenciasCartaq.BuscarAsync(db, porLinea.Values.Select(p => p.Id).ToArray(), reserva.Fecha, entorno, ct)
+            : [];
+        foreach (var participante in reserva.Participantes) {
+            var persona = porLinea[participante.LineaId];
+            participante.ClientePersonaId = persona.Id;
+            participante.NumeroCliente = persona.NumeroCliente;
+            Exigir(!participante.Extras.Any() || participante.CantidadPaquetes == cantidades[participante.LineaId],
+                409, "Para cambiar unidades con extras vuelve a seleccionar el paquete.");
+            participante.CantidadPaquetes = cantidades[participante.LineaId];
+            participante.PrecioUnitarioCartaq = socios.Contains(persona.Id) ? reserva.PrecioSocioInformativo : null;
+        }
+        reserva.EntornoTarifaCartaq = socios.Count > 0 ? entorno : null;
+        reserva.Total = UnidadesReserva.ImporteCotizado(reserva);
+        if (consumos is not null) foreach (var consumo in reserva.Consumibles) consumo.CantidadTotal = consumos[consumo.Id];
+    }
+
     private static BeneficiariosReservaConsulta Consulta(ReservaWeb r) => new(r.Id, r.VersionBeneficiarios,
         r.Participantes.Count > 0 && r.Participantes.All(p => p.ClientePersonaId.HasValue),
         r.Participantes.OrderBy(p => p.LineaId).Select(p =>

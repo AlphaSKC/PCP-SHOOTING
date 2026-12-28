@@ -1,5 +1,17 @@
 # F32.3.2 · Beneficiarios de paquetes en reservas · 8 dic 2026
 
+## K7 · Una línea por persona
+
+En ambos POST (`/api/reservas` y `/api/reservas/mostrador`) enviar en cada participante `numeroCliente` (cadena de nueve dígitos sin cero inicial), `clientePersonaId` (UUID de persona) o ambos para la misma identidad. Ejemplo de participante adulto:
+
+```json
+{"lineaId":"11111111-1111-4111-8111-111111111111","nombre":"Ana Pérez","nacimiento":"1990-04-21","numeroCliente":"824716953","cantidadPaquetes":2}
+```
+
+Si se identifica a alguien, identificar al grupo completo. Al crear se validan las personas y se calcula la tarifa CARTAQ en la misma operación. Usar el total y la versión devueltos para el checkout. Se conserva el POST sin identificadores para el flujo anterior de asignación posterior. En ese caso solo se puede comprobar la identidad al hacer el PUT. Los homónimos con igual fecha de nacimiento pueden ser personas distintas.
+
+En PUT propio y administrativo, cada asignación requiere al menos uno de esos identificadores. Repetir persona en la reserva, incluso combinando UUID y matrícula, o enviar un lote incompleto devuelve 400. Usar `cantidadPaquetes` para varias unidades en una línea. Identificadores incompatibles o persona no disponible devuelven 404. Datos personales incompatibles o reutilizar la operación cambiando la identidad devuelven 409. El rechazo conserva la versión y las asignaciones anteriores. Sin migración ni cambios retroactivos.
+
 ## Alcance implementado
 
 Cada participante de una reserva puede vincularse a una **ClientePersona** mediante su matrícula permanente de nueve dígitos: comprador, otro adulto registrado o menor vinculado al tutor titular. El pagador sigue siendo `ReservaWeb.UsuarioId`; la matrícula elegida no cambia la cuenta que paga ni da acceso a esa cuenta.
@@ -35,7 +47,7 @@ En B01 el PUT vuelve a cotizar la reserva y devuelve una nueva `version` y el `t
 }
 ```
 
-La matrícula del ejemplo es ficticia; no se crean clientes ni matrículas de demostración en la BD. La selección debe cubrir exactamente las líneas de todos los participantes, una por línea, sin duplicar líneas. El máximo sigue siendo quince participantes por reserva.
+La matrícula del ejemplo es ficticia; no se crean clientes ni matrículas de demostración en la BD. La selección debe cubrir exactamente las líneas de todos los participantes, una por línea, sin duplicar líneas ni personas. El máximo sigue siendo quince participantes por reserva.
 
 Respuesta:
 
