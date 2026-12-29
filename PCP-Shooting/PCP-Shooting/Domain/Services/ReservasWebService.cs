@@ -16,7 +16,8 @@ public sealed class ReglamentoOpciones
 
 public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPersistence transacciones, TimeProvider reloj,
     IDisponibilidadService disponibilidad, IOperacionService operacion, ISupabaseUsuariosPersistence cuentas,
-    Microsoft.Extensions.Options.IOptions<ReglamentoOpciones>? reglamento = null) : IReservasWebService
+    Microsoft.Extensions.Options.IOptions<ReglamentoOpciones>? reglamento = null,
+    Microsoft.Extensions.Options.IOptions<ClipSandboxOptions>? clip = null) : IReservasWebService
 {
     // Mantener en sincronía con club.rulesHref del frontend. La reserva conserva su URL original.
     private readonly string UrlReglamento = (reglamento?.Value ?? new ReglamentoOpciones()).UrlReglamento;
@@ -99,6 +100,15 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
     }
 
     // Solo el servicio de premios invoca este camino dentro de su transacción de canje.
+    private Task AsignarAlCrear(ReservaWeb reserva, IReadOnlyList<ParticipanteReservaDatos> participantes, CancellationToken ct)
+    {
+        if (!participantes.Any(p => p.NumeroCliente != null || p.ClientePersonaId.HasValue))
+            return Task.CompletedTask;
+        var asignaciones = participantes.Select(p => new AsignacionBeneficiarioReserva
+            { LineaId = p.LineaId, NumeroCliente = p.NumeroCliente, ClientePersonaId = p.ClientePersonaId }).ToArray();
+        return BeneficiariosReservaService.AplicarAsync(db, reserva, asignaciones, clip?.Value.Environment ?? EntornoClip.Sandbox, ct);
+    }
+
     internal Task<ReservaWebConsulta> CrearCanjeAsync(Guid actor, CrearReservaMostrador datos, string hash, ClientePersona beneficiario, bool operativa, CancellationToken ct)
         => CrearMostradorInternoAsync(actor, datos, hash, ct, beneficiario, operativa);
 
@@ -183,6 +193,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
                 CantidadTotal = UnidadesReserva.Consumo(c.CantidadPorPersona, unidades) });
         if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime) throw new OperacionException(409, "El plazo de pago no es válido.");
         await ExtrasReservaService.Cotizar(db, reserva, datos.Participantes, ahora, ct);
+        await AsignarAlCrear(reserva, datos.Participantes, ct);
         if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime)
             throw new OperacionException(409, "El plazo venció al cotizar los extras.");
         db.ReservasWeb.Add(reserva);
@@ -247,6 +258,7 @@ public sealed class ReservasWebService(PcpShootingDbContext db, ITransaccionesPe
         // Revalidar el plazo después de cargar los datos, sin ampliarlo.
         if (apartado.VenceEnUtc <= reloj.GetUtcNow().UtcDateTime) throw new OperacionException(409, "El apartado venció durante la operación.");
         await ExtrasReservaService.Cotizar(db, reserva, datos.Participantes, ahora, ct);
+        await AsignarAlCrear(reserva, datos.Participantes, ct);
         if (reserva.VencePagoEnUtc <= reloj.GetUtcNow().UtcDateTime)
             throw new OperacionException(409, "El plazo venció al cotizar los extras.");
         db.ReservasWeb.Add(reserva);

@@ -13,6 +13,8 @@ public sealed class CrearReservaWeb
 }
 public sealed class ParticipanteReservaDatos
 {
+    [RegularExpression("^[1-9][0-9]{8}$")] public string? NumeroCliente { get; init; }
+    public Guid? ClientePersonaId { get; init; }
     [Required, MaxLength(100)] public SeleccionExtra[] Extras { get; init; } = [];
     [Range(1, int.MaxValue)] public int CantidadPaquetes { get; init; } = 1;
     public Guid LineaId { get; init; }

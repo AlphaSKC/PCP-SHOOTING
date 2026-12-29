@@ -10,7 +10,7 @@ Backend preparado para pruebas con Clip Sandbox. Pendiente publicar e integrar p
 - Beneficiario identificado mediante `ClientePersonaId`, con matrícula de nueve dígitos. Adulto: su cuenta; menor: cuenta de su tutor. Recepción/Administrador pueden preparar la contratación, pero el titular/tutor autenticado completa el pago.
 - Alta: periodo propuesto desde la fecha de aprobación de Clip, convertida a America/Cancun, hasta la misma fecha del siguiente año (fin exclusivo). Renovación anticipada: desde el fin exclusivo anterior, sin perder días pagados.
 - Importes calculados por servidor y confirmados por el cliente; idempotencia de contratación y de intento de pago. Un pendiente por beneficiario/entorno; reintento nuevo solo tras rechazo confirmado del anterior.
-- Recarga: se publica el porcentaje confirmado del 50%; no se calcula una tarifa ni se altera inventario, porque faltan base/unidad de cobro.
+- Recargas retiradas por decisión del cliente. Ver [K3](CARTAQ-V1.md).
 - Sin cobro recurrente, productos ficticios, movimientos de inventario ni sellos/recompensas por pagar CARTAQ.
 
 ## Rutas y permisos
@@ -83,7 +83,7 @@ Tablas independientes `ContratacionesCartaq` y `PagosCartaq`, FK opcional desde 
 
 ## Pendientes
 
-**Cliente / OQ-02:** dónde revisar documentos, si condicionan la activación y quién la aprueba; renovación una vez vencida; tarifa base y unidad de recarga; alcance/monto de invitados. Los costos, anualidad, titularidad y 50% ya están definidos: no volver a pedirlos.
+**Cliente / OQ-02:** dónde revisar documentos, si condicionan la activación y quién la aprueba; renovación una vez vencida; alcance/monto de invitados. Los costos, anualidad, y titularidad ya están definidos: no volver a pedirlos.
 
 **Desarrollo posterior:** implementar revisión/activación y beneficios efectivos tras esas respuestas; regularizar membresías del flujo anterior (ligadas a pagos de tienda, sin evidencia separada de inscripción). Ese caso bloquea nuevas contrataciones para evitar cobrar de nuevo una inscripción por inferencia. Resolver técnicamente pagos sin `approved_at` válido; no es otra pregunta comercial.
 

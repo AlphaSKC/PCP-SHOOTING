@@ -1,5 +1,10 @@
 # Ampliaciones para frontend
 
+## K7 y K3 · 28 dic
+
+- [K7](BENEFICIARIOS-RESERVA.md) — Usar una línea por persona, con `cantidadPaquetes` para más unidades. Para validar en el POST, enviar `numeroCliente` o `clientePersonaId` para todos. Si se omiten, se valida al asignar por PUT. Duplicados devuelven 400.
+- [K3](CARTAQ-V1.md) — Quitar Configuración → CARTAQ → Recargas, llamadas GET/PUT de recargas y mapeo de `porcentajePagoRecarga`. El plan ya omite el campo. PUT administrativo devuelve 410.
+
 ## F42 y F43 · Ingresos y blog
 
 - Inicio (Todo, Este mes y Hoy) puede reemplazar el cálculo provisional por [GET /api/reportes/ingresos](REPORTES.md) con los límites del periodo. Mostrar producción y separar Sandbox y sin clasificar. No volver a sumar los reportes individuales.
@@ -57,7 +62,7 @@ Backend implementado, pendiente publicación/integración por Thiago. [Contrato 
 
 ## CARTAQ V1 · revisión y activación · 15 dic 2026
 
-Kevin autorizó las reglas propuestas de primera versión. [Contrato vigente](CARTAQ-V1.md): crear contrato → revisión presencial por personal → usar nueva `version` en checkout → pago verificado → `Activada`. Se admite renovación vencida desde el nuevo pago; admin regulariza inscripción/vigencia anterior y configura tarifa/unidad opcional de recarga al 50%. Rutas nuevas de revisión, regularización, vigencia por beneficiario y configuración descritas en la guía. Sandbox/Production soportados sin cambiar variables reales. No presentar activación futura como vigencia actual ni membresía del menor como membresía del tutor. Pendientes publicación e integración por Thiago; sin frontend nuevo en este bloque.
+Kevin autorizó las reglas propuestas de primera versión. [Contrato vigente](CARTAQ-V1.md): crear contrato → revisión presencial por personal → usar nueva `version` en checkout → pago verificado → `Activada`. Se admite renovación vencida desde el nuevo pago; admin regulariza inscripción/vigencia anterior. Rutas nuevas de revisión, regularización, vigencia por beneficiario descritas en la guía. Sandbox/Production soportados sin cambiar variables reales. No presentar activación futura como vigencia actual ni membresía del menor como membresía del tutor. Pendientes publicación e integración por Thiago; sin frontend nuevo en este bloque.
 
 ## Solicitudes de Thiago · fidelidad y correo en reservas · 15 dic 2026
 

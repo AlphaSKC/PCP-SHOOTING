@@ -24,7 +24,7 @@ No volver a implementar estos bloques de cero. Las comprobaciones de publicació
 | Clip | Checkout, 3DS, consultas verificadas, webhook persistente y conciliación para reservas, tienda, CARTAQ y eventos. Mercado Pago se conserva como desarrollo anterior, pero **Clip es el proveedor elegido**. |
 | Fidelidad | Matrícula aleatoria de nueve dígitos, menores del tutor, sellos por paquetes pagados, premios y canje que crea reserva gratuita con línea/horario. [Sellos](SELLOS-PAQUETES.md), [premios](PREMIOS-PAQUETES.md). |
 | Alimentos | Carta, órdenes propias, estados de preparación/entrega, cobro local registrado por personal, apartados de stock, no recogidos con merma/reintegro, Barra y reportes. No confundir el false por defecto con el estado efectivo de Azure. |
-| CARTAQ V1 | Contratación, revisión presencial previa al pago, Clip, activación, renovación anticipada/vencida, regularización de inscripción anterior y tarifa opcional de recarga. |
+| CARTAQ V1 | Contratación, revisión presencial previa al pago, Clip, activación, renovación anticipada/vencida, regularización de inscripción anterior. |
 | Eventos V1 | Condiciones/cupo/grupo/edades configurables, apartado e inscripción pagada, QR de presencia y cancelación/reprogramación/traslado administrativos. |
 | Responsivas | Versiones, firma por adulto/tutor, revisión, privacidad, historial, descarga imprimible y control de llegada. **Texto oficial pendiente; demo no habilita admisión.** |
 | Contenido | Blog, galería, portadas/marcas, textos, avisos públicos y formulario/bandeja de contacto. Plantillas de WhatsApp y enlaces manuales; no envío automático. |
@@ -85,7 +85,7 @@ Esta guía necesita su propio commit/push para estar disponible desde casa. No s
 - Revisión presencial por personal **antes de iniciar el pago**. Pago verificado activa vigencia; antes de ello no dar beneficios.
 - Alta y renovación vencida desde el día local del pago; anticipada desde el vencimiento anterior. Fin exclusivo y año calendario.
 - Administrador regulariza si la inscripción anterior ya se cubrió, conservando la vigencia original y la auditoría; no fabricar pagos de tienda ni cobrar otra inscripción por suposición.
-- Recarga al 50% de la tarifa base/unidad que configure Administrador, inicialmente vacías. **Ese 50% es de recarga de aire, no descuento general de paquetes o anualidad.**
+- K3 (28 dic): retirado el beneficio de recarga. Se mantienen las tarifas de paquetes.
 - Invitados con paquetes ordinarios, sin extender beneficios ni aplicar los $250 ambiguos.
 - Sin recurrencia automática ni cobro de recargas en línea en V1. [Contrato completo](CARTAQ-V1.md).
 
@@ -141,7 +141,7 @@ Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip 
 
 1. **Responsiva oficial aprobada y conservación.** Se puede demostrar el mecanismo con demo; no admitir clientes reales mediante texto inventado.
 2. **Cuenta/operación real de pagos**, si siguen faltando habilitaciones o accesos. Verificar estado al retomar; no asumir que siguen pendientes ni que quedaron resueltos por tener claves Sandbox.
-3. **Datos comerciales definitivos y cambios a las reglas propuestas.** Precios CARTAQ ya recibidos: no volver a pedirlos. Tarifa de recarga y condiciones de cada evento son configurables, no bloquean construir el mecanismo.
+3. **Datos comerciales definitivos y cambios a las reglas propuestas.** Precios CARTAQ ya recibidos: no volver a pedirlos. Las condiciones de cada evento son configurables, no bloquean construir el mecanismo.
 4. **Servicios externos de mensajería**, solo si se incluye envío automático. Conservar alternativa manual para revisión inicial.
 
 ## 6. Alcance propuesto y lo que no debe colarse en V1
