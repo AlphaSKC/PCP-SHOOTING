@@ -1,3 +1,4 @@
+import { tr, useLang } from '@/features/idioma/useLang';
 import { IconCheck } from '@/components/icons/icons';
 import { cx } from '@/lib/format';
 import styles from './StepBar.module.css';
@@ -14,6 +15,7 @@ type Props = {
  * Escritorio/tableta: píldoras numeradas. Celular: barras + "Paso 2 de 4 · Fecha y línea".
  */
 export function StepBar({ steps, current, label = 'Pasos de la reserva' }: Props) {
+  const lang = useLang();
   return (
     <>
       <ol aria-label={label} className={styles.pills}>
@@ -35,11 +37,9 @@ export function StepBar({ steps, current, label = 'Pasos de la reserva' }: Props
             <span key={step} className={cx(styles.bar, i <= current && styles.barOn)} />
           ))}
         </div>
-        <p className={styles.caption}>
-          <strong>
-            Paso {current + 1} de {steps.length}
-          </strong>{' '}
-          · {steps[current]}
+        {/* Cambia con cada paso: lo pone el sitio en el idioma elegido (Google no vuelve a traducir textos que cambian). */}
+        <p className={`${styles.caption} notranslate`} translate="no">
+          <strong>{lang === 'en' ? `Step ${current + 1} of ${steps.length}` : `Paso ${current + 1} de ${steps.length}`}</strong> · {tr(steps[current] ?? '', lang)}
         </p>
       </div>
     </>

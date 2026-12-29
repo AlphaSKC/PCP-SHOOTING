@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { tr, useLang } from '@/features/idioma/useLang';
 import styles from './ScrollHint.module.css';
 
 /**
@@ -8,6 +9,7 @@ import styles from './ScrollHint.module.css';
  */
 export function ScrollHint({ target, label, active, onSeen }: { target: RefObject<HTMLElement | null>; label: string; active: boolean; onSeen?: () => void }) {
   const [below, setBelow] = useState(false);
+  const lang = useLang();
 
   useEffect(() => {
     const el = target.current;
@@ -33,8 +35,8 @@ export function ScrollHint({ target, label, active, onSeen }: { target: RefObjec
   };
 
   return (
-    <button type="button" className={styles.hint} onClick={go}>
-      {label}
+    <button type="button" className={`${styles.hint} notranslate`} translate="no" onClick={go}>
+      {tr(label, lang)}
       <svg className={styles.arrow} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 5v14M6 13l6 6 6-6" />
       </svg>
