@@ -28,7 +28,10 @@ export function LineMap({ lines, selected, onSelect, title = 'Línea de tiro' }:
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <h3 className={styles.title}>{title}</h3>
+        {/* El contador (0/1) cambia al elegir: va sin traducir por Google; la página lo da ya en el idioma elegido. */}
+        <h3 className={`${styles.title} notranslate`} translate="no">
+          {title}
+        </h3>
         <ul className={styles.legend} aria-label="Leyenda">
           <li>
             <span className={cx(styles.swatch, styles.swatchFree)} aria-hidden="true" />

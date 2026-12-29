@@ -11,6 +11,7 @@ import { getMyPerson, listMyMinors, saveMyBirth, type Person } from '@/features/
 import { DayPicker, TimePicker } from '@/features/reservas/components/SlotPickers';
 import { WizardActions } from '@/features/reservas/components/WizardActions';
 import { ScrollHint } from '@/features/reservas/components/ScrollHint';
+import { tr, useLang } from '@/features/idioma/useLang';
 import { peopleLabel, shortDay } from '@/features/reservas/format';
 import {
   ADULT_AGE,
@@ -293,6 +294,7 @@ function StepActivity({
   extras: PackageExtra[];
   planFor: (i: number) => ExtraPick[];
 }) {
+  const lang = useLang();
   const [error, setError] = useState<string | null>(null);
   const selected = packages.find((p) => p.id === d.packageId);
   // Personas y extras quedan debajo de la lista de paquetes: en celular se avisa con una flecha y, si no los vio,
@@ -369,7 +371,7 @@ function StepActivity({
         </div>
       )}
       <ScrollHint target={extrasRef} active={hasExtras && !seenOptions} label="Desliza para ver personas y extras" onSeen={() => setSeenOptions(true)} />
-      <WizardActions summary={summary} total={total} primary={<Button size="lg" onClick={next}>Continuar: fecha y líneas</Button>} />
+      <WizardActions summary={summary} total={total} primary={<Button size="lg" onClick={next} className="notranslate" translate="no">{tr('Continuar: fecha y líneas', lang)}</Button>} />
     </section>
   );
 }
@@ -388,6 +390,7 @@ function StepSchedule(props: {
   onHeld: (hold: ApiHold) => void;
 }) {
   const { d, update, summary, total, loggedIn, authLoading, onBack, onLogin, onHeld } = props;
+  const lang = useLang();
   const [error, setError] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -489,7 +492,11 @@ function StepSchedule(props: {
       {slot && (
         <div ref={linesRef} className={styles.group} aria-busy={days.loading}>
           <LineMap
-            title={`Elige ${d.people} ${d.people === 1 ? 'línea' : 'líneas'} (${chosen.length}/${d.people})`}
+            title={
+              lang === 'en'
+                ? `Choose ${d.people} ${d.people === 1 ? 'line' : 'lines'} (${chosen.length}/${d.people})`
+                : `Elige ${d.people} ${d.people === 1 ? 'línea' : 'líneas'} (${chosen.length}/${d.people})`
+            }
             lines={lineList}
             selected={chosen.map((l) => l.numero)}
             onSelect={toggleLane}
@@ -511,7 +518,9 @@ function StepSchedule(props: {
         onBack={onBack}
         primary={
           <Button size="lg" loading={holding} onClick={() => void next()}>
-            {loggedIn ? 'Apartar y continuar' : 'Iniciar sesión para apartar'}
+            <span className="notranslate" translate="no">
+              {tr(loggedIn ? 'Apartar y continuar' : 'Iniciar sesión para apartar', lang)}
+            </span>
           </Button>
         }
       />
@@ -552,6 +561,7 @@ function StepParticipants(props: {
 }) {
   const { d, update, summary, total, extras, onExpired, onBack, onReleased, onReserved } = props;
   const { user } = useAuth();
+  const lang = useLang();
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -870,7 +880,9 @@ function StepParticipants(props: {
           // La casilla del reglamento es obligatoria: el botón depende del estado de React (no de un atributo HTML que se
           // pueda quitar desde el inspector) y la API recibe la aceptación para validarla y guardarla (F40).
           <Button size="lg" loading={sending} disabled={expired || !!assignFailed || !accepted} aria-describedby={accepted ? undefined : 'reglamento-requerido'} onClick={() => void submit()}>
-            Continuar: pago
+            <span className="notranslate" translate="no">
+              {tr('Continuar: pago', lang)}
+            </span>
           </Button>
         }
       />
