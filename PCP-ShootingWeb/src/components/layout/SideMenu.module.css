@@ -153,18 +153,61 @@
 }
 
 .group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  border-bottom: 1px solid var(--color-dark-border);
 }
 
+.group:last-child {
+  border-bottom: 0;
+}
+
+/* Encabezado del acordeón (secciones): toca para abrir o cerrar. */
 .heading {
-  padding: 14px 12px 6px;
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-lg);
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  list-style: none;
+  cursor: pointer;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--color-muted-dark);
+}
+
+.heading::-webkit-details-marker {
+  display: none;
+}
+
+.heading:hover,
+.group[open] > .heading {
+  color: var(--color-white);
+}
+
+.heading:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.groupChevron {
+  flex: none;
+  color: var(--color-dark-icon);
+  transform: rotate(90deg);
+  transition: transform var(--duration) ease;
+}
+
+.group[open] .groupChevron {
+  transform: rotate(-90deg);
+  color: var(--color-accent);
+}
+
+.groupItems {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
 }
 
 .link {
@@ -210,9 +253,38 @@
 }
 
 .primary {
+  flex: 1;
   min-height: var(--control-xl);
   background: var(--color-primary);
   font-size: 15px;
+}
+
+.ctaRow {
+  display: flex;
+  gap: 10px;
+}
+
+/* WhatsApp con su color de marca (excepción a los tokens, como en el panel). */
+.whatsapp {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-xl);
+  min-height: var(--control-xl);
+  border-radius: var(--radius-lg);
+  background: #25d366;
+  color: #ffffff;
+}
+
+.whatsapp:hover {
+  color: #ffffff;
+  filter: brightness(1.08);
+}
+
+.whatsapp:focus-visible {
+  outline: 2px solid var(--color-white);
+  outline-offset: 2px;
 }
 
 .secondary {
