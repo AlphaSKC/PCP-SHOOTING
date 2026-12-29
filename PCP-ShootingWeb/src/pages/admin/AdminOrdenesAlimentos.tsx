@@ -53,7 +53,7 @@ import { ApiError } from '@/lib/api';
 import styles from './AdminShared.module.css';
 import { confirmDialog } from '@/lib/confirm';
 
-type View = 'pendientes' | 'entregados' | 'no_recogidos' | 'faltantes';
+type View = 'cobro' | 'pendientes' | 'entregados' | 'no_recogidos' | 'faltantes' | 'vencidas';
 const REFRESH_MS = 20 * 1000;
 
 const errorText = (e: unknown, fallback: string) =>
@@ -62,6 +62,9 @@ const errorText = (e: unknown, fallback: string) =>
 /** Qué toca hacer con la orden (para la columna «Siguiente paso»). */
 function nextStep(o: ApiFoodOrder): string {
   if (o.status === 'no_recogido' || o.status === 'cerrada_faltante') return 'Cerrada';
+  // F44: se cobra antes de preparar (web con Clip; mostrador con la terminal).
+  if (o.status === 'pendiente_pago') return o.counter ? 'Cobrar con terminal' : 'Esperando pago en línea';
+  if (o.status === 'vencida') return 'Vencida (sin pago)';
   if (o.hasOpenShortages) return 'Resolver faltante';
   if (o.status === 'recibido') return 'Preparar';
   if (o.status === 'en_preparacion') return 'Marcar listo';
@@ -347,14 +350,18 @@ function CounterOrder({ products, enabled, onDone, onCancel }: { products: FoodP
 }
 
 /**
- * Panel → Alimentos → Pedidos (A01, docs/ORDENES-ALIMENTOS.md): bandeja de órdenes web y de mostrador.
- * Recibido → En preparación → Listo → cobro (solo tarjeta por decisión del cliente, 28 dic; registro manual) → Entregado (descuenta inventario).
+ * Panel → Alimentos → Pedidos (A01 + F44, docs/ORDENES-ALIMENTOS.md): bandeja de órdenes web y de mostrador.
+ * F44 (28 dic): Pendiente de pago → (cobro con tarjeta: web con Clip, mostrador con la terminal) → Recibido → En preparación
+ * → Listo → Entregado (descuenta inventario). Si no se paga a tiempo → Vencida. Cola «Por cobrar» separada de la de cocina;
+ * Barra no ve las pendientes de pago. Órdenes anteriores sin plazo: se cobran en Listo, como antes.
  */
 export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
   // Barra (A04): prepara, entrega y cierra no recogidos; no cobra ni crea órdenes de mostrador.
   const { user } = useAuth();
   const charge = canCharge(user?.role);
   const [view, setView] = useState<View>('pendientes');
+  /** F44: órdenes esperando pago (para el indicador «Por cobrar»). */
+  const [toCollect, setToCollect] = useState(0);
   const [closing, setClosing] = useState(false);
   // B06: formulario abierto (reportar faltante o cerrar por faltante) y motivo de la reposición.
   const [shortageMode, setShortageMode] = useState<'report' | 'close' | null>(null);
@@ -381,11 +388,16 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
 
   const load = useCallback(async () => {
     try {
+      // F44: la cola de cobro (pendientes de pago) va aparte de la de cocina; se atienden las más antiguas primero.
+      const oldestFirst = (l: ApiFoodOrder[]) => [...l].sort((a, b) => a.createdUtc.localeCompare(b.createdUtc));
       const list =
         view === 'pendientes'
-          ? await listPendingFoodOrders()
-          : (await listFoodOrders(view === 'entregados' ? 'entregado' : view === 'faltantes' ? 'cerrada_faltante' : 'no_recogido')).items;
+          ? await listPendingFoodOrders(false)
+          : view === 'cobro'
+            ? oldestFirst((await listFoodOrders('pendiente_pago')).items)
+            : (await listFoodOrders(view === 'entregados' ? 'entregado' : view === 'faltantes' ? 'cerrada_faltante' : view === 'vencidas' ? 'vencida' : 'no_recogido')).items;
       setOrders(list);
+      if (charge) void listFoodOrders('pendiente_pago').then((r) => setToCollect(r.total), () => undefined);
       setStatus('ready');
       return list;
     } catch (e) {
@@ -393,7 +405,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
       setStatus('error');
       return null;
     }
-  }, [view]);
+  }, [view, charge]);
 
   useEffect(() => {
     setStatus('loading');
@@ -401,7 +413,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
   }, [load]);
   // La bandeja se actualiza sola (llegan pedidos web).
   useEffect(() => {
-    if (view !== 'pendientes') return;
+    if (view !== 'pendientes' && view !== 'cobro') return;
     const t = window.setInterval(() => void load(), REFRESH_MS);
     return () => window.clearInterval(t);
   }, [view, load]);
@@ -424,6 +436,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
     () => ({
       recibido: orders.filter((o) => o.status === 'recibido').length,
       prep: orders.filter((o) => o.status === 'en_preparacion').length,
+      // Órdenes anteriores (sin plazo) que se cobran en Listo.
       cobrar: orders.filter((o) => o.status === 'listo' && !o.paid).length,
       entregar: orders.filter((o) => o.status === 'listo' && o.paid).length,
     }),
@@ -444,6 +457,11 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
       if (!isOpenOrder(updated) && view === 'pendientes') {
         setOrders((list) => list.filter((x) => x.id !== updated.id));
         setSelectedId(null);
+      }
+      // F44: cobrada en la cola de cobro → pasa a cocina (se abre ahí para empezar a prepararla).
+      if (view === 'cobro' && updated.status !== 'pendiente_pago') {
+        setView('pendientes');
+        setSelectedId(updated.id);
       }
       if (action === 'cobro') setReference('');
       if (charge) void listFoodProducts().then(setProducts, () => undefined);
@@ -473,6 +491,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
         <span className={styles.stack}>
           <strong>{o.folio}</strong>
           <span>{o.pickupName}{o.counter ? ' · mostrador' : ' · web'}</span>
+          {o.status === 'pendiente_pago' && o.paymentDueUtc && <span>Vence {when(o.paymentDueUtc)}</span>}
         </span>
       ),
     },
@@ -485,7 +504,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
         <span className={styles.stack}>
           <StatusBadge status={o.status} />
           {o.hasOpenShortages && <StatusBadge tone="warning">Faltante</StatusBadge>}
-          {o.status !== 'entregado' && o.status !== 'cerrada_faltante' && (o.paid ? <StatusBadge tone="info">Pagado</StatusBadge> : <StatusBadge tone="danger">Sin pagar</StatusBadge>)}
+          {o.status !== 'entregado' && o.status !== 'cerrada_faltante' && o.status !== 'pendiente_pago' && o.status !== 'vencida' && (o.paid ? <StatusBadge tone="info">Pagado</StatusBadge> : <StatusBadge tone="danger">Sin pagar</StatusBadge>)}
         </span>
       ),
     },
@@ -499,7 +518,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
       <title>Alimentos · Panel PCP</title>
       <AdminPageHeader
         title="Alimentos y bebidas"
-        subtitle="Pedidos de la carta: preparar, cobrar y entregar"
+        subtitle="Pedidos de la carta: cobrar, preparar y entregar"
         actions={
           <>
             <ButtonLink to="/alimentos" variant="secondary" target="_blank">Ver carta</ButtonLink>
@@ -519,19 +538,29 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
           </DemoNote>
         )}
         <KpiGrid>
+          {charge ? (
+            <KpiCard label="Por cobrar" value={String(toCollect)} hint="Esperando pago con tarjeta" highlight={toCollect > 0} />
+          ) : (
+            <KpiCard label="Listos por cobrar" value={String(kpis.cobrar)} />
+          )}
           <KpiCard label="Recibidos" value={String(kpis.recibido)} highlight={kpis.recibido > 0} />
           <KpiCard label="En preparación" value={String(kpis.prep)} />
-          <KpiCard label="Listos por cobrar" value={String(kpis.cobrar)} />
           <KpiCard label="Listos por entregar" value={String(kpis.entregar)} />
         </KpiGrid>
         <Split
           main={
             <div className={styles.subsection}>
               <ChipGroup label="Ver">
-                <Chip selected={view === 'pendientes'} onClick={() => setView('pendientes')}>Por atender</Chip>
+                {charge && (
+                  <Chip selected={view === 'cobro'} onClick={() => setView('cobro')}>
+                    Por cobrar{toCollect ? ` (${toCollect})` : ''}
+                  </Chip>
+                )}
+                <Chip selected={view === 'pendientes'} onClick={() => setView('pendientes')}>En cocina</Chip>
                 <Chip selected={view === 'entregados'} onClick={() => setView('entregados')}>Entregados</Chip>
                 <Chip selected={view === 'no_recogidos'} onClick={() => setView('no_recogidos')}>No recogidos</Chip>
                 <Chip selected={view === 'faltantes'} onClick={() => setView('faltantes')}>Cerradas por faltante</Chip>
+                {charge && <Chip selected={view === 'vencidas'} onClick={() => setView('vencidas')}>Vencidas</Chip>}
               </ChipGroup>
               {status === 'error' ? (
                 <EmptyState title="No pudimos cargar los pedidos" description={loadError} action={<Button onClick={() => void load()}>Reintentar</Button>} />
@@ -545,7 +574,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                   rowKey={(o) => o.id}
                   onRowClick={open}
                   selectedKey={selectedId}
-                  empty={view === 'pendientes' ? 'No hay pedidos por atender. Se actualiza solo cada 20 segundos.' : view === 'entregados' ? 'Aún no hay pedidos entregados.' : view === 'faltantes' ? 'No hay pedidos cerrados por faltante.' : 'No hay pedidos cerrados como no recogidos.'}
+                  empty={view === 'cobro' ? 'No hay pedidos esperando pago. Se actualiza solo cada 20 segundos.' : view === 'vencidas' ? 'No hay pedidos vencidos.' : view === 'pendientes' ? 'No hay pedidos en cocina. Se actualiza solo cada 20 segundos.' : view === 'entregados' ? 'Aún no hay pedidos entregados.' : view === 'faltantes' ? 'No hay pedidos cerrados por faltante.' : 'No hay pedidos cerrados como no recogidos.'}
                 />
               )}
             </div>
@@ -558,7 +587,8 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                 onCancel={() => setCreating(false)}
                 onDone={(o) => {
                   setCreating(false);
-                  setView('pendientes');
+                  // F44: la orden de mostrador nace esperando el cobro con la terminal.
+                  setView(o.status === 'pendiente_pago' ? 'cobro' : 'pendientes');
                   setOrders((list) => [...list.filter((x) => x.id !== o.id), o]);
                   setSelectedId(o.id);
                   void load();
@@ -566,7 +596,9 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
               />
             ) : selected ? (
               <Panel title={`Orden ${selected.folio}`} id="editor" actions={<StatusBadge status={selected.status} />}>
-                {selected.status === 'no_recogido' || selected.status === 'cerrada_faltante' ? null : <StatusTracker status={selected.status} />}
+                {selected.status === 'no_recogido' || selected.status === 'cerrada_faltante' || selected.status === 'pendiente_pago' || selected.status === 'vencida' ? null : (
+                  <StatusTracker status={selected.status} />
+                )}
                 <p className={styles.muted}>
                   {selected.pickupName} · {selected.counter ? 'mostrador' : 'web'} · recibida {when(selected.createdUtc)}
                 </p>
@@ -675,12 +707,31 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                     Marcar como listo
                   </Button>
                 )}
-                {selected.status === 'listo' && !selected.paid && !charge && !selected.hasOpenShortages && (
+                {selected.status === 'listo' && !selected.paid && !selected.paymentDueUtc && !charge && !selected.hasOpenShortages && (
                   <FormAlert inline>Falta registrar el cobro: lo hace Recepción o Administración. Después podrás entregarla.</FormAlert>
                 )}
-                {selected.status === 'listo' && !selected.paid && charge && !closing && !shortageMode && !selected.hasOpenShortages && (
+                {/* F44: pendiente de pago. Web = la paga el cliente con Clip (no se cobra a mano); mostrador = terminal antes de preparar. */}
+                {selected.status === 'pendiente_pago' && !selected.counter && (
+                  <FormAlert inline>
+                    Esperando que el cliente pague en línea con tarjeta{selected.paymentDueUtc ? ` (vence ${when(selected.paymentDueUtc)})` : ''}. Pasa sola a «Recibido» al
+                    confirmarse el pago; una orden web no se cobra en mostrador.
+                  </FormAlert>
+                )}
+                {selected.status === 'pendiente_pago' && selected.counter && !charge && (
+                  <FormAlert inline>Falta cobrarla con la terminal: lo hace Recepción o Administración antes de prepararla.</FormAlert>
+                )}
+                {selected.status === 'vencida' && (
+                  <p className={styles.muted}>
+                    Venció sin pago{selected.paymentDueUtc ? ` (plazo: ${when(selected.paymentDueUtc)})` : ''}. Se liberó lo apartado y no hay cobro.
+                  </p>
+                )}
+                {((selected.status === 'pendiente_pago' && selected.counter) || (selected.status === 'listo' && !selected.paid && !selected.paymentDueUtc)) &&
+                  charge && !closing && !shortageMode && !selected.hasOpenShortages && (
                   <div className={styles.subsection}>
-                    <h3 className={styles.subTitle}>Registrar cobro</h3>
+                    <h3 className={styles.subTitle}>{selected.status === 'pendiente_pago' ? 'Cobrar antes de preparar' : 'Registrar cobro'}</h3>
+                    {selected.status === 'pendiente_pago' && selected.paymentDueUtc && (
+                      <p className={styles.muted}>Cóbrala con la terminal antes de {when(selected.paymentDueUtc)}; si no, la orden vence y se libera.</p>
+                    )}
                     <TextField
                       label="Folio de la terminal (pago con tarjeta)"
                       hint="Obligatoria. No escribas números de tarjeta ni datos bancarios completos."
@@ -696,7 +747,7 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                       disabled={off || !reference.trim()}
                       onClick={() => void act(selected, `cobro-${method}-${reference.trim()}`, (op) => chargeFoodOrder(selected, op, method, reference))}
                     >
-                      Registrar cobro de {money(selected.total)}
+                      {selected.status === 'pendiente_pago' ? `Registrar cobro de ${money(selected.total)} y enviar a cocina` : `Registrar cobro de ${money(selected.total)}`}
                     </Button>
                   </div>
                 )}

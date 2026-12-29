@@ -202,7 +202,8 @@ export type FoodOrderRow = {
   sku: string;
   nombreProducto: string;
   creadaEnUtc: string;
-  estado: 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido' | 'CerradaPorFaltante';
+  /** F44: PendientePago y Vencida (órdenes nuevas con pago por adelantado). */
+  estado: 'PendientePago' | 'Vencida' | 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido' | 'CerradaPorFaltante';
   pagada: boolean;
   metodoCobro: 'Tarjeta' | 'Transferencia' | null;
   pagoConfirmadoEnUtc: string | null;

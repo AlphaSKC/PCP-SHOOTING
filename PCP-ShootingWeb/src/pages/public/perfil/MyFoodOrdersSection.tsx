@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Pagination, StatusBadge } from '@/components/ui';
 import { usePaged } from '@/lib/usePaged';
-import { listMyFoodOrders } from '@/features/alimentos/ordenesApi';
+import { foodPayPath, listMyFoodOrders } from '@/features/alimentos/ordenesApi';
 import { useAsync } from '@/features/reservas/useAsync';
 import { DATA_SOURCE } from '@/lib/api';
 import { formatMXN } from '@/lib/format';
@@ -40,10 +40,18 @@ export function MyFoodOrdersSection() {
                 <span className={styles.muted}>
                   {when(o.createdUtc)} · {o.lines.map((l) => `${l.name} × ${l.quantity}`).join(', ')} · {formatMXN(o.total)}
                   {o.status === 'no_recogido' ? ' · Se cerró porque no se recogió' : ''}
+                  {o.status === 'vencida' ? ' · Venció sin pago (no se cobró)' : ''}
                   {o.status === 'cerrada_faltante' ? ' · Se cerró sin cobro porque faltó producto' : o.hasOpenShortages ? ' · Falta un producto: pregunta en la barra' : ''}
                 </span>
               </span>
-              <StatusBadge status={o.status} />
+              {o.status === 'pendiente_pago' ? (
+                // F44: documento completo (la seguridad de Clip se aplica al cargar la página de pago).
+                <a href={foodPayPath(o.id)} className={styles.cardLink}>
+                  Pagar ahora
+                </a>
+              ) : (
+                <StatusBadge status={o.status} />
+              )}
             </li>
           ))}
         </ul>

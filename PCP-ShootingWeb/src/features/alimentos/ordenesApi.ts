@@ -1,5 +1,10 @@
 /*
- * Órdenes de alimentos (A01) · API real. Contrato: docs/ORDENES-ALIMENTOS.md
+ * Órdenes de alimentos (A01 + F44) · API real. Contrato: docs/ORDENES-ALIMENTOS.md
+ * F44 (28 dic, pago por adelantado): las órdenes nuevas nacen `PendientePago` con plazo (`vencePagoEnUtc`, 10 min
+ * configurables). Web: se pagan con Clip (`POST/GET /api/ordenes-alimentos/{id}/checkout/clip`, `versionOrden` +
+ * `importeEsperado`). Mostrador: Recepción/Administración registra la terminal (`/cobro`, solo Tarjeta) ANTES de preparar.
+ * Solo el pago confirmado pasa a `Recibido`; si no se paga a tiempo → `Vencida` (terminal, libera inventario).
+ * Órdenes anteriores sin plazo conservan el cobro en `Listo`.
  *   Cliente (perfil activo):
  *     POST /api/ordenes-alimentos              { idOperacion, partidas[{ productoId, cantidad }], notas }
  *     GET  /api/ordenes-alimentos[/{id}]       propias (incluye las creadas en mostrador para el cliente)
@@ -10,7 +15,7 @@
  *     POST …/{id}/cobro    { idOperacion, version, metodo: Tarjeta|Transferencia, referencia, importe = total }
  *     POST …/{id}/entrega  { idOperacion, version }  (requiere Listo + cobro confirmado; descuenta inventario)
  *     POST …/{id}/no-recogido { idOperacion, version, motivo, partidas[{ detalleId, cantidadMerma, cantidadReintegrada }] } (A03)
- *   GET /api/ordenes-alimentos/estado → { habilitadas } (F26, público): ¿se aceptan pedidos?
+ *   GET /api/ordenes-alimentos/estado → { habilitadas, pagoEnLinea } (F26/F44, público): ¿se aceptan pedidos? ¿se pagan en línea?
  * Roles: Administrador y Recepción todo; Barra (A04) prepara, entrega y resuelve no recogidos, sin cobro ni mostrador.
  * Flujo: Recibido → EnPreparacion → Listo → (cobro) → Entregado. Recoger en barra; sin entrega en la línea.
  * Las escrituras devuelven 503 mientras Kevin no active `Alimentos:OrdenesHabilitadas` en Azure (OQ-05).
@@ -19,7 +24,7 @@
 import { ApiError, apiGet, apiPost, apiPostQuiet, type Page } from '@/lib/api';
 import type { FoodOrderStatus } from './api';
 
-type ApiStatus = 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido' | 'CerradaPorFaltante';
+type ApiStatus = 'PendientePago' | 'Vencida' | 'Recibido' | 'EnPreparacion' | 'Listo' | 'Entregado' | 'NoRecogido' | 'CerradaPorFaltante';
 export type ChargeMethod = 'Tarjeta' | 'Transferencia';
 
 type ApiOrder = {
@@ -44,6 +49,9 @@ type ApiOrder = {
   /** Solo en consultas del personal. */
   motivoNoRecogido?: string | null;
   version: string;
+  /** F44: plazo para pagar (null = orden anterior, se cobra en Listo) y entorno del pago Clip. */
+  vencePagoEnUtc?: string | null;
+  entornoPago?: 'Sandbox' | 'Production' | null;
   partidas: { id: string; productoId: string; sku: string; nombre: string; cantidad: number; precioUnitario: number; cantidadMerma?: number; cantidadReintegrada?: number; cantidadSinExistencia?: number }[];
   /** B06: faltantes (el cliente solo ve el indicador; el personal ve el historial). */
   tieneFaltantesAbiertos?: boolean;
@@ -94,10 +102,16 @@ export type ApiFoodOrder = {
   closedShortageUtc: string | null;
   closedShortageReason: string | null;
   version: string;
+  /** F44: plazo para pagar; null en órdenes anteriores (se cobraban en Listo). */
+  paymentDueUtc: string | null;
+  /** F44: pago de prueba (Clip Sandbox) o real; null si se cobró en terminal o es histórica. */
+  paymentEnv: 'Sandbox' | 'Production' | null;
   lines: FoodOrderLine[];
 };
 
 const STATUS_FROM: Record<ApiStatus, FoodOrderStatus> = {
+  PendientePago: 'pendiente_pago',
+  Vencida: 'vencida',
   Recibido: 'recibido',
   EnPreparacion: 'en_preparacion',
   Listo: 'listo',
@@ -105,7 +119,7 @@ const STATUS_FROM: Record<ApiStatus, FoodOrderStatus> = {
   NoRecogido: 'no_recogido',
   CerradaPorFaltante: 'cerrada_faltante',
 };
-const STATUS_TO: Record<FoodOrderStatus, ApiStatus> = { recibido: 'Recibido', en_preparacion: 'EnPreparacion', listo: 'Listo', entregado: 'Entregado', no_recogido: 'NoRecogido', cerrada_faltante: 'CerradaPorFaltante' };
+const STATUS_TO: Record<FoodOrderStatus, ApiStatus> = { pendiente_pago: 'PendientePago', vencida: 'Vencida', recibido: 'Recibido', en_preparacion: 'EnPreparacion', listo: 'Listo', entregado: 'Entregado', no_recogido: 'NoRecogido', cerrada_faltante: 'CerradaPorFaltante' };
 
 export const foodFolio = (id: string) => `ALI-${id.slice(0, 8).toUpperCase()}`;
 
@@ -142,6 +156,8 @@ const fromApi = (o: ApiOrder): ApiFoodOrder => ({
   closedShortageUtc: o.cerradaPorFaltanteEnUtc ?? null,
   closedShortageReason: o.motivoCierreFaltante ?? null,
   version: o.version,
+  paymentDueUtc: o.vencePagoEnUtc ?? null,
+  paymentEnv: o.entornoPago ?? null,
   lines: o.partidas.map((p) => ({
     id: p.id,
     productId: p.productoId,
@@ -162,12 +178,22 @@ export const REASON_MAX = 500;
 
 /** Abierta = todavía se puede preparar, cobrar, entregar o cerrar como no recogida. */
 export const isOpenOrder = (o: ApiFoodOrder) => o.status === 'recibido' || o.status === 'en_preparacion' || o.status === 'listo';
+/** F44: esperando el pago (no se prepara todavía). */
+export const awaitingPayment = (o: ApiFoodOrder) => o.status === 'pendiente_pago';
+/** Pedido terminado o cerrado (ya no se sigue). */
+export const isFinished = (o: ApiFoodOrder) => o.status === 'entregado' || o.status === 'no_recogido' || o.status === 'cerrada_faltante' || o.status === 'vencida';
+/** F44: página de pago con Clip de una orden web. */
+export const foodPayPath = (id: string) => `/alimentos/pedido/${id}`;
 export const MAX_QTY = 100;
 
 /* ---------- ¿Está activo el módulo? ---------- */
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
 let enabledCache: Promise<boolean | null> | null = null;
+let onlinePay: boolean | null = null;
+
+/** F44: ¿las órdenes web se pagan en línea con Clip? (se lee junto con `ordersEnabled`; null = aún no se sabe). */
+export const onlineFoodPayment = () => onlinePay;
 
 /**
  * F26: `GET /api/ordenes-alimentos/estado` (público) → { habilitadas }. No requiere sesión.
@@ -175,8 +201,11 @@ let enabledCache: Promise<boolean | null> | null = null;
  * 503 con el módulo apagado y 400 si está activo. null = no se pudo saber.
  */
 export function ordersEnabled(staff = false): Promise<boolean | null> {
-  enabledCache ??= apiGet<{ habilitadas: boolean }>('/api/ordenes-alimentos/estado').then(
-    (r) => r.habilitadas,
+  enabledCache ??= apiGet<{ habilitadas: boolean; pagoEnLinea?: boolean }>('/api/ordenes-alimentos/estado').then(
+    (r) => {
+      onlinePay = r.pagoEnLinea === true;
+      return r.habilitadas;
+    },
     (e) => {
       if (!(e instanceof ApiError && e.missingRoute)) {
         enabledCache = null;
@@ -222,6 +251,8 @@ export async function createMyFoodOrder(operationId: string, items: OrderItem[],
   );
 }
 
+export const getMyFoodOrder = async (id: string) => fromApi(await apiGet<ApiOrder>(`/api/ordenes-alimentos/${id}`));
+
 export async function listMyFoodOrders(): Promise<ApiFoodOrder[]> {
   const r = await apiGet<Page<ApiOrder>>('/api/ordenes-alimentos', { pagina: 1, tamanoPagina: 20 });
   return r.elementos.map(fromApi);
@@ -237,9 +268,14 @@ export async function listFoodOrders(status?: FoodOrderStatus): Promise<{ items:
   return { items: r.elementos.map(fromApi), total: r.total };
 }
 
-/** Por atender = Recibido + En preparación + Listo (las más antiguas primero: así se atienden). */
-export async function listPendingFoodOrders(): Promise<ApiFoodOrder[]> {
-  const parts = await Promise.all((['recibido', 'en_preparacion', 'listo'] as const).map((s) => listFoodOrders(s)));
+/**
+ * Por atender = (F44) Pendientes de pago + Recibido + En preparación + Listo (las más antiguas primero).
+ * `withPayment=false` para Barra: no ve las que esperan pago (la API tampoco se las da).
+ */
+export async function listPendingFoodOrders(withPayment = true): Promise<ApiFoodOrder[]> {
+  const states = withPayment ? (['pendiente_pago', 'recibido', 'en_preparacion', 'listo'] as const) : (['recibido', 'en_preparacion', 'listo'] as const);
+  // La cola de cobro no debe tumbar la de cocina si falla (p. ej. permisos): solo esa se trata como vacía.
+  const parts = await Promise.all(states.map((s) => (s === 'pendiente_pago' ? listFoodOrders(s).catch(() => ({ items: [] as ApiFoodOrder[], total: 0 })) : listFoodOrders(s))));
   return parts.flatMap((p) => p.items).sort((a, b) => a.createdUtc.localeCompare(b.createdUtc));
 }
 

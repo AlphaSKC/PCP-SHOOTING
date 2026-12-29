@@ -8,8 +8,11 @@ import {
   MAX_QTY,
   NOTES_MAX,
   createMyFoodOrder,
+  foodPayPath,
   isDisabledError,
+  isFinished,
   listMyFoodOrders,
+  onlineFoodPayment,
   ordersEnabled,
   type ApiFoodOrder,
 } from '@/features/alimentos/ordenesApi';
@@ -73,9 +76,34 @@ function MenuCard({ item, qty, canOrder, onQty }: { item: MenuItem; qty: number;
   );
 }
 
-/** Resumen de un pedido con su seguimiento (Recibido → En preparación → Listo → Entregado). */
+/** Resumen de un pedido con su seguimiento (F44: Pendiente de pago → Recibido → En preparación → Listo → Entregado). */
 function OrderSummary({ order }: { order: ApiFoodOrder }) {
   const ready = order.status === 'listo';
+  if (order.status === 'pendiente_pago' || order.status === 'vencida') {
+    const pending = order.status === 'pendiente_pago';
+    return (
+      <div className={styles.confirm} role="status">
+        <StatusBadge status={order.status} />
+        <p>
+          {pending
+            ? 'Falta pagar con tarjeta para que lo preparemos. Si no se paga a tiempo, el pedido se cancela solo.'
+            : 'Este pedido venció porque no se pagó a tiempo. No se te cobró nada: arma uno nuevo cuando quieras.'}
+        </p>
+        <dl className={styles.totals}>
+          <div className={styles.grand}>
+            <dt>{pending ? 'Total a pagar' : 'Total'}</dt>
+            <dd>{formatMXN(order.total)}</dd>
+          </div>
+        </dl>
+        {/* Página propia de pago (documento completo: la seguridad de Clip se aplica al cargarla). */}
+        {pending && (
+          <ButtonAnchor href={foodPayPath(order.id)} size="lg" fullWidth>
+            Pagar ahora · {formatMXN(order.total)}
+          </ButtonAnchor>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={styles.confirm} role="status">
       {order.status === 'no_recogido' || order.status === 'cerrada_faltante' ? <StatusBadge status={order.status} /> : <StatusTracker status={order.status} />}
@@ -103,7 +131,7 @@ function OrderSummary({ order }: { order: ApiFoodOrder }) {
           </div>
         ))}
         <div className={styles.grand}>
-          <dt>{order.paid ? 'Pagado' : 'A pagar en barra'}</dt>
+          <dt>{order.paid ? 'Pagado' : order.paymentDueUtc ? 'Por pagar' : 'A pagar en barra'}</dt>
           <dd>{formatMXN(order.total)}</dd>
         </div>
       </dl>
@@ -114,8 +142,9 @@ function OrderSummary({ order }: { order: ApiFoodOrder }) {
 
 /**
  * Carta con la API (GET /api/alimentos) y pedido en línea (A01, POST /api/ordenes-alimentos).
- * Pago solo con tarjeta (cliente, 28 dic). El cliente pidió cobro por adelantado: requiere F44 (Clip para órdenes de alimentos);
- * mientras tanto se paga con tarjeta en la barra. Sin cuenta o con el módulo apagado: solo consulta.
+ * Pago solo con tarjeta y por adelantado (cliente, 28 dic; F44): al enviar el pedido se pasa a pagarlo con Clip en
+ * `/alimentos/pedido/:id`; se prepara cuando el pago se confirma. Si la API no tiene pago en línea (`pagoEnLinea=false`),
+ * se conserva el flujo anterior. Sin cuenta o con el módulo apagado: solo consulta.
  */
 export function AlimentosApiPage() {
   const { user, status: authStatus } = useAuth();
@@ -131,6 +160,8 @@ export function AlimentosApiPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [mine, setMine] = useState<ApiFoodOrder[]>([]);
   const [shown, setShown] = useState<string | null>(null);
+  /** F44: la API cobra en línea antes de preparar. */
+  const [online, setOnline] = useState(false);
 
   // La carta cambia con el inventario: se vuelve a consultar cada 3 min y al regresar a la pestaña.
   useEffect(() => {
@@ -149,6 +180,7 @@ export function AlimentosApiPage() {
     let alive = true;
     void ordersEnabled().then((on) => {
       if (!alive) return;
+      setOnline(onlineFoodPayment() === true);
       if (on === false) setMode('off');
       else setMode(user ? 'on' : 'guest');
     });
@@ -173,7 +205,7 @@ export function AlimentosApiPage() {
       /* el seguimiento no es crítico */
     }
   }, []);
-  const active = mine.filter((o) => o.status !== 'entregado' && o.status !== 'no_recogido' && o.status !== 'cerrada_faltante');
+  const active = mine.filter((o) => !isFinished(o));
   useEffect(() => {
     if (mode !== 'on') return;
     void loadMine();
@@ -228,6 +260,16 @@ export function AlimentosApiPage() {
       setOp(null);
       setQty({});
       setNotes('');
+      try {
+        sessionStorage.removeItem(KEY);
+      } catch {
+        /* sin almacenamiento */
+      }
+      // F44: directo a pagar (página propia; documento completo por la seguridad de Clip).
+      if (order.status === 'pendiente_pago' && order.paymentDueUtc) {
+        window.location.assign(foodPayPath(order.id));
+        return;
+      }
       setShown(order.id);
       setMine((list) => [order, ...list.filter((o) => o.id !== order.id)]);
       setRefresh((n) => n + 1);
@@ -261,7 +303,9 @@ export function AlimentosApiPage() {
 
   const info =
     mode === 'on'
-      ? 'Arma tu pedido y recógelo en la barra con tu folio. El pago es solo con tarjeta. Precios en pesos mexicanos.'
+      ? online
+        ? 'Arma tu pedido y págalo con tarjeta en línea: lo preparamos en cuanto se confirma el pago y lo recoges en la barra con tu folio. Precios en pesos mexicanos.'
+        : 'Arma tu pedido y recógelo en la barra con tu folio. El pago es solo con tarjeta. Precios en pesos mexicanos.'
       : mode === 'guest'
         ? 'Para pedir en línea inicia sesión con tu cuenta. También puedes pedir directamente en la barra del club. Precios en pesos mexicanos.'
         : 'Por ahora los alimentos se piden y pagan en la barra del club. El pedido en línea llegará pronto. Precios en pesos mexicanos.';
@@ -309,9 +353,13 @@ export function AlimentosApiPage() {
             </div>
           </dl>
           {formError && <FormAlert>{formError}</FormAlert>}
-          <p className={styles.payNote}>Recoges en la barra con tu folio. Pago solo con tarjeta.</p>
+          <p className={styles.payNote}>
+            {online
+              ? 'Al continuar pasas a pagar con tarjeta. Tienes unos minutos para pagar; si no, el pedido se cancela solo. Recoges en la barra con tu folio.'
+              : 'Recoges en la barra con tu folio. Pago solo con tarjeta.'}
+          </p>
           <Button size="lg" fullWidth loading={sending} onClick={() => void submit()} className={styles.desktopSubmit}>
-            Enviar pedido · {formatMXN(total)}
+            {online ? 'Continuar al pago' : 'Enviar pedido'} · {formatMXN(total)}
           </Button>
         </div>
       )}

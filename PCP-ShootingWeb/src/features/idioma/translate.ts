@@ -238,4 +238,4 @@ export function loadTranslator() {
 export const isTranslated = () => /\btranslated-(?:ltr|rtl)\b/.test(document.documentElement.className);
 
 /** Rutas donde NO se traduce: pago con Clip (CSP propia) y su prueba. */
-export const NO_TRANSLATE_PATH = /^\/(?:clip-sandbox|reservar\/confirmacion\/|tienda\/pedido\/|eventos\/inscripcion\/|membresias\/contratacion\/)/;
+export const NO_TRANSLATE_PATH = /^\/(?:clip-sandbox|reservar\/confirmacion\/|tienda\/pedido\/|eventos\/inscripcion\/|membresias\/contratacion\/|alimentos\/pedido\/)/;
