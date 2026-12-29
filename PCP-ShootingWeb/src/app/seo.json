@@ -123,5 +123,5 @@
       "changefreq": "yearly"
     }
   ],
-  "noindex": ["/login", "/registro", "/recuperar", "/restablecer", "/perfil", "/tienda/carrito", "/tienda/checkout", "/tienda/pedido", "/reservar/confirmacion", "/admin", "/dev", "/clip-sandbox"]
+  "noindex": ["/login", "/registro", "/recuperar", "/restablecer", "/perfil", "/tienda/carrito", "/tienda/checkout", "/tienda/pedido", "/reservar/confirmacion", "/alimentos/pedido", "/admin", "/dev", "/clip-sandbox"]
 }

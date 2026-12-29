@@ -72,6 +72,8 @@ const FOOD_BASES: { id: FoodOrderDateBase; label: string; hint: string }[] = [
 ];
 const FOOD_STATES: { id: FoodOrderFilters['estado']; label: string }[] = [
   { id: '', label: 'Todos' },
+  { id: 'PendientePago', label: 'Pendiente de pago' },
+  { id: 'Vencida', label: 'Vencida' },
   { id: 'Recibido', label: 'Recibido' },
   { id: 'EnPreparacion', label: 'En preparación' },
   { id: 'Listo', label: 'Listo' },
@@ -79,7 +81,9 @@ const FOOD_STATES: { id: FoodOrderFilters['estado']; label: string }[] = [
   { id: 'NoRecogido', label: 'No recogido' },
   { id: 'CerradaPorFaltante', label: 'Cerrada por faltante' },
 ];
-const FOOD_BADGE: Record<FoodOrderRow['estado'], 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido' | 'cerrada_faltante'> = {
+const FOOD_BADGE: Record<FoodOrderRow['estado'], 'pendiente_pago' | 'vencida' | 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido' | 'cerrada_faltante'> = {
+  PendientePago: 'pendiente_pago',
+  Vencida: 'vencida',
   Recibido: 'recibido',
   EnPreparacion: 'en_preparacion',
   Listo: 'listo',

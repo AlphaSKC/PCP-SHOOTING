@@ -55,8 +55,9 @@ export async function getMenu(): Promise<FoodItem[]> {
 /**
  * `no_recogido` (A03): orden cerrada porque no se recogió. `cerrada_faltante` (B06): cerrada sin cobrar porque faltó
  * producto. Ambos quedan fuera del flujo normal.
+ * F44 (28 dic): `pendiente_pago` (orden nueva esperando el pago con tarjeta, con plazo) y `vencida` (no se pagó a tiempo).
  */
-export type FoodOrderStatus = 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido' | 'cerrada_faltante';
+export type FoodOrderStatus = 'pendiente_pago' | 'vencida' | 'recibido' | 'en_preparacion' | 'listo' | 'entregado' | 'no_recogido' | 'cerrada_faltante';
 
 export const FOOD_STATUS_FLOW: { id: FoodOrderStatus; label: string }[] = [
   { id: 'recibido', label: 'Recibido' },

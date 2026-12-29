@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Button, ButtonLink, EmptyState, PageHero, StatusBadge } from '@/components/ui';
 import { KIND_LABEL, canPay, contractStatus, getMyContract, lastDayOf } from '@/features/cartaq/api';
@@ -11,16 +11,37 @@ import { LoadingScreen } from '@/pages/LoadingScreen';
 import styles from './MembresiasApi.module.css';
 
 const money = (n: number) => formatMXN(n).replace(' MXN', '');
+/** Cada cuánto se revisa la solicitud mientras se espera a Recepción (aprobación o activación). */
+const WATCH_MS = 20_000;
 const day = (ymd: string) => shortDayYear(`${ymd}T12:00:00Z`);
 
 /** Una solicitud CARTAQ: revisión presencial → pago con Clip (con la versión nueva tras aprobar) → activada. */
 export default function ContratacionPage() {
   const { id = '' } = useParams();
   const [reload, setReload] = useState(0);
-  const { data: c, loading, error } = useAsync(() => getMyContract(id), [id, reload]);
+  const { data: fresh, loading, error } = useAsync(() => getMyContract(id), [id, reload]);
+  // Si una actualización automática falla (red), se sigue mostrando lo último que cargó y se reintenta en la siguiente.
+  const last = useRef(fresh);
+  if (fresh) last.current = fresh;
+  const c = fresh ?? (last.current?.id === id ? last.current : undefined);
 
-  if (loading && !c) return <LoadingScreen />;
-  if (error || !c) {
+  // Mientras se espera a Recepción (revisión de documentos o activación tras el pago), la página se actualiza sola
+  // cada 20 s y al volver a la pestaña: apenas aprueban, aparece el pago sin recargar. No se revisa mientras se puede
+  // pagar (no se interrumpe el pago con Clip) ni con la membresía ya activa.
+  const waiting = Boolean(c) && c!.state !== 'Activada' && !canPay(c!) && ((c!.state === 'PendientePago' && !c!.reviewedUtc) || Boolean(c!.paidUtc));
+  useEffect(() => {
+    if (!waiting) return;
+    const check = () => document.visibilityState === 'visible' && setReload((n) => n + 1);
+    const t = window.setInterval(check, WATCH_MS);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [waiting]);
+
+  if (!c) {
+    if (loading) return <LoadingScreen />;
     const notFound = error instanceof ApiError && error.status === 404;
     return (
       <div className={`container ${styles.main}`}>
@@ -53,7 +74,8 @@ export default function ContratacionPage() {
               </p>
             ) : c.state === 'PendientePago' && !c.reviewedUtc ? (
               <p className={styles.notice}>
-                Pendiente de revisión presencial: lleva tus documentos al club. Cuando Recepción los apruebe, aquí mismo podrás pagar.
+                Pendiente de revisión presencial: lleva tus documentos al club. Cuando Recepción los apruebe, aquí mismo aparecerá el pago (esta página se
+                actualiza sola).
               </p>
             ) : c.state !== 'PendientePago' && !c.reviewedUtc ? (
               <p className={styles.notice}>

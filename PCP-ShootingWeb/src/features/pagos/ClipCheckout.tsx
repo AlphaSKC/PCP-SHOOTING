@@ -12,8 +12,8 @@ type Attempt = { id: string; paymentId: string | null; importe: number; estado: 
 const ENVIRONMENT = __CLIP_ENVIRONMENT__;
 const KEY = import.meta.env.VITE_CLIP_PUBLIC_KEY || (ENVIRONMENT === 'sandbox' ? import.meta.env.VITE_CLIP_SANDBOX_PUBLIC_KEY : '') || '';
 
-/** `versionReserva`: versión de la reserva (`versionReserva`), de la inscripción a evento (`versionInscripcion`) o de la contratación CARTAQ (`versionCartaq`) que confirma el importe. */
-export default function ClipCheckout({ tipo, id, importe, versionReserva, onPaid }: { tipo: 'reservas' | 'pedidos' | 'inscripciones-eventos' | 'cartaq'; id: string; importe: number; versionReserva?: string; onPaid: () => void }) {
+/** `versionReserva`: versión de la reserva (`versionReserva`), de la inscripción a evento (`versionInscripcion`), de la contratación CARTAQ (`versionCartaq`) o de la orden de alimentos (`versionOrden`, F44) que confirma el importe. */
+export default function ClipCheckout({ tipo, id, importe, versionReserva, onPaid }: { tipo: 'reservas' | 'pedidos' | 'inscripciones-eventos' | 'cartaq' | 'ordenes-alimentos'; id: string; importe: number; versionReserva?: string; onPaid: () => void }) {
   const { user } = useAuth();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,7 +144,8 @@ export default function ClipCheckout({ tipo, id, importe, versionReserva, onPaid
         entorno: ENVIRONMENT === 'production' ? 'Production' : 'Sandbox', importeEsperado: importe,
         versionReserva: tipo === 'reservas' ? versionReserva : undefined,
         versionInscripcion: tipo === 'inscripciones-eventos' ? versionReserva : undefined,
-        versionCartaq: tipo === 'cartaq' ? versionReserva : undefined }, controller.signal));
+        versionCartaq: tipo === 'cartaq' ? versionReserva : undefined,
+        versionOrden: tipo === 'ordenes-alimentos' ? versionReserva : undefined }, controller.signal));
     } catch (e) {
       if (alive.current) {
         if (sent.current && e instanceof ApiError && e.status === 409) {

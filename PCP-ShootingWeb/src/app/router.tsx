@@ -99,6 +99,8 @@ const publicRoutes: RouteObject[] = [
       { path: 'eventos/inscripcion/:id', lazy: page(() => import('@/pages/public/eventos/InscripcionPage')) },
       { path: 'responsivas/:id', lazy: page(() => import('@/pages/public/responsivas/ResponsivaPage')) },
       { path: 'membresias/contratacion/:id', lazy: page(() => import('@/pages/public/membresias/ContratacionPage')) },
+      // F44: pago con Clip de un pedido de alimentos (antes de prepararlo).
+      { path: 'alimentos/pedido/:id', lazy: page(() => import('@/pages/public/alimentos/PedidoAlimentosPage')) },
     ],
   },
   // Catálogo de componentes: solo existe en desarrollo (no se publica).
