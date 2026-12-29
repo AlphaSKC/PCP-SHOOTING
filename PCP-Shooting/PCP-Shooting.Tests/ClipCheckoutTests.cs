@@ -176,7 +176,11 @@ public sealed class ClipCheckoutTests
         Assert.Contains("Sin cobro real", cuerpo.GetProperty("text").GetString());
         var html = cuerpo.GetProperty("html").GetString();
         Assert.Contains("&lt;script&gt; &amp; VIP", html);
-        Assert.Contains("Participantes: 1", html);
+        Assert.Contains("Participantes: 1", cuerpo.GetProperty("text").GetString());
+        Assert.Contains("Participantes", html);
+        Assert.Contains("Sin cobro real", html);
+        Assert.Contains("logo-pcp-blanco.png", html);
+        Assert.DoesNotContain("[[", html);
         Assert.Contains($"{config.SitioUrl}/reservar/confirmacion/{reserva:D}", html);
         Assert.DoesNotContain("cliente@example.test", mensajes[0]);
         app.Leer(db =>

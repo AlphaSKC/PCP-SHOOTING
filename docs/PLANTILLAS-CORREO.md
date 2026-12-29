@@ -1,6 +1,25 @@
 # E01–E04 · Plantillas de correo para Thiago
 
-Entregar un archivo HTML independiente por correo y el asunto sugerido. Se propone guardarlos en `docs/plantillas-correo/`. Thiago prepara los diseños. Kevin configura Supabase e integra E04 en el backend. Ningún archivo requiere credenciales.
+Los diseños vigentes están en [plantillas-correo](plantillas-correo/). Usar únicamente estos cuatro archivos. Los HTML de `supabase/plantillas-correo/` son históricos.
+
+### Configurar E01–E03
+
+En el proyecto PCP Shooting de Supabase, abrir Authentication → Emails → Templates. Guardar copia de cada asunto y cuerpo vigente antes de editar. Desde PowerShell en la raíz del repositorio, ejecutar cada comando por separado y pegar el resultado antes del siguiente.
+
+```powershell
+./supabase/plantillas-correo/Preparar.ps1 -Copiar E01 -Asunto
+./supabase/plantillas-correo/Preparar.ps1 -Copiar E01
+```
+
+El primero copia el asunto. El segundo copia el cuerpo HTML sin el comentario inicial. Repetir para E02 y E03. Sin argumentos el script valida archivos y muestra asuntos, sin cambiar el portapapeles ni contactar a Supabase. Revisar la vista previa y guardar cada plantilla. En URL Configuration comprobar Site URL `https://pcp-shooting.vercel.app` y permitir los retornos de la tabla siguiente en el dominio activo.
+
+| ID | Plantilla Supabase | Retorno del frontend |
+|---|---|---|
+| E01 | Confirm signup | `/login?confirmado=1` |
+| E02 | Reset password | `/restablecer` |
+| E03 | Change email address | `/perfil` |
+
+### Archivos y asuntos
 
 | ID | Archivo propuesto | Asunto propuesto |
 |---|---|---|
@@ -54,7 +73,7 @@ Probar el cambio desde el perfil. Completar las confirmaciones requeridas, compr
 
 ## E04 · Reserva pagada por Resend
 
-**Los marcadores de esta tabla son una convención para entregar el diseño.** Kevin los mapeará en [PlantillaReserva.cs](../PCP-Shooting/PCP-Shooting/Domain/Services/PlantillaReserva.cs). El backend genera el HTML y el texto plano y los envía directamente a Resend. No hay un motor que sustituya estos marcadores al subir el archivo.
+El proyecto de la API incorpora `04-reserva-pagada.html` como recurso al compilar. Para publicar un cambio de diseño hay que recompilar y desplegar la API. Los valores dinámicos se codifican en HTML en una sola pasada en [PlantillaReserva.cs](../PCP-Shooting/PCP-Shooting/Domain/Services/PlantillaReserva.cs). El backend genera el HTML y el texto plano y los envía directamente a Resend. No hay un motor que sustituya estos marcadores al subir el archivo.
 
 | Marcador para Thiago | Valor en C# | Ejemplo o regla |
 |---|---|---|
