@@ -14,7 +14,7 @@ Respuesta `{ importeConfirmado, importeSandbox, importeSinClasificar, fuentes: [
 | Reservas | Pagos confirmados por ConfirmadoEnUtc y EsPrueba, con extras prepagados incluidos. |
 | ExtrasClub | Precio por cantidad al registrar el cobro en club, por CreadoEnUtc. Hereda Sandbox si la reserva tiene pago de prueba confirmado. |
 | Eventos y CARTAQ | Dos fuentes, pagos confirmados por ConfirmadoEnUtc y entorno. Las membresías históricas cobradas como pedido quedan solo en Tienda. |
-| Alimentos | ImporteConfirmado de órdenes con PagoConfirmadoEnUtc. Cobro local en producción. Las partidas de pedidos ya están en Tienda. |
+| Alimentos | ImporteConfirmado de órdenes con PagoConfirmadoEnUtc. Clip según el entorno guardado en la orden. Terminal local e histórico sin entorno en producción. Las partidas de pedidos ya están en Tienda. |
 
 ## Endpoints
 

@@ -153,7 +153,7 @@ public sealed class ContenidoImagenesApiTests
         public App(bool habilitarOrdenesAlimentos = false, Action<IServiceCollection>? configurar = null) => app = origen.WithWebHostBuilder(b =>
         {
         b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string,string?>
-            { ["Alimentos:OrdenesHabilitadas"] = habilitarOrdenesAlimentos.ToString() }));
+            { ["Alimentos:OrdenesHabilitadas"] = habilitarOrdenesAlimentos.ToString(), ["Alimentos:PagoEnLinea"] = "false" }));
         b.ConfigureServices(s =>
         {
             s.RemoveAll<IImagenStorage>(); s.AddSingleton<IImagenStorage>(Storage);

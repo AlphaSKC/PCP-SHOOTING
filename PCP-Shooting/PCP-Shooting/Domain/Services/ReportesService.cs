@@ -44,7 +44,7 @@ public sealed partial class ReportesService(PcpShootingDbContext db, TimeProvide
         var confirmado=await partidas.Where(x=>x.o.PagoConfirmadoEnUtc!=null).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
         var entregado=await partidas.Where(x=>x.o.Estado==EstadoOrdenAlimentos.Entregado).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
         var pendiente=await partidas.Where(x=>x.o.PagoConfirmadoEnUtc==null && x.o.Estado!=EstadoOrdenAlimentos.NoRecogido
-            && x.o.Estado!=EstadoOrdenAlimentos.CerradaPorFaltante).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
+            && x.o.Estado!=EstadoOrdenAlimentos.Vencida && x.o.Estado!=EstadoOrdenAlimentos.CerradaPorFaltante).SumAsync(x=>(decimal?)(x.d.Cantidad*x.d.PrecioUnitario),ct)??0m;
         var unidadesMerma=await partidas.SumAsync(x=>(long?)x.d.CantidadMerma,ct)??0;
         var unidadesReintegradas=await partidas.SumAsync(x=>(long?)x.d.CantidadReintegrada,ct)??0;
         var valorMerma=await partidas.SumAsync(x=>(decimal?)(x.d.CantidadMerma*x.d.PrecioUnitario),ct)??0m;

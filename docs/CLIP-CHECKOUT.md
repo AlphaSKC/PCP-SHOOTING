@@ -1,5 +1,9 @@
 # Clip · Checkout de reservas y pedidos · 8 dic 2026
 
+## F44 · Órdenes de alimentos
+
+Nuevo destino `ordenes-alimentos` en POST/GET `/api/ordenes-alimentos/{id}/checkout/clip`. En POST son obligatorios `versionOrden` e `importeEsperado` además de los campos comunes. Es exclusivo del titular web. Confirmación por consulta verificada, webhook o conciliación. El plazo limita el inicio y se protege la orden en revisión. [Estados, reintentos y ejemplo](ORDENES-ALIMENTOS.md).
+
 ## B05.1 · Avisos de prueba
 
 El checkout de reservas conserva su contrato. Una aprobación Sandbox verificada puede generar un [correo de prueba](CORREO-RESERVA-PAGADA.md) al buzón configurado por el servidor. La respuesta de pago no acredita entrega del correo. El enlace requiere la sesión del titular. [Configuración por entorno](CONFIGURACION-PRODUCCION.md).

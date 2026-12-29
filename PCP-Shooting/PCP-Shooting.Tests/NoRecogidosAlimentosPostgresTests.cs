@@ -16,7 +16,7 @@ public sealed class NoRecogidosAlimentosPostgresTests(PostgresEscriturasFixture 
     [PostgresFact]
     public async Task MigracionCierreMixtoAtomicoPagoHistorialYReporteEnPostgres()
     {
-        using var origen=new OperacionesFactory(fixture);using var app=origen.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{["Alimentos:OrdenesHabilitadas"]="true"})));
+        using var origen=new OperacionesFactory(fixture);using var app=origen.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{["Alimentos:OrdenesHabilitadas"]="true",["Alimentos:PagoEnLinea"]="false"})));
         using var admin=app.CreateClient();admin.DefaultRequestHeaders.Add("X-Usuario-Prueba",OperacionesFactory.AdminId.ToString());
         var a=Guid.NewGuid();var b=Guid.NewGuid();var id=Guid.NewGuid();
         await admin.GetAsync("/api/usuarios/yo");
@@ -40,7 +40,7 @@ public sealed class NoRecogidosAlimentosPostgresTests(PostgresEscriturasFixture 
         }
         var ruta=$"/api/administracion/ordenes-alimentos/{id}";
         foreach(var estado in new[]{"EnPreparacion","Listo"})orden=await Leer(await admin.PostAsJsonAsync(ruta+"/estado",new{idOperacion=Guid.NewGuid(),version=orden.GetProperty("version").GetGuid(),estado}));
-        orden=await Leer(await admin.PostAsJsonAsync(ruta+"/cobro",new{idOperacion=Guid.NewGuid(),version=orden.GetProperty("version").GetGuid(),metodo="Transferencia",referencia="PRUEBA",importe=100m}));
+        orden=await Leer(await admin.PostAsJsonAsync(ruta+"/cobro",new{idOperacion=Guid.NewGuid(),version=orden.GetProperty("version").GetGuid(),metodo="Tarjeta",referencia="PRUEBA",importe=100m}));
         var partidas=orden.GetProperty("partidas").EnumerateArray().Select(p=>new{detalleId=p.GetProperty("id").GetGuid(),cantidadMerma=p.GetProperty("productoId").GetGuid()==a?1:0,cantidadReintegrada=p.GetProperty("productoId").GetGuid()==a?2:1}).ToArray();
         var op=Guid.NewGuid();var datos=new{idOperacion=op,version=orden.GetProperty("version").GetGuid(),motivo="No acudió",partidas};
         await using(var db=fixture.CrearContext())await db.Database.ExecuteSqlRawAsync("""

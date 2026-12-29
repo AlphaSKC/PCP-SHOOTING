@@ -72,7 +72,7 @@ Esta guía necesita su propio commit/push para estar disponible desde casa. No s
 
 ### Alimentos y playeras
 
-- **Preparar sin pago previo y cobrar al entregar** en el flujo local. La propuesta intermedia de preparar solo después de pagar fue corregida por Kevin.
+- [F44](ORDENES-ALIMENTOS.md) reemplaza el flujo anterior para nuevas órdenes. Prepago Clip web o tarjeta en mostrador antes de preparar. Plazo de 10 minutos configurable.
 - Apartar unidades durante preparación; descontar físicamente una sola vez al entregar.
 - No recogidos: Barra decide por partida/cantidad entre merma y reintegración a disponibles, sin entrada física duplicada ni reembolso automático.
 - Barra limitada a cocina/estados/entrega/no recogidos; no otorgar cobro ni gestión general por inferencia.
@@ -133,7 +133,7 @@ Verificación local del 16 dic. Las 60 pruebas de beneficiarios, unidades, Clip 
 | Publicación | Kevin/equipo publica API y frontend con los commits correctos. Comprobar Azure/Vercel; no asumir que `dev`, `main` y los despliegues coinciden. |
 | Integración frontend | Thiago conecta CARTAQ V1, operación/inscripción de eventos y responsivas; revisar también banderas de fidelidad y correo en reservas. Usar [contratos frontend](FRONTEND-CONTRATOS.md). |
 | Datos de prueba | Configurar paquetes/stock/líneas, paquete de premio, precios/condiciones de eventos y documentos demo explícitos; sin inventar catálogo comercial definitivo. |
-| Prueba de punta a punta | Reservar/pagar, tienda/pagar/recoger, alimentos/preparar/cobrar/entregar/no recogido, sellos/premio/canje, CARTAQ/revisar/pagar/activar, evento/pagar/QR/cambios y responsivas/firmar/revisar/bloqueo demo. |
+| Prueba de punta a punta | Reservar/pagar, tienda/pagar/recoger, alimentos/cobrar/preparar/entregar/no recogido, sellos/premio/canje, CARTAQ/revisar/pagar/activar, evento/pagar/QR/cambios y responsivas/firmar/revisar/bloqueo demo. |
 | Pagos reales | Revisar habilitación de cuenta Clip, credenciales, comercio y configuración efectiva antes del lanzamiento comercial. Una prueba Sandbox no demuestra cobro real. |
 | Contenido comercial | Fotografías/textos/precios/contactos/tarifas/condiciones definitivos para publicación del cliente. Se puede revisar una V1 con datos de prueba claramente identificados. |
 

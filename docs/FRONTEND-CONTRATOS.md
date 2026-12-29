@@ -1,5 +1,9 @@
 # Ampliaciones para frontend
 
+## F44 · Pago de alimentos antes de preparar
+
+[Contrato y ejemplo](ORDENES-ALIMENTOS.md). Thiago debe comprobar `habilitadas` y `pagoEnLinea`, abrir `/alimentos/pedido/:id` con `ClipCheckout` para `ordenes-alimentos`, habilitar esa página en `checkoutDocumentAllowsClip` y la CSP de Clip en `vercel.json`. Enviar `versionOrden` e `importeEsperado`. Usar GET de checkout al volver de 3DS y refrescar la orden. No ofrecer otro pago ante dudas. Separar PendientePago y Vencida de cocina, cobrar en mostrador con Tarjeta antes de preparar y conservar el flujo anterior para órdenes sin plazo. Validar con Clip Sandbox antes de habilitar ventas.
+
 ## K7 y K3 · 28 dic
 
 - [K7](BENEFICIARIOS-RESERVA.md) — Usar una línea por persona, con `cantidadPaquetes` para más unidades. Para validar en el POST, enviar `numeroCliente` o `clientePersonaId` para todos. Si se omiten, se valida al asignar por PUT. Duplicados devuelven 400.

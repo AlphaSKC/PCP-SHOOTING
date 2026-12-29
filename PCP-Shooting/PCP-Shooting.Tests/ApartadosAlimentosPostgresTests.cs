@@ -17,7 +17,7 @@ public sealed class ApartadosAlimentosPostgresTests(PostgresEscriturasFixture fi
     public async Task MigracionYEntregaUsanApartadoPropioSinConsumirElDeOtraOrden()
     {
         using var origen=new OperacionesFactory(fixture);
-        using var app=origen.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{["Alimentos:OrdenesHabilitadas"]="true"})));
+        using var app=origen.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{["Alimentos:OrdenesHabilitadas"]="true",["Alimentos:PagoEnLinea"]="false"})));
         using var admin=app.CreateClient(); admin.DefaultRequestHeaders.Add("X-Usuario-Prueba",OperacionesFactory.AdminId.ToString());
         using var cliente=app.CreateClient(); cliente.DefaultRequestHeaders.Add("X-Usuario-Prueba",OperacionesFactory.ClienteId.ToString());
         Assert.Equal(HttpStatusCode.OK,(await admin.GetAsync("/api/usuarios/yo")).StatusCode);

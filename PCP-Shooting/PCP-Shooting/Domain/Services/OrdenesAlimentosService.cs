@@ -13,7 +13,7 @@ using PCP_Shooting.Persistence.Models;
 namespace PCP_Shooting.Domain.Services;
 
 public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccionesPersistence tx,
-    IOptions<OrdenesAlimentosOptions> opciones,TimeProvider reloj) : IOrdenesAlimentosService
+    IOptions<OrdenesAlimentosOptions> opciones,TimeProvider reloj, IOptions<ClipSandboxOptions> clip) : IOrdenesAlimentosService
 {
     public Task<OrdenAlimentosConsulta> CrearAsync(Guid actor,CrearOrdenAlimentos datos,bool mostrador,CancellationToken ct) =>
         tx.EjecutarAsync(async ()=>
@@ -40,6 +40,17 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
             var ahora=Ahora();
             var orden=new OrdenAlimentos {Id=datos.IdOperacion,ClienteId=clienteId,CreadaPorId=actor,EsMostrador=mostrador,
                 NombreRecogida=nombre!,Notas=datos.Notas?.Trim(),SolicitudHash=hash,Version=Guid.NewGuid(),CreadaEnUtc=ahora,ActualizadaEnUtc=ahora};
+            if (opciones.Value.PagoEnLinea)
+            {
+                if (!mostrador)
+                {
+                    Exigir(clip.Value.Enabled && clip.Value.CheckoutEnabled, 503, "Pago de alimentos no disponible.");
+                    clip.Value.ValidarCredenciales();
+                    orden.EntornoPago = clip.Value.Environment;
+                }
+                orden.Estado = EstadoOrdenAlimentos.PendientePago;
+                orden.VencePagoEnUtc = ahora.AddMinutes(opciones.Value.MinutosPago);
+            }
             foreach(var partida in datos.Partidas.OrderBy(p=>p.ProductoId))
             {
                 var producto=await db.Productos.AsNoTracking().SingleOrDefaultAsync(p=>p.Id==partida.ProductoId,ct);
@@ -60,6 +71,8 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     {
         var perfil=await Autorizar(actor,operativa,ct,operativa);
         var orden=await Consulta().AsNoTracking().SingleOrDefaultAsync(o=>o.Id==id && (operativa || o.ClienteId==actor),ct);
+        if (perfil.Rol == RolUsuario.Barra && orden?.Estado is EstadoOrdenAlimentos.PendientePago or EstadoOrdenAlimentos.Vencida)
+            throw new OperacionException(404, "Orden inexistente.");
         return orden is null ? throw new OperacionException(404,"Orden inexistente.") : Dto(orden,operativa,perfil.Rol==RolUsuario.Barra);
     }
 
@@ -67,6 +80,8 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     {
         var perfil=await Autorizar(actor,operativa,ct,operativa); Validar(filtro);
         var consulta=Consulta().AsNoTracking().Where(o=>operativa || o.ClienteId==actor);
+        if (perfil.Rol == RolUsuario.Barra)
+            consulta = consulta.Where(o => o.Estado != EstadoOrdenAlimentos.PendientePago && o.Estado != EstadoOrdenAlimentos.Vencida);
         if(filtro.Estado.HasValue) consulta=consulta.Where(o=>o.Estado==filtro.Estado);
         if(filtro.Pagada.HasValue) consulta=consulta.Where(o=>(o.PagoConfirmadoEnUtc!=null)==filtro.Pagada);
         if(filtro.DesdeUtc.HasValue) consulta=consulta.Where(o=>o.CreadaEnUtc>=filtro.DesdeUtc.Value.UtcDateTime);
@@ -95,10 +110,17 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     public Task<OrdenAlimentosConsulta> CobrarAsync(Guid actor,Guid id,RegistrarCobroAlimentos datos,CancellationToken ct)
     {
         Validar(datos);
-        Exigir(datos.Metodo.HasValue && Enum.IsDefined(datos.Metodo.Value) && !string.IsNullOrWhiteSpace(datos.Referencia),400,"Indica tarjeta o transferencia y una referencia de cobro.");
+        Exigir(datos.Metodo == MetodoCobroAlimentos.Tarjeta && !string.IsNullOrWhiteSpace(datos.Referencia),400,"Indica tarjeta y una referencia de cobro.");
         return Mutar(actor,id,datos,"Cobro",Hash(new{datos.Version,datos.Metodo,referencia=datos.Referencia.Trim(),datos.Importe}),async orden=>
         {
-            Exigir(orden.Estado==EstadoOrdenAlimentos.Listo && orden.PagoConfirmadoEnUtc is null,409,"El cobro local se registra cuando está Listo y no tiene pago confirmado.");
+            Exigir(orden.PagoConfirmadoEnUtc is null, 409, "La orden ya fue pagada.");
+            if (orden.VencePagoEnUtc.HasValue)
+            {
+                Exigir(orden.EsMostrador && orden.Estado == EstadoOrdenAlimentos.PendientePago && orden.VencePagoEnUtc > Ahora(),
+                    409, "Solo se admite el prepago local de una orden vigente de mostrador.");
+                orden.Estado = EstadoOrdenAlimentos.Recibido;
+            }
+            else Exigir(orden.Estado == EstadoOrdenAlimentos.Listo, 409, "La orden anterior debe estar lista para cobrar.");
             SinFaltantesAbiertos(orden);
             Exigir(datos.Importe==orden.Total,400,"El cobro debe cubrir exactamente el total de la orden.");
             await AsegurarApartado(orden,ct);
@@ -303,12 +325,12 @@ public sealed class OrdenesAlimentosService(PcpShootingDbContext db,ITransaccion
     private static void Exigir(bool cumple,int estado,string mensaje) { if(!cumple) throw new OperacionException(estado,mensaje); }
     private static string Hash(object datos)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(datos)))).ToLowerInvariant();
     private static OrdenAlimentosConsulta Dto(OrdenAlimentos o,bool operativa=false,bool ocultarReferencia=false)=>new(o.Id,o.ClienteId,o.EsMostrador,o.NombreRecogida,o.Notas,o.Estado.ToString(),o.Total,
-        o.PagoConfirmadoEnUtc.HasValue?"Confirmado":"Pendiente",o.ImporteConfirmado,o.MetodoCobro,ocultarReferencia?null:o.ReferenciaCobro,o.CreadaEnUtc,o.ActualizadaEnUtc,
+        o.PagoConfirmadoEnUtc.HasValue?"Confirmado":o.Estado==EstadoOrdenAlimentos.Vencida?"Vencido":"Pendiente",o.ImporteConfirmado,o.MetodoCobro,ocultarReferencia?null:o.ReferenciaCobro,o.CreadaEnUtc,o.ActualizadaEnUtc,
         o.EnPreparacionEnUtc,o.ListaEnUtc,o.PagoConfirmadoEnUtc,o.EntregadaEnUtc,o.Version,
         o.Detalles.OrderBy(d=>d.Sku).ThenBy(d=>d.Id).Select(d=>new PartidaOrdenAlimentosConsulta(d.Id,d.ProductoId,d.Sku,d.Nombre,d.Cantidad,d.PrecioUnitario,d.CantidadApartada,d.CantidadMerma,d.CantidadReintegrada,d.CantidadSinExistencia)).ToArray(),
         o.NoRecogidoEnUtc,operativa?o.ResueltoPorId:null,operativa?o.MotivoNoRecogido:null,
         o.Faltantes.Any(f=>f.ResueltoEnUtc is null), operativa ? o.Faltantes.OrderByDescending(f=>f.ReportadoEnUtc).ThenBy(f=>f.Id)
             .Select(f=>new FaltanteOrdenAlimentosConsulta(f.Id,f.DetalleId,f.Cantidad,f.ReportadoPorId,f.ReportadoEnUtc,f.Motivo,
                 f.ResueltoPorId,f.ResueltoEnUtc,f.MotivoResolucion,f.CerradoConOrden)).ToArray() : null,
-        o.CerradaPorFaltanteEnUtc,operativa?o.MotivoCierreFaltante:null);
+        o.CerradaPorFaltanteEnUtc,operativa?o.MotivoCierreFaltante:null,o.VencePagoEnUtc,o.EntornoPago);
 }

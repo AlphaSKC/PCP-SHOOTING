@@ -11,10 +11,15 @@ public sealed class OrdenesAlimentosConfiguration : IEntityTypeConfiguration<Ord
     {
         b.ToTable("OrdenesAlimentos",t=>
         {
-            t.HasCheckConstraint("CK_OrdenAlimentos_Estado","\"Estado\" IN (0,1,2,3,4,5)");
+            t.HasCheckConstraint("CK_OrdenAlimentos_Estado","\"Estado\" IN (0,1,2,3,4,5,6,7)");
             t.HasCheckConstraint("CK_OrdenAlimentos_NoRecogido","(\"Estado\"=4 AND \"NoRecogidoEnUtc\" IS NOT NULL AND \"MotivoNoRecogido\" IS NOT NULL AND length(trim(\"MotivoNoRecogido\"))>0) OR (\"Estado\"<>4 AND \"NoRecogidoEnUtc\" IS NULL AND \"MotivoNoRecogido\" IS NULL)");
             t.HasCheckConstraint("CK_OrdenAlimentos_CierreFaltante","(\"Estado\"=5 AND \"CerradaPorFaltanteEnUtc\" IS NOT NULL AND \"MotivoCierreFaltante\" IS NOT NULL AND length(trim(\"MotivoCierreFaltante\"))>0 AND \"PagoConfirmadoEnUtc\" IS NULL) OR (\"Estado\"<>5 AND \"CerradaPorFaltanteEnUtc\" IS NULL AND \"MotivoCierreFaltante\" IS NULL)");
             t.HasCheckConstraint("CK_OrdenAlimentos_Resolutor","(\"Estado\" IN (4,5)) = (\"ResueltoPorId\" IS NOT NULL)");
+            t.HasCheckConstraint("CK_OrdenAlimentos_Prepago",
+                "(\"VencePagoEnUtc\" IS NULL AND \"Estado\" NOT IN (6,7) AND \"EntornoPago\" IS NULL) OR " +
+                "(\"VencePagoEnUtc\" IS NOT NULL AND ((\"Estado\" IN (6,7) AND \"PagoConfirmadoEnUtc\" IS NULL) OR " +
+                "(\"Estado\" BETWEEN 0 AND 4 AND \"PagoConfirmadoEnUtc\" IS NOT NULL AND \"MetodoCobro\"=0)) " +
+                "AND ((\"EsMostrador\" AND \"EntornoPago\" IS NULL) OR (NOT \"EsMostrador\" AND \"EntornoPago\" IS NOT NULL AND \"EntornoPago\" IN (0,1))))");
             t.HasCheckConstraint("CK_OrdenAlimentos_Total","\"Total\" > 0 AND \"ImporteConfirmado\" >= 0 AND \"ImporteConfirmado\" <= \"Total\"");
             t.HasCheckConstraint("CK_OrdenAlimentos_Pago","(\"PagoConfirmadoEnUtc\" IS NULL AND \"ImporteConfirmado\"=0 AND \"MetodoCobro\" IS NULL AND \"ReferenciaCobro\" IS NULL) OR (\"PagoConfirmadoEnUtc\" IS NOT NULL AND \"ImporteConfirmado\"=\"Total\" AND \"MetodoCobro\" IN (0,1) AND \"MetodoCobro\" IS NOT NULL AND length(trim(\"ReferenciaCobro\"))>0 AND \"ReferenciaCobro\" IS NOT NULL)");
             t.HasCheckConstraint("CK_OrdenAlimentos_Entrega","(\"Estado\"=3 AND \"EntregadaEnUtc\" IS NOT NULL AND \"PagoConfirmadoEnUtc\" IS NOT NULL) OR (\"Estado\"<>3 AND \"EntregadaEnUtc\" IS NULL)");
@@ -24,6 +29,7 @@ public sealed class OrdenesAlimentosConfiguration : IEntityTypeConfiguration<Ord
         b.Property(o=>o.NombreRecogida).HasMaxLength(150); b.Property(o=>o.Notas).HasMaxLength(500);
         b.Property(o=>o.SolicitudHash).HasMaxLength(64); b.Property(o=>o.ReferenciaCobro).HasMaxLength(150);
         b.Property(o=>o.Total).HasPrecision(12,2); b.Property(o=>o.ImporteConfirmado).HasPrecision(12,2);
+        b.HasIndex(o => o.VencePagoEnUtc).HasFilter("\"Estado\"=6");
         b.Property(o=>o.Version).IsConcurrencyToken();
         b.Property(o=>o.MotivoNoRecogido).HasMaxLength(500);
         b.Property(o=>o.MotivoCierreFaltante).HasMaxLength(500);

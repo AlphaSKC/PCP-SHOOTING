@@ -17,7 +17,7 @@ public sealed class RolBarraPostgresTests(PostgresEscriturasFixture fixture) : I
     [PostgresFact]
     public async Task MigracionAsignacionYPermisosOperativosConAuditoriaEnPostgres()
     {
-        using var origen=new OperacionesFactory(fixture);using var app=origen.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{["Alimentos:OrdenesHabilitadas"]="true"})));
+        using var origen=new OperacionesFactory(fixture);using var app=origen.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{["Alimentos:OrdenesHabilitadas"]="true",["Alimentos:PagoEnLinea"]="false"})));
         using var admin=app.CreateClient();admin.DefaultRequestHeaders.Add("X-Usuario-Prueba",OperacionesFactory.AdminId.ToString());
         using var barra=app.CreateClient();barra.DefaultRequestHeaders.Add("X-Usuario-Prueba",OperacionesFactory.OtroId.ToString());
         await admin.GetAsync("/api/usuarios/yo");var producto=Guid.NewGuid();
