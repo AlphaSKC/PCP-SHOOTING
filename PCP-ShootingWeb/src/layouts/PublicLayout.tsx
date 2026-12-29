@@ -9,6 +9,7 @@ import { Footer } from '@/components/layout/Footer';
 import { TabBar } from '@/components/layout/TabBar';
 import { CartDrawer } from '@/components/ui';
 import { NoticeBanner } from '@/features/avisos/NoticeBanner';
+import { LanguageSwitcher } from '@/features/idioma/LanguageSwitcher';
 import { stockView, useCart } from '@/features/tienda/CartProvider';
 import { productPath } from '@/features/tienda/api';
 import styles from './PublicLayout.module.css';
@@ -47,6 +48,7 @@ export default function PublicLayout() {
       </main>
       <Footer compact={compactFooter} />
       {!hideTabBar && <TabBar label="Secciones" items={tabBar} />}
+      <LanguageSwitcher compactHidden={hideTabBar} />
       <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
       <CartDrawer
         open={cart.drawerOpen}

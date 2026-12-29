@@ -25,7 +25,7 @@ public sealed class EstadoOrdenesAlimentosTests
         var ordenes=await db.Set<PCP_Shooting.Persistence.Models.OrdenAlimentos>().CountAsync();
         var movimientos=await db.MovimientosInventario.CountAsync(); var auditoria=await db.EventosAuditoria.CountAsync();
         var r=await c.GetAsync("/api/ordenes-alimentos/estado"); Assert.Equal(HttpStatusCode.OK,r.StatusCode);
-        var json=await r.Content.ReadFromJsonAsync<JsonElement>(); Assert.Single(json.EnumerateObject());
+        var json=await r.Content.ReadFromJsonAsync<JsonElement>(); Assert.False(json.GetProperty("pagoEnLinea").GetBoolean());
         Assert.Equal(habilitada,json.GetProperty("habilitadas").GetBoolean()); Assert.True(r.Headers.CacheControl?.NoStore);
         Assert.Equal(ordenes,await db.Set<PCP_Shooting.Persistence.Models.OrdenAlimentos>().CountAsync());
         Assert.Equal(movimientos,await db.MovimientosInventario.CountAsync()); Assert.Equal(auditoria,await db.EventosAuditoria.CountAsync());

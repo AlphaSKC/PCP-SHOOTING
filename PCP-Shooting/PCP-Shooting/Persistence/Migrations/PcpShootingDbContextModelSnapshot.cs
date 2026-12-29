@@ -2285,6 +2285,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<Guid?>("InscripcionEventoId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("OrdenAlimentosId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("PaymentId")
                         .HasColumnType("uuid");
 
@@ -2337,6 +2340,10 @@ namespace PCP_Shooting.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"Estado\" <> 3 AND \"InscripcionEventoId\" IS NOT NULL");
 
+                    b.HasIndex("OrdenAlimentosId")
+                        .IsUnique()
+                        .HasFilter("\"Estado\" <> 3 AND \"OrdenAlimentosId\" IS NOT NULL");
+
                     b.HasIndex("PaymentId")
                         .IsUnique();
 
@@ -2357,7 +2364,7 @@ namespace PCP_Shooting.Persistence.Migrations
 
                     b.ToTable("IntentosPagoClip", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Clip_Destino", "num_nonnulls(\"PedidoId\",\"ReservaId\",\"ContratacionCartaqId\",\"InscripcionEventoId\")=1");
+                            t.HasCheckConstraint("CK_Clip_Destino", "num_nonnulls(\"PedidoId\",\"ReservaId\",\"ContratacionCartaqId\",\"InscripcionEventoId\",\"OrdenAlimentosId\")=1");
 
                             t.HasCheckConstraint("CK_Clip_Entorno", "\"Entorno\" IN (0, 1)");
 
@@ -3270,6 +3277,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.Property<DateTime?>("EnPreparacionEnUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("EntornoPago")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("EntregadaEnUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -3328,6 +3338,9 @@ namespace PCP_Shooting.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<DateTime?>("VencePagoEnUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
@@ -3337,6 +3350,9 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasIndex("CreadaPorId");
 
                     b.HasIndex("ResueltoPorId");
+
+                    b.HasIndex("VencePagoEnUtc")
+                        .HasFilter("\"Estado\"=6");
 
                     b.HasIndex("ClienteId", "CreadaEnUtc");
 
@@ -3350,13 +3366,15 @@ namespace PCP_Shooting.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Entrega", "(\"Estado\"=3 AND \"EntregadaEnUtc\" IS NOT NULL AND \"PagoConfirmadoEnUtc\" IS NOT NULL) OR (\"Estado\"<>3 AND \"EntregadaEnUtc\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_OrdenAlimentos_Estado", "\"Estado\" IN (0,1,2,3,4,5)");
+                            t.HasCheckConstraint("CK_OrdenAlimentos_Estado", "\"Estado\" IN (0,1,2,3,4,5,6,7)");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_NoRecogido", "(\"Estado\"=4 AND \"NoRecogidoEnUtc\" IS NOT NULL AND \"MotivoNoRecogido\" IS NOT NULL AND length(trim(\"MotivoNoRecogido\"))>0) OR (\"Estado\"<>4 AND \"NoRecogidoEnUtc\" IS NULL AND \"MotivoNoRecogido\" IS NULL)");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Nombre", "length(trim(\"NombreRecogida\"))>0");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Pago", "(\"PagoConfirmadoEnUtc\" IS NULL AND \"ImporteConfirmado\"=0 AND \"MetodoCobro\" IS NULL AND \"ReferenciaCobro\" IS NULL) OR (\"PagoConfirmadoEnUtc\" IS NOT NULL AND \"ImporteConfirmado\"=\"Total\" AND \"MetodoCobro\" IN (0,1) AND \"MetodoCobro\" IS NOT NULL AND length(trim(\"ReferenciaCobro\"))>0 AND \"ReferenciaCobro\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_OrdenAlimentos_Prepago", "(\"VencePagoEnUtc\" IS NULL AND \"Estado\" NOT IN (6,7) AND \"EntornoPago\" IS NULL) OR (\"VencePagoEnUtc\" IS NOT NULL AND ((\"Estado\" IN (6,7) AND \"PagoConfirmadoEnUtc\" IS NULL) OR (\"Estado\" BETWEEN 0 AND 4 AND \"PagoConfirmadoEnUtc\" IS NOT NULL AND \"MetodoCobro\"=0)) AND ((\"EsMostrador\" AND \"EntornoPago\" IS NULL) OR (NOT \"EsMostrador\" AND \"EntornoPago\" IS NOT NULL AND \"EntornoPago\" IN (0,1))))");
 
                             t.HasCheckConstraint("CK_OrdenAlimentos_Resolutor", "(\"Estado\" IN (4,5)) = (\"ResueltoPorId\" IS NOT NULL)");
 
@@ -5175,6 +5193,11 @@ namespace PCP_Shooting.Persistence.Migrations
                     b.HasOne("PCP_Shooting.Persistence.Models.InscripcionEvento", null)
                         .WithMany()
                         .HasForeignKey("InscripcionEventoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PCP_Shooting.Persistence.Models.OrdenAlimentos", null)
+                        .WithMany()
+                        .HasForeignKey("OrdenAlimentosId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("PCP_Shooting.Persistence.Models.Pedido", null)

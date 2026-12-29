@@ -59,6 +59,9 @@ import {
   assignBeneficiaries,
   clubTime,
   getApiPackages,
+  DUPLICATE_BENEFICIARY,
+  duplicateBeneficiaryIndex,
+  numbersTakenByOthers,
   participantProblem,
   qtyOf,
   totalPackages,
@@ -291,6 +294,8 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
     }
     const noStock = stockProblem(pkgExtras, participants.map((p) => p.extras), extraStock);
     if (noStock) return setMsg({ tone: 'error', text: noStock });
+    const dup = duplicateBeneficiaryIndex(participants);
+    if (dup >= 0) return setMsg({ tone: 'error', text: `Línea ${lanes[dup]?.numero}: ${DUPLICATE_BENEFICIARY}` });
     if (!acceptedRules) return setMsg({ tone: 'error', text: 'Confirma que el cliente conoce y acepta el reglamento del campo.' });
     setBusy(true);
     setMsg(null);
@@ -455,6 +460,7 @@ function CounterBooking({ onDone, onCancel, defaultDate }: { onDone: (id: string
                     self={null}
                     minors={clientMinors}
                     tutor={{ name: client.nombre, birth: null }}
+                    taken={numbersTakenByOthers(participants, i)}
                     otherLabel="Cliente con número (incluido el titular)"
                   />
                 )}

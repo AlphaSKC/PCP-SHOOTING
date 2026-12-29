@@ -348,7 +348,7 @@ function CounterOrder({ products, enabled, onDone, onCancel }: { products: FoodP
 
 /**
  * Panel → Alimentos → Pedidos (A01, docs/ORDENES-ALIMENTOS.md): bandeja de órdenes web y de mostrador.
- * Recibido → En preparación → Listo → cobro (tarjeta o transferencia, registro manual) → Entregado (descuenta inventario).
+ * Recibido → En preparación → Listo → cobro (solo tarjeta por decisión del cliente, 28 dic; registro manual) → Entregado (descuenta inventario).
  */
 export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
   // Barra (A04): prepara, entrega y cierra no recogidos; no cobra ni crea órdenes de mostrador.
@@ -368,7 +368,8 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
   const [products, setProducts] = useState<FoodProduct[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [method, setMethod] = useState<ChargeMethod>('Tarjeta');
+  // Solo tarjeta (decisión del cliente, 28 dic).
+  const method: ChargeMethod = 'Tarjeta';
   const [reference, setReference] = useState('');
   // Reintentos: misma operación (y versión) = mismo idOperacion.
   const ops = useRef(new Map<string, string>());
@@ -680,19 +681,14 @@ export function AdminOrdenesAlimentos({ tabs }: { tabs: ReactNode }) {
                 {selected.status === 'listo' && !selected.paid && charge && !closing && !shortageMode && !selected.hasOpenShortages && (
                   <div className={styles.subsection}>
                     <h3 className={styles.subTitle}>Registrar cobro</h3>
-                    <ChipGroup label="Método de cobro">
-                      {(['Tarjeta', 'Transferencia'] as const).map((m) => (
-                        <Chip key={m} selected={method === m} onClick={() => setMethod(m)}>{m}</Chip>
-                      ))}
-                    </ChipGroup>
                     <TextField
-                      label={method === 'Tarjeta' ? 'Folio de la terminal' : 'Referencia de la transferencia'}
+                      label="Folio de la terminal (pago con tarjeta)"
                       hint="Obligatoria. No escribas números de tarjeta ni datos bancarios completos."
                       maxLength={REFERENCE_MAX}
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}
                     />
-                    <p className={styles.muted}>Confirma el cobro en la terminal o en el banco antes de registrarlo: aquí solo se anota. Importe exacto: {money(selected.total)}.</p>
+                    <p className={styles.muted}>Confirma el cobro en la terminal antes de registrarlo: aquí solo se anota. Importe exacto: {money(selected.total)}.</p>
                     <Button
                       size="lg"
                       fullWidth

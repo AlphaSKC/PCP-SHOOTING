@@ -3,8 +3,13 @@ using PCP_Shooting.Persistence.Models;
 
 namespace PCP_Shooting.Domain.Models;
 
-public sealed class OrdenesAlimentosOptions { public bool OrdenesHabilitadas { get; set; } }
-public sealed record EstadoOrdenesAlimentos(bool Habilitadas);
+public sealed class OrdenesAlimentosOptions
+{
+    public bool OrdenesHabilitadas { get; set; }
+    public bool PagoEnLinea { get; set; } = true;
+    [Range(1, 60)] public int MinutosPago { get; set; } = 10;
+}
+public sealed record EstadoOrdenesAlimentos(bool Habilitadas, bool PagoEnLinea);
 public sealed class CrearOrdenAlimentos
 {
     public Guid IdOperacion { get; init; }
@@ -64,4 +69,4 @@ public sealed record OrdenAlimentosConsulta(Guid Id,Guid? ClienteId,bool EsMostr
     DateTime? PagoConfirmadoEnUtc,DateTime? EntregadaEnUtc,Guid Version,IReadOnlyList<PartidaOrdenAlimentosConsulta> Partidas,
     DateTime? NoRecogidoEnUtc=null,Guid? ResueltoPorId=null,string? MotivoNoRecogido=null,
     bool TieneFaltantesAbiertos=false,IReadOnlyList<FaltanteOrdenAlimentosConsulta>? Faltantes=null,
-    DateTime? CerradaPorFaltanteEnUtc=null,string? MotivoCierreFaltante=null);
+    DateTime? CerradaPorFaltanteEnUtc=null,string? MotivoCierreFaltante=null, DateTime? VencePagoEnUtc=null, EntornoClip? EntornoPago=null);

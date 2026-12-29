@@ -61,23 +61,6 @@ public sealed class OperacionCartaqService(PcpShootingDbContext db,ITransaccione
             db.Add(r);return r;
         },ct);
     }
-    public async Task<ConfiguracionCartaqConsulta> ConfiguracionAsync(CancellationToken ct)
-    {
-        var c=await db.Set<ConfiguracionCartaq>().AsNoTracking().SingleOrDefaultAsync(ct);
-        return new(c?.Version??Guid.Empty,c?.TarifaBaseRecarga,c?.UnidadRecarga,c?.TarifaBaseRecarga is decimal tarifa?decimal.Round(tarifa*0.5m,2,MidpointRounding.AwayFromZero):null);
-    }
-    public async Task<ConfiguracionCartaqConsulta> GuardarAsync(Guid actor,GuardarConfiguracionCartaq datos,CancellationToken ct)
-    {
-        Validator.ValidateObject(datos,new ValidationContext(datos),true);
-        var unidad=string.IsNullOrWhiteSpace(datos.UnidadRecarga)?null:datos.UnidadRecarga.Trim();
-        Exigir(datos.TarifaBaseRecarga.HasValue==(unidad!=null) && (!datos.TarifaBaseRecarga.HasValue || decimal.Round(datos.TarifaBaseRecarga.Value,2)==datos.TarifaBaseRecarga),400,"Indica tarifa con dos decimales y unidad, o deja ambas vacías.");
-        await Escribir(async()=>{
-            await Personal(actor,true,ct);var c=await db.Set<ConfiguracionCartaq>().SingleOrDefaultAsync(ct);
-            Exigir((c?.Version??Guid.Empty)==datos.Version,409,"La configuración cambió; actualiza antes de guardar.");
-            if(c==null){c=new();db.Add(c);}c.TarifaBaseRecarga=datos.TarifaBaseRecarga;c.UnidadRecarga=unidad;c.Version=Guid.NewGuid();c.ActualizadoPorId=actor;c.ActualizadoEnUtc=reloj.GetUtcNow().UtcDateTime;return true;
-        },ct);
-        return await ConfiguracionAsync(ct);
-    }
     private async Task Personal(Guid actor,bool soloAdmin,CancellationToken ct)=>Exigir(await db.PerfilesUsuario.AsNoTracking().AnyAsync(p=>p.Id==actor && p.Activo && (p.Rol==RolUsuario.Administrador || !soloAdmin && p.Rol==RolUsuario.Recepcion),ct),403,"No tienes permiso para gestionar CARTAQ.");
     private async Task<T> Escribir<T>(Func<Task<T>> op,CancellationToken ct){if(db.Database.IsRelational())return await tx.EjecutarAsync(op,ct);var r=await op();await db.SaveChangesAsync(ct);return r;}
     private static void Exigir(bool ok,int estado,string mensaje){if(!ok)throw new OperacionException(estado,mensaje);}

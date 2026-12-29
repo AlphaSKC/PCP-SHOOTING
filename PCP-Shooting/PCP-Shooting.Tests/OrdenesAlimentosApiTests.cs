@@ -108,7 +108,7 @@ public sealed class OrdenesAlimentosApiTests
         var preparar=new{idOperacion=Guid.NewGuid(),version,estado="EnPreparacion"}; orden=await Leer(await admin.PostAsJsonAsync(ruta+"/estado",preparar));
         orden=await Leer(await admin.PostAsJsonAsync(ruta+"/estado",new{idOperacion=Guid.NewGuid(),version=orden.GetProperty("version").GetGuid(),estado="Listo"}));
         Assert.Equal("Listo",(await Leer(await admin.PostAsJsonAsync(ruta+"/estado",preparar))).GetProperty("estado").GetString());
-        var pago=new{idOperacion=Guid.NewGuid(),version=orden.GetProperty("version").GetGuid(),metodo="Transferencia",referencia="SPEI-1",importe=25m};
+        var pago=new{idOperacion=Guid.NewGuid(),version=orden.GetProperty("version").GetGuid(),metodo="Tarjeta",referencia="SPEI-1",importe=25m};
         Assert.Equal(HttpStatusCode.BadRequest,(await admin.PostAsJsonAsync(ruta+"/cobro",new{pago.idOperacion,pago.version,pago.metodo,pago.referencia,importe=24m})).StatusCode);
         await Leer(await admin.PostAsJsonAsync(ruta+"/cobro",pago)); await Leer(await admin.PostAsJsonAsync(ruta+"/cobro",pago));
         Assert.Equal(1L,await Stock(app,producto));

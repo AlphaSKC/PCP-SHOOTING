@@ -29,7 +29,7 @@ const emptyDraft = (): RifleDraft => ({
   imageUrl: null,
   notes: null,
   featured: false,
-  tryable: true,
+  tryable: false,
   storeSku: '',
   rawSpecs: {},
 });
@@ -232,7 +232,6 @@ export function AdminArmasApi() {
         <span className={styles.badgeRow}>
           <StatusBadge status={r.active ? 'publicado' : 'borrador'} />
           {r.featured && <StatusBadge tone="warning">Destacada</StatusBadge>}
-          {r.tryable && <StatusBadge tone="info">Para probar</StatusBadge>}
         </span>
       ),
     },
@@ -352,10 +351,6 @@ export function AdminArmasApi() {
               <div>
                 <dt>Destacada</dt>
                 <dd>{viewed.featured ? 'Sí (arriba del catálogo)' : 'No'}</dd>
-              </div>
-              <div>
-                <dt>Se puede probar</dt>
-                <dd>{viewed.tryable ? 'Sí' : 'No'}</dd>
               </div>
               <div>
                 <dt>En la tienda</dt>
@@ -502,7 +497,6 @@ export function AdminArmasApi() {
             <div className={styles.subsection}>
               <h3 className={styles.subTitle}>En el catálogo</h3>
               <Switch label="Destacada (en grande arriba del catálogo)" showLabel checked={draft.featured} onChange={(featured) => setDraft({ ...draft, featured })} />
-              <Switch label="Disponible para probar en el campo" showLabel checked={draft.tryable} onChange={(tryable) => setDraft({ ...draft, tryable })} />
               <SelectField
                 label="Producto de la tienda"
                 hint="El botón «Ver en la tienda» lleva a este producto para comprarlo. Sin producto se muestra «Solicitar cotización»."

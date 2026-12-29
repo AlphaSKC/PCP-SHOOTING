@@ -41,6 +41,9 @@ internal static class UnidadesReserva
     }
     public static string HashCreacion(string original, IReadOnlyList<ParticipanteReservaDatos> participantes)
     {
+        if (participantes.Any(p => p.NumeroCliente != null || p.ClientePersonaId.HasValue))
+            original += "|personas:" + JsonSerializer.Serialize(participantes.OrderBy(p => p.LineaId)
+                .Select(p => new { p.LineaId, p.NumeroCliente, p.ClientePersonaId }));
         // Mantener exactamente el hash anterior para solicitudes con una unidad por participante.
         if (participantes.Any(p => p.CantidadPaquetes != 1))
             original += "|unidades:" + JsonSerializer.Serialize(participantes.OrderBy(p => p.LineaId).Select(p => new { p.LineaId, p.CantidadPaquetes }));

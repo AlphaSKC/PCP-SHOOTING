@@ -6,18 +6,18 @@
  *   GET  /api/cartaq/contrataciones[/{id}]                          propias y de mis menores
  *   POST|GET /api/cartaq/{id}/checkout/clip                         ClipCheckout tipo «cartaq» con versionCartaq (solo tras revisión aprobada)
  *   GET  /api/cartaq/beneficiarios/{clientePersonaId}/vigencia      { id, inicioVigencia, finVigenciaExclusivo } o 204
- *   GET  /api/cartaq/recargas · PUT /api/administracion/cartaq/recargas   tarifa base/unidad (Administrador)
+ *   K3 (28 dic): recargas retiradas por petición del cliente (sin porcentaje en el plan ni configuración de recargas).
  *   Personal: GET|POST /api/administracion/cartaq/cotizacion|contrataciones · /clientes/{persona}/contrataciones
  *             POST /api/administracion/cartaq/contrataciones/{id}/revision { version } (Administrador/Recepción)
  *             POST /api/administracion/cartaq/clientes/{persona}/regularizacion (Administrador)
  * Sin cobros recurrentes. La revisión presencial NO es pago; el pago confirmado activa (estado «Activada»).
  */
-import { ApiError, apiGet, apiPost, apiPut, type Page } from '@/lib/api';
+import { ApiError, apiGet, apiPost, type Page } from '@/lib/api';
 
-export type Plan = { code: string; enrollment: number; annual: number; firstTotal: number; years: number; rechargePct: number; enabled: boolean; testOnly: boolean; activation: string };
+export type Plan = { code: string; enrollment: number; annual: number; firstTotal: number; years: number; enabled: boolean; testOnly: boolean; activation: string };
 export async function getPlan(): Promise<Plan> {
-  const d = await apiGet<{ codigo: string; inscripcion: number; anualidad: number; importeAlta: number; duracionAnios: number; porcentajePagoRecarga: number; contratacionHabilitada: boolean; soloPruebas: boolean; activacion: string }>('/api/cartaq/plan');
-  return { code: d.codigo, enrollment: Number(d.inscripcion), annual: Number(d.anualidad), firstTotal: Number(d.importeAlta), years: d.duracionAnios, rechargePct: d.porcentajePagoRecarga, enabled: d.contratacionHabilitada, testOnly: d.soloPruebas, activation: d.activacion };
+  const d = await apiGet<{ codigo: string; inscripcion: number; anualidad: number; importeAlta: number; duracionAnios: number; contratacionHabilitada: boolean; soloPruebas: boolean; activacion: string }>('/api/cartaq/plan');
+  return { code: d.codigo, enrollment: Number(d.inscripcion), annual: Number(d.anualidad), firstTotal: Number(d.importeAlta), years: d.duracionAnios, enabled: d.contratacionHabilitada, testOnly: d.soloPruebas, activation: d.activacion };
 }
 
 export type ContractKind = 'Alta' | 'Renovacion';
@@ -118,12 +118,6 @@ export async function regularize(personId: string, input: { operationId: string;
   return apiPost<unknown>(`/api/administracion/cartaq/clientes/${personId}/regularizacion`, { idOperacion: input.operationId, inscripcionCubierta: input.enrollmentCovered, motivo: input.reason.trim() });
 }
 
-export type Recharge = { version: string; base: number | null; unit: string | null; member: number | null };
-type RechargeDto = { version: string; tarifaBaseRecarga: number | null; unidadRecarga: string | null; tarifaSocioRecarga: number | null };
-const toRecharge = (d: RechargeDto): Recharge => ({ version: d.version, base: d.tarifaBaseRecarga === null ? null : Number(d.tarifaBaseRecarga), unit: d.unidadRecarga, member: d.tarifaSocioRecarga === null ? null : Number(d.tarifaSocioRecarga) });
-export const getRecharge = async () => toRecharge(await apiGet<RechargeDto>('/api/cartaq/recargas'));
-export const saveRecharge = async (version: string, base: number | null, unit: string | null) =>
-  toRecharge(await apiPut<RechargeDto>('/api/administracion/cartaq/recargas', { version, tarifaBaseRecarga: base, unidadRecarga: unit }));
 
 /* ---------- Presentación ---------- */
 

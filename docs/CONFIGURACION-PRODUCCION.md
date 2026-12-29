@@ -1,5 +1,19 @@
 # PCP Shooting · Activación de reservas, Clip y Resend
 
+## F44 · Alimentos
+
+Antes de publicar aplicar `20261228235025_F44PrepagoAlimentos`. Mantener la venta desactivada hasta tener el frontend integrado. En el entorno de prueba usar:
+
+```env
+Alimentos__OrdenesHabilitadas=true
+Alimentos__PagoEnLinea=true
+Alimentos__MinutosPago=10
+```
+
+OrdenesHabilitadas sigue apagada por defecto. PagoEnLinea vale true por defecto y activa prepago web y de mostrador. False es compatibilidad con el flujo previo de cobro en Listo para altas nuevas, no usar para pausar ventas. MinutosPago acepta enteros de 1 a 60. Para pausar altas, desactivar OrdenesHabilitadas y mantener Clip y conciliación para intentos existentes. La tarea de vencimientos sigue funcionando.
+
+Configurar checkout, webhook y conciliación de Clip en Sandbox. Confirmar que la API devuelve ambos indicadores activos, probar aprobación, rechazo, 3DS, vencimiento y terminal. Comprobar existencias y el desglose Sandbox de ingresos. No rotar el entorno con cobros pendientes. La terminal manual se contabiliza como producción, utilizar datos aislados en las pruebas. No revertir el esquema si ya hay órdenes F44.
+
 Antes de abrir reservas, configurar `Reservas__UrlReglamento` en la API con el destino HTTPS absoluto del enlace de aceptación web y mostrador. Por defecto usa `https://pcp-shooting.vercel.app/reglamento`. Al cambiar al dominio del cliente, reiniciar y verificar el enlace en una reserva nueva. El historial conserva el anterior.
 
 Guía para B05.1. El entorno de Vercel llamado Production puede servir la web de demostración con Clip Sandbox. El entorno de pagos se elige explícitamente en frontend y backend. Las variables locales de User Secrets no se copian a Azure.

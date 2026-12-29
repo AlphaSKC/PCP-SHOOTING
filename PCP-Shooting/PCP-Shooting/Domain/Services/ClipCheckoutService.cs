@@ -19,6 +19,7 @@ public sealed class CrearPagoClip
     public decimal? ImporteEsperado { get; set; }
     public Guid? VersionReserva { get; set; }
     public Guid? VersionCartaq { get; set; }
+    public Guid? VersionOrden { get; set; }
     public Guid? VersionInscripcion {get;set;}
     public EntornoClip Entorno { get; set; } = EntornoClip.Sandbox;
     public Guid IdOperacion { get; set; }
@@ -33,8 +34,18 @@ public sealed record EstadoPagoClip(Guid Id, Guid? PaymentId, decimal Importe, s
 public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesPersistence tx,
     IHttpClientFactory clients, IOptions<ClipSandboxOptions> options, ClipSandboxService clip,
     IEscriturasService escrituras, TimeProvider reloj, ISellosPaquetesService? sellos = null, IContratacionCartaqService? cartaq = null, IInscripcionesEventosService? eventos=null,
-    IOptions<CorreoReservaOptions>? correo = null)
+    IOptions<CorreoReservaOptions>? correo = null, IOptions<OrdenesAlimentosOptions>? alimentos = null)
 {
+    private IQueryable<IntentoPagoClip> Intentos(string tipo, Guid destino) => tipo switch
+    {
+        "pedidos" => db.IntentosPagoClip.Where(i => i.PedidoId == destino),
+        "reservas" => db.IntentosPagoClip.Where(i => i.ReservaId == destino),
+        "cartaq" => db.IntentosPagoClip.Where(i => i.ContratacionCartaqId == destino),
+        "inscripciones-eventos" => db.IntentosPagoClip.Where(i => i.InscripcionEventoId == destino),
+        "ordenes-alimentos" => db.IntentosPagoClip.Where(i => i.OrdenAlimentosId == destino),
+        _ => throw new OperacionException(404, "Destino inexistente.")
+    };
+
     private void Habilitado()
     {
         if (!options.Value.Enabled || !options.Value.CheckoutEnabled) throw new OperacionException(404, "Checkout Clip no habilitado.");
@@ -45,7 +56,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
     {
         Habilitado();
         if (datos.Entorno != options.Value.Environment) throw new OperacionException(409, "El entorno del checkout no coincide con el backend. Recarga la página antes de pagar.");
-        if (tipo is not ("pedidos" or "reservas" or "cartaq" or "inscripciones-eventos") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
+        if (tipo is not ("pedidos" or "reservas" or "cartaq" or "inscripciones-eventos" or "ordenes-alimentos") || datos.IdOperacion == Guid.Empty || !Guid.TryParse(datos.CardToken, out var token) || token == Guid.Empty)
             throw new OperacionException(400, "Destino, operación o token de Clip inválidos.");
         Validator.ValidateObject(datos, new ValidationContext(datos), true);
         var webhookToken = options.Value.WebhookEnabled ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant() : null;
@@ -53,6 +64,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
         if (datos.ImporteEsperado.HasValue || datos.VersionReserva.HasValue)
             contenidoHash += "|cotizacion:" + JsonSerializer.Serialize(new { datos.ImporteEsperado, datos.VersionReserva });
         if(datos.VersionCartaq.HasValue)contenidoHash+="|cartaq:"+datos.VersionCartaq;
+        if (datos.VersionOrden.HasValue) contenidoHash += "|orden:" + datos.VersionOrden;
         if(datos.VersionInscripcion.HasValue)contenidoHash+="|evento:"+datos.VersionInscripcion;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(contenidoHash)));
         var creado = await tx.EjecutarAsync(async () => {
@@ -61,6 +73,7 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 if (anterior.Entorno != options.Value.Environment || anterior.UsuarioId != usuario || anterior.PedidoId != (tipo == "pedidos" ? destino : (Guid?)null)
                     || anterior.ReservaId != (tipo == "reservas" ? destino : (Guid?)null)
                     || anterior.ContratacionCartaqId != (tipo == "cartaq" ? destino : (Guid?)null)
+                    || anterior.OrdenAlimentosId != (tipo == "ordenes-alimentos" ? destino : (Guid?)null)
                     || anterior.InscripcionEventoId != (tipo=="inscripciones-eventos" ? destino : (Guid?)null) || anterior.SolicitudHash != hash)
                     throw new OperacionException(409, "El IdOperacion ya pertenece a otro intento de pago.");
                 return false;
@@ -103,15 +116,31 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                 else { pago.Estado = EstadoPago.Pendiente; pago.ReferenciaExterna = null; pago.CreadoEnUtc = reloj.GetUtcNow().UtcDateTime;
                     pago.EsPrueba = options.Value.Environment == EntornoClip.Sandbox; pago.AcreditaSellosPaquetes = acreditaSellos; }
             }
+            else if (tipo == "ordenes-alimentos")
+            {
+                if (alimentos?.Value is not { OrdenesHabilitadas: true, PagoEnLinea: true })
+                    throw new OperacionException(503, "El pago de alimentos está deshabilitado.");
+                var orden = await db.Set<OrdenAlimentos>().SingleOrDefaultAsync(o => o.Id == destino &&
+                    !o.EsMostrador && o.ClienteId == usuario, ct) ?? throw new OperacionException(404, "Orden inexistente.");
+                var ahora = reloj.GetUtcNow().UtcDateTime;
+                if (orden.Estado != EstadoOrdenAlimentos.PendientePago || orden.VencePagoEnUtc is null ||
+                    orden.VencePagoEnUtc <= ahora || orden.EntornoPago != options.Value.Environment ||
+                    orden.Version != datos.VersionOrden || orden.Total != datos.ImporteEsperado)
+                    throw new OperacionException(409, "Verifica vigencia, versión, entorno e importe de la orden antes de pagar.");
+                total = orden.Total;
+                orden.Version = Guid.NewGuid();
+                orden.ActualizadaEnUtc = ahora;
+            }
             else if(tipo=="cartaq") total=await (cartaq??throw new OperacionException(503,"Contratación CARTAQ no disponible.")).PrepararPagoAsync(usuario,destino,options.Value.Environment,datos.ImporteEsperado,datos.VersionCartaq,ct);
             else total=await (eventos??throw new OperacionException(503,"Inscripciones de eventos no disponibles.")).PrepararPagoAsync(usuario,destino,options.Value.Environment,datos.ImporteEsperado,datos.VersionInscripcion,ct);
             if (total <= 0) throw new OperacionException(409, "El importe no es válido.");
-            if (await db.IntentosPagoClip.AnyAsync(i => (tipo == "pedidos" ? i.PedidoId == destino : tipo=="reservas" ? i.ReservaId == destino : tipo=="cartaq" ? i.ContratacionCartaqId==destino : i.InscripcionEventoId==destino) && i.Estado != EstadoIntentoClip.Rechazado, ct))
+            if (await Intentos(tipo, destino).AnyAsync(i => i.Estado != EstadoIntentoClip.Rechazado, ct))
                 throw new OperacionException(409, "Existe un intento de Clip; consulta su resultado antes de volver a pagar.");
             db.IntentosPagoClip.Add(new IntentoPagoClip { Id = datos.IdOperacion, UsuarioId = usuario,
                 Entorno = options.Value.Environment,
                 WebhookTokenHash = webhookToken == null ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(webhookToken))),
                 ContratacionCartaqId=tipo=="cartaq" ? destino : null,
+                OrdenAlimentosId = tipo == "ordenes-alimentos" ? destino : null,
                 InscripcionEventoId=tipo=="inscripciones-eventos" ? destino : null,
                 PedidoId = tipo == "pedidos" ? destino : null, ReservaId = tipo == "reservas" ? destino : null,
                 Importe = total, SolicitudHash = hash, CreadoEnUtc = reloj.GetUtcNow().UtcDateTime });
@@ -161,8 +190,8 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
     public async Task<EstadoPagoClip?> ActualAsync(Guid usuario, string tipo, Guid destino, CancellationToken ct)
     {
         Habilitado();
-        if (tipo is not ("pedidos" or "reservas" or "cartaq" or "inscripciones-eventos")) throw new OperacionException(404, "Destino inexistente.");
-        var intento = await db.IntentosPagoClip.AsNoTracking().Where(i => i.UsuarioId == usuario && (tipo == "pedidos" ? i.PedidoId == destino : tipo=="reservas" ? i.ReservaId == destino : tipo=="cartaq" ? i.ContratacionCartaqId==destino : i.InscripcionEventoId==destino))
+
+        var intento = await Intentos(tipo, destino).AsNoTracking().Where(i => i.UsuarioId == usuario)
             .OrderByDescending(i => i.Estado != EstadoIntentoClip.Rechazado).ThenByDescending(i => i.CreadoEnUtc).ThenByDescending(i => i.Id).FirstOrDefaultAsync(ct);
         return intento is null ? null : await ConsultarAsync(usuario, intento.Id, false, ct);
     }
@@ -201,7 +230,27 @@ public sealed class ClipCheckoutService(PcpShootingDbContext db, ITransaccionesP
                     : remoto.Estado is "refunded" or "approved" ? EstadoIntentoClip.Revision : EstadoIntentoClip.Pendiente;
                 actual.Codigo = remoto.Codigo; actual.AutenticacionUrl = remoto.AutenticacionUrl;
             }
-            if(actual.InscripcionEventoId.HasValue) {
+            if (actual.OrdenAlimentosId is Guid ordenId)
+            {
+                if (actual.Estado == EstadoIntentoClip.Aprobado)
+                {
+                    var orden = await db.Set<OrdenAlimentos>().SingleAsync(o => o.Id == ordenId, ct);
+                    if (orden.EsMostrador || orden.Estado != EstadoOrdenAlimentos.PendientePago ||
+                        orden.ClienteId != actual.UsuarioId || orden.EntornoPago != actual.Entorno || orden.Total != actual.Importe)
+                        throw new OperacionException(409, "El cobro no corresponde a una orden pendiente. Requiere revisión.");
+                    // Un intento iniciado a tiempo puede confirmarse después del plazo.
+                    var ahora = reloj.GetUtcNow().UtcDateTime;
+                    orden.Estado = EstadoOrdenAlimentos.Recibido;
+                    orden.MetodoCobro = MetodoCobroAlimentos.Tarjeta;
+                    orden.ReferenciaCobro = remoto.Id.ToString("D");
+                    orden.ImporteConfirmado = actual.Importe;
+                    orden.PagoConfirmadoEnUtc = actual.AplicadoEnUtc = ahora;
+                    orden.ActualizadaEnUtc = ahora;
+                    orden.Version = Guid.NewGuid();
+                    actual.AutenticacionUrl = null;
+                }
+            }
+            else if(actual.InscripcionEventoId.HasValue) {
                 var confirmado=await (eventos??throw new OperacionException(503,"Inscripciones de eventos no disponibles.")).ActualizarPagoAsync(actual.InscripcionEventoId.Value,remoto.Id,actual.Estado==EstadoIntentoClip.Aprobado,actual.Estado==EstadoIntentoClip.Rechazado,ct);
                 if(confirmado.HasValue){actual.AplicadoEnUtc=confirmado;actual.AutenticacionUrl=null;}
             } else if(actual.ContratacionCartaqId.HasValue) {

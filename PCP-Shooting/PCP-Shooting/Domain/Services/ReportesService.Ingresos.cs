@@ -54,7 +54,7 @@ public sealed partial class ReportesService
         var cartaq = db.Set<PagoCartaq>().Where(p => p.Estado == EstadoPago.Confirmado)
             .Select(p => new Cobro { Fecha = p.ConfirmadoEnUtc, Importe = p.Importe, Entorno = p.Entorno });
         var alimentos = db.Set<OrdenAlimentos>().Select(o => new Cobro
-            { Fecha = o.PagoConfirmadoEnUtc, Importe = o.ImporteConfirmado, Entorno = EntornoClip.Production });
+            { Fecha = o.PagoConfirmadoEnUtc, Importe = o.ImporteConfirmado, Entorno = o.EntornoPago ?? EntornoClip.Production });
 
         return new([
             await Sumar("Tienda", tienda), await Sumar("Reservas", reservas), await Sumar("ExtrasClub", extras),

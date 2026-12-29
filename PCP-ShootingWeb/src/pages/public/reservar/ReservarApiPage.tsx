@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, ButtonLink, Checkbox, ChoiceCard, EmptyState, FormAlert, LineMap, PageHero, QuantityStepper, StepBar, TextField, type ShootingLine } from '@/components/ui';
 import { IconFile } from '@/components/icons/icons';
@@ -6,10 +6,11 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { BeneficiaryPicker, lockedName, type SelfPerson } from '@/features/reservas/components/BeneficiaryPicker';
 import { ReservationSummary } from '@/features/reservas/components/ReservationSummary';
 import { ExtrasPicker } from '@/features/reservas/components/ExtrasPicker';
-import { defaultExtras, extraFromApi, extrasCost, normalizeExtras, stockProblem, takenByOthers, type ExtraStock, type PackageExtra } from '@/features/reservas/extrasApi';
+import { defaultExtras, extraFromApi, extrasCost, normalizeExtras, stockProblem, takenByOthers, type ExtraPick, type ExtraStock, type PackageExtra } from '@/features/reservas/extrasApi';
 import { getMyPerson, listMyMinors, saveMyBirth, type Person } from '@/features/clientes/api';
 import { DayPicker, TimePicker } from '@/features/reservas/components/SlotPickers';
 import { WizardActions } from '@/features/reservas/components/WizardActions';
+import { ScrollHint } from '@/features/reservas/components/ScrollHint';
 import { peopleLabel, shortDay } from '@/features/reservas/format';
 import {
   ADULT_AGE,
@@ -28,6 +29,10 @@ import {
   laneNumbersOf,
   markdownItems,
   msUntil,
+  DUPLICATE_BENEFICIARY,
+  duplicateBeneficiaryIndex,
+  numbersTakenByOthers,
+  participantFieldErrors,
   participantProblem,
   qtyOf,
   getAvailability,
@@ -69,6 +74,8 @@ type Draft = {
   reservation: ApiReservation | null;
   /** F32.3.2: idOperacion de la asignación de beneficiarios (se conserva en reintentos). */
   assignOp?: string | null;
+  /** F36 · extras elegidos en el paso 1 (uno por persona, en orden); pasan a cada participante al apartar (cliente, 28 dic). */
+  extrasPlan?: ExtraPick[][];
 };
 
 const EMPTY: Draft = { step: 0, packageId: null, people: 1, date: null, time: null, lanes: [], holdOp: null, hold: null, participants: [], reservationOp: null, reservation: null };
@@ -156,7 +163,12 @@ export default function ReservarApiPage() {
   const units = d.step >= 2 && d.participants.length ? totalPackages(d.participants) : d.people;
   // F36: extras activos del paquete (vacío = sin extras). Estimado: una vez por persona; el total real lo da la API.
   const extras: PackageExtra[] = useMemo(() => (pkg?.extras ?? []).map(extraFromApi).filter((e) => e.active), [pkg]);
-  const extrasTotal = d.step >= 2 ? d.participants.reduce((s, p) => s + extrasCost(extras, p.extras), 0) : 0;
+  // Extras del paso 1 (uno por persona); desde el paso 3 mandan los de cada participante.
+  const planFor = useCallback((i: number) => d.extrasPlan?.[i] ?? defaultExtras(extras, 1), [d.extrasPlan, extras]);
+  const extrasTotal =
+    d.step >= 2 && d.participants.length
+      ? d.participants.reduce((s, p) => s + extrasCost(extras, p.extras), 0)
+      : Array.from({ length: d.people }, (_, i) => extrasCost(extras, planFor(i))).reduce((a, b) => a + b, 0);
   const total = (price ?? 0) * units + extrasTotal;
   const laneNumbers = d.lanes.map((l) => l.numero);
 
@@ -169,7 +181,7 @@ export default function ReservarApiPage() {
     body = <EmptyState title="No pudimos cargar las actividades" description="Revisa tu conexión e intenta de nuevo." action={<Button onClick={() => window.location.reload()}>Reintentar</Button>} />;
   else if (!packages.data?.length)
     body = <EmptyState title="Aún no hay actividades disponibles" description="Pronto podrás reservar en línea. Mientras tanto, contáctanos por WhatsApp." action={<ButtonLink to="/contacto">Contactar</ButtonLink>} />;
-  else if (d.step === 0) body = <StepActivity packages={packages.data} d={d} update={update} onNext={() => goTo(1)} summary={summary} total={total} />;
+  else if (d.step === 0) body = <StepActivity packages={packages.data} d={d} update={update} onNext={() => goTo(1)} summary={summary} total={total} extras={extras} planFor={planFor} />;
   else if (d.step === 1)
     body = (
       <StepSchedule
@@ -189,7 +201,10 @@ export default function ReservarApiPage() {
             : d.lanes;
           const base = lanes.map((l, i) => prev[i] ? { ...prev[i]!, laneId: l.id } : { laneId: l.id, name: i === 0 ? user?.name ?? '' : '', birth: '', tutorName: '', tutorBirth: '' });
           // F36: cada persona empieza con la opción por defecto de cada grupo (p. ej. rifle de cerrojo).
-          const participants = base.map((p) => (extras.length ? { ...p, extras: p.extras ? normalizeExtras(extras, p.extras, qtyOf(p)) : defaultExtras(extras, qtyOf(p)) } : { ...p, extras: undefined }));
+          // Si aún no tenían extras, se usan los elegidos en el paso 1 para esa persona.
+          const participants = base.map((p, i) =>
+            extras.length ? { ...p, extras: normalizeExtras(extras, p.extras ?? d.extrasPlan?.[i] ?? defaultExtras(extras, qtyOf(p)), qtyOf(p)) } : { ...p, extras: undefined },
+          );
           update({ hold, lanes, participants, reservationOp: null, reservation: null, step: 2 });
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -233,7 +248,7 @@ export default function ReservarApiPage() {
         }}
       />
     );
-  else body = <StepActivity packages={packages.data} d={{ ...d, step: 0 }} update={update} onNext={() => goTo(1)} summary={summary} total={total} />;
+  else body = <StepActivity packages={packages.data} d={{ ...d, step: 0 }} update={update} onNext={() => goTo(1)} summary={summary} total={total} extras={extras} planFor={planFor} />;
 
   return (
     <>
@@ -259,13 +274,43 @@ export default function ReservarApiPage() {
 
 /* ---------------- Paso 1: actividad y personas ---------------- */
 
-function StepActivity({ packages, d, update, onNext, summary, total }: { packages: ApiPackage[]; d: Draft; update: (c: Partial<Draft>) => void; onNext: () => void; summary: string; total: number }) {
+function StepActivity({
+  packages,
+  d,
+  update,
+  onNext,
+  summary,
+  total,
+  extras,
+  planFor,
+}: {
+  packages: ApiPackage[];
+  d: Draft;
+  update: (c: Partial<Draft>) => void;
+  onNext: () => void;
+  summary: string;
+  total: number;
+  extras: PackageExtra[];
+  planFor: (i: number) => ExtraPick[];
+}) {
   const [error, setError] = useState<string | null>(null);
   const selected = packages.find((p) => p.id === d.packageId);
+  // Personas y extras quedan debajo de la lista de paquetes: en celular se avisa con una flecha y, si no los vio,
+  // el primer «Continuar» baja hasta ellos en lugar de avanzar (cliente, 28 dic).
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const extrasRef = useRef<HTMLDivElement>(null);
+  const [seenOptions, setSeenOptions] = useState(false);
+  const hasExtras = Boolean(selected) && extras.length > 0;
 
   const next = () => {
     if (!selected) return setError('Elige una actividad para continuar.');
     setError(null);
+    if (hasExtras && !seenOptions) {
+      setSeenOptions(true);
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      optionsRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
     onNext();
   };
 
@@ -285,7 +330,7 @@ function StepActivity({ packages, d, update, onNext, summary, total }: { package
             <ChoiceCard
               key={p.id}
               selected={p.id === d.packageId}
-              onSelect={() => update({ packageId: p.id, date: null, time: null, lanes: [], hold: null, holdOp: null })}
+              onSelect={() => update({ packageId: p.id, date: null, time: null, lanes: [], hold: null, holdOp: null, extrasPlan: [], participants: [] })}
               title={p.nombre}
               description={p.descripcion ?? undefined}
               meta={`${items.slice(0, 3).join(' · ')}${items.length ? ' · ' : ''}${p.precioPorPersona != null ? `${formatMXN(p.precioPorPersona).replace(' MXN', '')} por persona` : 'Precio pendiente'}`}
@@ -293,12 +338,37 @@ function StepActivity({ packages, d, update, onNext, summary, total }: { package
           );
         })}
       </div>
-      <div className={styles.options}>
+      <div ref={optionsRef} className={styles.options}>
         <div className={styles.people}>
           <span className={styles.legend}>Personas</span>
-          <QuantityStepper label="personas" value={d.people} min={1} max={MAX_PEOPLE_API} onChange={(people) => update({ people, lanes: [], time: null, hold: null, holdOp: null })} />
+          <QuantityStepper
+            label="personas"
+            value={d.people}
+            min={1}
+            max={MAX_PEOPLE_API}
+            onChange={(people) => update({ people, lanes: [], time: null, hold: null, holdOp: null, extrasPlan: (d.extrasPlan ?? []).slice(0, people), participants: [] })}
+          />
         </div>
       </div>
+      {/* F36: extras junto al paquete para que el total los sume desde el principio (cliente, 28 dic). */}
+      {selected && extras.length > 0 && (
+        <div ref={extrasRef} className={styles.options}>
+          {Array.from({ length: d.people }, (_, i) => (
+            <ExtrasPicker
+              key={i}
+              extras={extras}
+              value={planFor(i)}
+              who={d.people === 1 ? 'tu actividad' : `la persona ${i + 1}`}
+              onChange={(next) => {
+                const plan = Array.from({ length: d.people }, (_, j) => (j === i ? next : planFor(j)));
+                // Si ya había participantes (se regresó desde el paso 3), su persona toma el cambio.
+                update({ extrasPlan: plan, participants: d.participants.map((x, j) => (j === i ? { ...x, extras: normalizeExtras(extras, next, qtyOf(x)) } : x)) });
+              }}
+            />
+          ))}
+        </div>
+      )}
+      <ScrollHint target={extrasRef} active={hasExtras && !seenOptions} label="Desliza para ver personas y extras" onSeen={() => setSeenOptions(true)} />
       <WizardActions summary={summary} total={total} primary={<Button size="lg" onClick={next}>Continuar: fecha y líneas</Button>} />
     </section>
   );
@@ -325,6 +395,7 @@ function StepSchedule(props: {
 
   const day: ApiDay | undefined = days.data?.find((x) => x.fecha === d.date);
   const slot = day?.horarios.find((h) => h.hora.slice(0, 5) === d.time);
+  const linesRef = useRef<HTMLDivElement>(null);
 
   // Si el día u horario guardado ya no existe, se descarta.
   useEffect(() => {
@@ -416,7 +487,7 @@ function StepSchedule(props: {
       )}
 
       {slot && (
-        <div className={styles.group} aria-busy={days.loading}>
+        <div ref={linesRef} className={styles.group} aria-busy={days.loading}>
           <LineMap
             title={`Elige ${d.people} ${d.people === 1 ? 'línea' : 'líneas'} (${chosen.length}/${d.people})`}
             lines={lineList}
@@ -431,6 +502,8 @@ function StepSchedule(props: {
           Para apartar tus líneas necesitas una cuenta. <Link to="/login?next=/reservar">Inicia sesión</Link> o <Link to="/registro">crea tu cuenta</Link>; al volver eliges de nuevo tu horario.
         </p>
       )}
+
+      <ScrollHint target={linesRef} active={Boolean(slot) && chosen.length < d.people} label={d.people === 1 ? 'Desliza para elegir tu línea' : 'Desliza para elegir tus líneas'} />
 
       <WizardActions
         summary={summary}
@@ -480,6 +553,7 @@ function StepParticipants(props: {
   const { d, update, summary, total, extras, onExpired, onBack, onReleased, onReserved } = props;
   const { user } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
   const [accepted, setAccepted] = useState(false);
   // F38: cartas activas (adultos / menores) para explicar qué se firmará después del pago.
   const [waiverDocs, setWaiverDocs] = useState<ActiveDoc | null>(null);
@@ -602,15 +676,35 @@ function StepParticipants(props: {
     }
   }
 
+  /** Aviso visible aunque el usuario esté abajo: alerta + baja al bloque con el problema y enfoca el primer campo en rojo. */
+  function showProblem(message: string, targetId: string) {
+    setError(null);
+    toast.error(message);
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    window.setTimeout(() => (el.querySelector<HTMLElement>('[aria-invalid="true"]') ?? el.querySelector<HTMLElement>('input, button'))?.focus({ preventScroll: true }), reduce ? 0 : 400);
+  }
+
   async function submit() {
+    setTried(true);
+    const incomplete = d.participants.map((p, i) => participantProblem(p, hold.fecha, i)).filter((x): x is string => Boolean(x));
+    if (incomplete.length) {
+      const first = d.participants.findIndex((p, i) => participantProblem(p, hold.fecha, i));
+      return showProblem(
+        incomplete.length === 1 ? incomplete[0]! : `Faltan datos de ${incomplete.length} participantes. Completa los campos marcados en rojo para continuar al pago.`,
+        `participante-${first}`,
+      );
+    }
+    const dup = duplicateBeneficiaryIndex(d.participants);
+    if (dup >= 0) return showProblem(`Participante ${dup + 1}: ${DUPLICATE_BENEFICIARY}`, `participante-${dup}`);
     for (const [i, p] of d.participants.entries()) {
-      const problem = participantProblem(p, hold.fecha, i);
-      if (problem) return setError(problem);
-      if (p.beneficiary?.mode === 'other' && !p.beneficiary.number) return setError(`Participante ${i + 1}: busca su número de cliente o elige «Sin número de cliente».`);
+      if (p.beneficiary?.mode === 'other' && !p.beneficiary.number) return showProblem(`Participante ${i + 1}: busca su número de cliente o elige «Sin número de cliente».`, `participante-${i}`);
     }
     const noStock = stockProblem(extras, d.participants.map((p) => p.extras), stock);
-    if (noStock) return setError(noStock);
-    if (!accepted) return setError('Confirma que conoces el reglamento del campo.');
+    if (noStock) return showProblem(noStock, 'participante-0');
+    if (!accepted) return showProblem('Confirma que conoces el reglamento del campo.', 'reglamento-casilla');
     setError(null);
     setSending(true);
     const op = d.reservationOp ?? crypto.randomUUID();
@@ -686,13 +780,15 @@ function StepParticipants(props: {
           )}
           {d.participants.map((p, i) => {
             const minor = p.birth ? ageOn(p.birth, hold.fecha) < ADULT_AGE : false;
+            // Tras el primer intento de pagar, cada campo que falta se marca en rojo con su mensaje.
+            const fe = tried ? participantFieldErrors(p, hold.fecha) : {};
             return (
-              <fieldset key={p.laneId} className={styles.fieldset}>
+              <fieldset key={p.laneId} id={`participante-${i}`} className={styles.fieldset}>
                 <legend className={styles.legend}>
                   Participante {i + 1} · Línea {laneOf(p.laneId) ?? '—'}
                 </legend>
                 {pickerOn && (
-                  <BeneficiaryPicker p={p} onChange={(patch) => setP(i, patch)} self={self} minors={minors} tutor={{ name: user?.name ?? '', birth: me?.birth ?? null }} />
+                  <BeneficiaryPicker p={p} onChange={(patch) => setP(i, patch)} self={self} minors={minors} taken={numbersTakenByOthers(d.participants, i)} selfNote={i === d.participants.findIndex((x) => x.beneficiary?.mode !== 'self')} tutor={{ name: user?.name ?? '', birth: me?.birth ?? null }} />
                 )}
                 <div className={styles.contactGrid}>
                   <TextField
@@ -701,6 +797,7 @@ function StepParticipants(props: {
                     value={p.name}
                     readOnly={lockedName(p)}
                     hint={lockedName(p) ? 'Tomado de su número de cliente.' : undefined}
+                    error={fe.name}
                     onChange={(e) => setP(i, { name: e.target.value })}
                   />
                   <TextField
@@ -711,12 +808,13 @@ function StepParticipants(props: {
                     // El titular («Yo») usa la fecha de su perfil; si aún no la tiene, se guarda al reservar.
                     readOnly={p.beneficiary?.mode === 'self' && Boolean(me?.birth)}
                     hint={p.beneficiary?.mode === 'self' ? (me?.birth ? 'Tomada de tu perfil.' : 'Se guardará en tu perfil para tus próximas reservas.') : undefined}
+                    error={fe.birth}
                     onChange={(e) => setP(i, { birth: e.target.value })}
                   />
                   {minor && (
                     <>
-                      <TextField label="Nombre del tutor" maxLength={150} value={p.tutorName} onChange={(e) => setP(i, { tutorName: e.target.value })} />
-                      <TextField label="Nacimiento del tutor" type="date" max={hold.fecha} value={p.tutorBirth} onChange={(e) => setP(i, { tutorBirth: e.target.value })} />
+                      <TextField label="Nombre del tutor" maxLength={150} value={p.tutorName} error={fe.tutorName} onChange={(e) => setP(i, { tutorName: e.target.value })} />
+                      <TextField label="Nacimiento del tutor" type="date" max={hold.fecha} value={p.tutorBirth} error={fe.tutorBirth} onChange={(e) => setP(i, { tutorBirth: e.target.value })} />
                     </>
                   )}
                 </div>
@@ -733,7 +831,7 @@ function StepParticipants(props: {
             );
           })}
 
-          <div className={styles.waiver}>
+          <div id="reglamento-casilla" className={styles.waiver}>
             <div className={styles.waiverHead}>
               <IconFile size={22} className={styles.waiverIcon} />
               <h3 className={styles.waiverTitle}>Reglamento y carta responsiva</h3>

@@ -12,7 +12,8 @@ public sealed class AsignacionBeneficiarioReserva
 {
     [Range(1, int.MaxValue)] public int? CantidadPaquetes { get; init; }
     public Guid LineaId { get; init; }
-    [Required, RegularExpression("^[1-9][0-9]{8}$")] public string NumeroCliente { get; init; } = "";
+    [RegularExpression("^[1-9][0-9]{8}$")] public string? NumeroCliente { get; init; }
+    public Guid? ClientePersonaId { get; init; }
 }
 public sealed record BeneficiarioReservaConsulta(Guid LineaId, Guid? ClientePersonaId, string? NumeroCliente, int CantidadPaquetes=1,
     decimal? PrecioUnitario = null, decimal? Subtotal = null, bool AplicaTarifaCartaq = false);

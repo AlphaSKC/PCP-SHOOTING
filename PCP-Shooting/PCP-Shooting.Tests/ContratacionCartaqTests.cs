@@ -43,15 +43,16 @@ public sealed class ContratacionCartaqTests
     }
 
     [Fact]
-    public async Task TarifaRecargaOpcionalSeConfiguraSoloPorAdministradorSinCobrar()
+    public async Task RecargasRetiradasSinTarifaNiEdicion()
     {
         using var app=App();using var publico=app.Cliente(null);using var admin=app.Cliente("admin");using var recepcion=app.Cliente("recepcion");
         var inicial=await publico.GetFromJsonAsync<ConfiguracionCartaqConsulta>("/api/cartaq/recargas");Assert.Null(inicial!.TarifaSocioRecarga);
         var datos=new {version=inicial.Version,tarifaBaseRecarga=101.01m,unidadRecarga="Por carga"};
         Assert.Equal(HttpStatusCode.Forbidden,(await recepcion.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos)).StatusCode);
-        var r=await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos);r.EnsureSuccessStatusCode();var c=(await r.Content.ReadFromJsonAsync<ConfiguracionCartaqConsulta>())!;Assert.Equal(50.51m,c.TarifaSocioRecarga);Assert.False(c.CobroEnLinea);
-        Assert.Equal(HttpStatusCode.Conflict,(await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,(await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",new {version=c.Version,tarifaBaseRecarga=100})).StatusCode);Assert.Equal(0,app.Handler.Llamadas);
+        Assert.False(inicial.Disponible);
+        Assert.Null(inicial.TarifaBaseRecarga);
+        Assert.Equal(HttpStatusCode.Gone,(await admin.PutAsJsonAsync("/api/administracion/cartaq/recargas",datos)).StatusCode);
+        Assert.Equal(0,app.Handler.Llamadas);
     }
 
     [Fact]
@@ -210,7 +211,7 @@ public sealed class ContratacionCartaqTests
         var r = await publico.GetAsync("/api/cartaq/plan"); r.EnsureSuccessStatusCode();
         var p = await r.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(3000m,p.GetProperty("inscripcion").GetDecimal()); Assert.Equal(9000m,p.GetProperty("anualidad").GetDecimal());
-        Assert.Equal(12000m,p.GetProperty("importeAlta").GetDecimal()); Assert.Equal(50,p.GetProperty("porcentajePagoRecarga").GetInt32());
+        Assert.Equal(12000m,p.GetProperty("importeAlta").GetDecimal()); Assert.False(p.TryGetProperty("porcentajePagoRecarga", out _));
         Assert.Equal(0,app.Leer(db=>db.Membresias.Count()));
     }
 

@@ -14,7 +14,7 @@ namespace PCP_Shooting.Domain.Services;
 public sealed class ContratacionCartaqService(PcpShootingDbContext db, ITransaccionesPersistence tx, TimeProvider reloj,
     IOptions<ContratacionCartaqOptions> options, IOptions<ClipSandboxOptions> clip) : IContratacionCartaqService
 {
-    public PlanCartaqConsulta Plan() => new("CARTAQ-ANUAL", 3000, 9000, 12000, 1, 50,
+    public PlanCartaqConsulta Plan() => new("CARTAQ-ANUAL", 3000, 9000, 12000, 1,
         options.Value.Habilitada, clip.Value.Environment == EntornoClip.Sandbox, "Revisión presencial por Recepción antes de pagar; activación al confirmar el pago.");
 
     public async Task<CotizacionCartaqConsulta> CotizarAsync(Guid actor, Guid persona, bool operativa, CancellationToken ct)

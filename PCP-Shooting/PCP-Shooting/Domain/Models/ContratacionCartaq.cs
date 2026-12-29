@@ -13,7 +13,7 @@ public sealed class CrearContratacionCartaq
     [Required, Range(typeof(decimal), "0.01", "9999999999.99")] public decimal? ImporteEsperado { get; init; }
 }
 public sealed record PlanCartaqConsulta(string Codigo, decimal Inscripcion, decimal Anualidad, decimal ImporteAlta,
-    int DuracionAnios, int PorcentajePagoRecarga, bool ContratacionHabilitada, bool SoloPruebas, string Activacion)
+    int DuracionAnios, bool ContratacionHabilitada, bool SoloPruebas, string Activacion)
 { public string Moneda => "MXN"; public bool CobroRecurrente => false; }
 public sealed record CotizacionCartaqConsulta(Guid ClientePersonaId, string NumeroCliente, TipoContratacionCartaq Tipo,
     decimal Inscripcion, decimal Anualidad, decimal Total, EntornoClip Entorno, Guid? ContratacionAnteriorId);
@@ -29,10 +29,4 @@ public sealed class RegularizarCartaq
     [JsonRequired] public bool InscripcionCubierta {get;init;}
     [Required,StringLength(500,MinimumLength=3)] public string Motivo {get;init;}="";
 }
-public sealed class GuardarConfiguracionCartaq
-{
-    public Guid Version {get;init;}
-    [Range(typeof(decimal),"0.01","9999999999.99")] public decimal? TarifaBaseRecarga {get;init;}
-    [StringLength(100)] public string? UnidadRecarga {get;init;}
-}
-public sealed record ConfiguracionCartaqConsulta(Guid Version,decimal? TarifaBaseRecarga,string? UnidadRecarga,decimal? TarifaSocioRecarga,bool CobroEnLinea=false);
+public sealed record ConfiguracionCartaqConsulta(Guid Version,decimal? TarifaBaseRecarga,string? UnidadRecarga,decimal? TarifaSocioRecarga,bool CobroEnLinea=false,bool Disponible=false);

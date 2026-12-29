@@ -9,6 +9,7 @@ public sealed class IntentoPagoClip
     public Guid Id { get; set; }
     public EntornoClip Entorno { get; set; }
     public Guid UsuarioId { get; set; }
+    public Guid? OrdenAlimentosId { get; set; }
     public Guid? PedidoId { get; set; }
     public Guid? ReservaId { get; set; }
     public Guid? ContratacionCartaqId { get; set; }

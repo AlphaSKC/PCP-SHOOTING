@@ -60,6 +60,7 @@ export const PRIVACY: LegalPart[] = [
           'Guardar tu carrito.',
           'Mejorar la navegación.',
           'Analizar estadísticas de uso.',
+          'Recordar el idioma que eliges. Si cambias el sitio a inglés, la traducción automática la hace Google Translate: el texto de la página se envía a Google para traducirlo. En español no se usa.',
         ],
         outro: 'Puedes bloquearlas desde tu navegador, aunque algunas funciones del sitio podrían no funcionar correctamente.',
       },

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { useClub } from '@/features/contenido/ContenidoProvider';
 import { Button, ButtonAnchor, ButtonLink, CtaBanner, EmptyState, PageHero, Photo, RifleListSkeleton } from '@/components/ui';
-import { IconArrowRight, IconStar, IconTarget } from '@/components/icons/icons';
+import { IconArrowRight, IconStar } from '@/components/icons/icons';
 import type { Rifle } from '@/data/rifles';
 import { AdminDrawer } from '@/features/admin/ui';
 import { Markdown } from '@/features/blog/Markdown';
@@ -20,10 +19,10 @@ const calibersOf = (r: Rifle) => {
   return found?.length ? [...new Set(found)] : r.calibers && r.calibers !== 'Consultar' ? [r.calibers] : [];
 };
 
-type Filter = { kind: 'todos' } | { kind: 'probar' } | { kind: 'calibre'; value: string } | { kind: 'tipo'; value: string };
+type Filter = { kind: 'todos' } | { kind: 'calibre'; value: string } | { kind: 'tipo'; value: string };
 const sameFilter = (a: Filter, b: Filter) => a.kind === b.kind && ('value' in a ? a.value : '') === ('value' in b ? b.value : '');
 
-/** Botones de un arma: probarla (si se puede), comprarla en la tienda (si está ligada) o cotizar. */
+/** Botones: comprarla en la tienda (si está ligada) o cotizar. Sin «probar en el campo»: el cliente aclaró (28 dic) que no se prueban las que se venden. */
 function RifleActions({ rifle, product, onDetails, size = 'lg' }: { rifle: Rifle; product?: Product; onDetails?: () => void; size?: 'md' | 'lg' }) {
   return (
     <div className={styles.actions}>
@@ -34,11 +33,6 @@ function RifleActions({ rifle, product, onDetails, size = 'lg' }: { rifle: Rifle
       ) : (
         <ButtonLink to={quoteHref(rifle)} size={size}>
           Solicitar cotización
-        </ButtonLink>
-      )}
-      {rifle.tryable && (
-        <ButtonLink to="/reservar" size={size} variant="secondary" iconStart={<IconTarget size={18} />}>
-          Probarla en el campo
         </ButtonLink>
       )}
       {onDetails && (
@@ -93,12 +87,6 @@ function Featured({ list, products, onDetails }: { list: Rifle[]; products: Map<
               <dt>{product ? 'En la tienda' : 'Precio'}</dt>
               <dd>{priceOf(r, product)}</dd>
             </div>
-            {r.tryable && (
-              <div>
-                <dt>En el club</dt>
-                <dd>Puedes probarla</dd>
-              </div>
-            )}
           </dl>
           <RifleActions rifle={r} product={product} onDetails={() => onDetails(r)} />
           {list.length > 1 && (
@@ -125,11 +113,6 @@ function RifleTile({ rifle, product, onOpen }: { rifle: Rifle; product?: Product
             {rifle.featured && (
               <span className={cx(styles.badge, styles.badgeGold)}>
                 <IconStar size={13} /> Destacada
-              </span>
-            )}
-            {rifle.tryable && (
-              <span className={styles.badge}>
-                <IconTarget size={13} /> Pruébala en el campo
               </span>
             )}
           </span>
@@ -159,7 +142,7 @@ function RifleTile({ rifle, product, onOpen }: { rifle: Rifle; product?: Product
 
 /**
  * Catálogo de armas · «Showroom» (15 dic): banda con la arma destacada, cuadrícula con filtros y ficha lateral.
- * Cada arma puede marcarse en el panel como Destacada, Disponible para probar y ligarse a un producto de la tienda.
+ * Cada arma puede marcarse en el panel como Destacada y ligarse a un producto de la tienda (sin «probar en el campo» desde el 28 dic).
  */
 export default function CatalogoPage() {
   const club = useClub();
@@ -190,16 +173,14 @@ export default function CatalogoPage() {
   }, [attempt]);
 
   const productFor = (r: Rifle) => (r.storeSku ? products.get(r.storeSku) : undefined);
-  // Destacadas: las marcadas; si ninguna, la primera que se puede probar o la primera del catálogo.
+  // Destacadas: las marcadas; si ninguna, la primera del catálogo.
   const featured = useMemo(() => {
     const marked = rifles.filter((r) => r.featured);
-    return marked.length ? marked : rifles.length ? [rifles.find((r) => r.tryable) ?? rifles[0]!] : [];
+    return marked.length ? marked : rifles.length ? [rifles[0]!] : [];
   }, [rifles]);
 
   const filters = useMemo(() => {
     const out: { filter: Filter; label: string }[] = [{ filter: { kind: 'todos' }, label: `Todas (${rifles.length})` }];
-    const tryable = rifles.filter((r) => r.tryable).length;
-    if (tryable && tryable < rifles.length) out.push({ filter: { kind: 'probar' }, label: `Para probar (${tryable})` });
     const cal = [...new Set(rifles.flatMap((r) => calibersOf(r).filter((c) => c.startsWith('.'))))].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
     if (cal.length > 1) cal.forEach((c) => out.push({ filter: { kind: 'calibre', value: c }, label: `Calibre ${c}` }));
     const types = [...new Set(rifles.map((r) => r.type).filter((t) => t && t !== 'Rifle PCP'))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -210,7 +191,7 @@ export default function CatalogoPage() {
   const visible = useMemo(() => {
     const f = filter;
     return rifles.filter((r) =>
-      f.kind === 'todos' ? true : f.kind === 'probar' ? r.tryable : f.kind === 'calibre' ? calibersOf(r).includes(f.value) : r.type === f.value,
+      f.kind === 'todos' ? true : f.kind === 'calibre' ? calibersOf(r).includes(f.value) : r.type === f.value,
     );
   }, [rifles, filter]);
 
@@ -222,20 +203,20 @@ export default function CatalogoPage() {
       <title>Catálogo de armas · PCP Shooting</title>
       <meta
         name="description"
-        content="Rifles de aire comprimido (PCP) en calibres .22, .25 y .30. Pruébalos en el campo de tiro y cómpralos en la tienda del club."
+        content="Rifles de aire comprimido (PCP) en calibres .22, .25 y .30. Conoce cada modelo y cómpralo en la tienda del club o solicita tu cotización."
       />
 
       <PageHero
         eyebrow="Armería PCP"
-        title="Pruébala en el campo, llévatela a casa"
-        lead="Rifles de aire comprimido (PCP) para tiro deportivo y recreativo. Elige tu modelo, pruébalo en nuestras líneas de tiro y cómpralo en la tienda del club."
+        title="Elige tu rifle, llévatelo a casa"
+        lead="Rifles de aire comprimido (PCP) para tiro deportivo y recreativo. Conoce cada modelo, revisa su ficha y cómpralo en la tienda del club o solicita tu cotización."
       >
         <ol className={styles.steps} aria-label="Cómo funciona">
           <li>
             <span>1</span> Elige tu modelo
           </li>
           <li>
-            <span>2</span> Pruébalo en el campo
+            <span>2</span> Revisa su ficha y precio
           </li>
           <li>
             <span>3</span> Llévatelo de la tienda
@@ -330,11 +311,6 @@ export default function CatalogoPage() {
                   <IconStar size={13} /> Destacada
                 </span>
               )}
-              {opened.tryable && (
-                <span className={styles.badge}>
-                  <IconTarget size={13} /> Pruébala en el campo
-                </span>
-              )}
             </div>
             <dl className={styles.sheetFacts}>
               <div>
@@ -368,11 +344,6 @@ export default function CatalogoPage() {
                   ))}
                 </dl>
               </div>
-            )}
-            {opened.tryable && (
-              <p className={styles.sheetNote}>
-                Esta arma está disponible en el club: <Link to="/reservar">reserva una línea</Link> y pruébala con acompañamiento del personal.
-              </p>
             )}
           </div>
         )}

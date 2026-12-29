@@ -13,7 +13,7 @@ Reservaciones web/mostrador y pagos con Clip disponibles; CARTAQ V1, Eventos V1 
 | [Continuidad desde casa y alcance V1](CONTINUIDAD-V1.md) | Estado completo, reglas acordadas, pendientes B01–B07, dependencias, configuración local y mensaje para el nuevo chat. |
 | [Responsivas · base y texto oficial pendiente](RESPONSIVAS-BASE.md) | Versiones, firmas por adulto/tutor, revisión, descarga privada y control de llegada R06.3. |
 | [Eventos · primera versión](EVENTOS-V1.md) | Cupo/precio/edades configurables, inscripciones grupales, Clip, QR, líneas y cancelación/reprogramación/traslado administrativos. |
-| [CARTAQ · primera versión](CARTAQ-V1.md) | Reglas autorizadas por Kevin: revisión presencial, activación al pagar, renovación vencida, regularización y recargas configurables. |
+| [CARTAQ · primera versión](CARTAQ-V1.md) | Reglas autorizadas por Kevin: revisión presencial, activación al pagar, renovación vencida, regularización y retiro de recargas (K3). |
 | [Contratación y pago CARTAQ](CARTAQ-CONTRATACION.md) | Alta y renovación anticipada, checkout Clip Sandbox, historial y pendientes de activación documental. |
 | [Clip · webhook verificado](CLIP-WEBHOOK.md) | Recepción persistente, consulta privada del pago y reintentos; dos variables de Azure y prueba de entrega pendiente. |
 | [Fecha de alta de productos · F33](PRODUCTOS-FECHA-ALTA.md) | `creadoEnUtc` en catálogo/ficha/gestión; UTC, históricos desconocidos nulos y conservación al editar/importar. |

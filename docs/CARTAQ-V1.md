@@ -9,7 +9,7 @@ Reglas propuestas por el equipo y **autorizadas por Kevin el 15 dic**, para entr
 - Se puede crear la contratación antes de la visita, pero **no iniciar un cargo nuevo sin revisión aprobada**. El pago confirmado por consulta privada de Clip activa el contrato (`Activada`). Rechazos y pendientes no activan beneficios; webhook y conciliación mantienen el mismo flujo.
 - Alta: desde el día local de aprobación del pago (America/Cancun), por un año calendario, fin exclusivo. Renovación anticipada: desde el fin anterior. Si ya venció, desde el nuevo pago; sin cobro de periodos vencidos ni inscripción repetida.
 - Un menor es beneficiario personal, su tutor paga. La membresía del menor no activa una membresía para el tutor ni para hermanos. Sin beneficios para acompañantes: utilizan paquetes ordinarios; no se aplica el importe ambiguo de $250.
-- Recarga: socio paga 50% de la tarifa base configurada. Base y unidad inicialmente vacías; no se inventa tarifa ni se ofrecen cargos en línea. Administrador puede configurar o vaciar ambos campos juntos. Precio socio redondeado a dos decimales, mitades hacia arriba.
+- K3: el plan no incluye beneficio de recarga.
 - Sin débitos recurrentes, cambios de inventario ni sellos de fidelidad por pagar CARTAQ. Las tarifas ordinarias de paquetes y el registro técnico del equipo propio no se cambian automáticamente en este bloque.
 
 ## Flujo para Thiago
@@ -51,20 +51,11 @@ Se requiere una membresía anterior del adulto con pago confirmado. El servidor 
 
 No regularizar después de crear contrataciones del nuevo flujo. Una vez regularizado o con contratos nuevos, se bloquea registrar vigencias adicionales mediante el endpoint anterior ligado a pagos de tienda, para evitar dos fuentes de renovación. Los historiales/reportes históricos de `MembresiasCartaq` conservan esos registros; los contratos nuevos se consultan en las rutas CARTAQ y no se presentan como pagos de tienda en esos reportes.
 
-## Configuración de recargas
+## K3 · Recargas retiradas por petición del cliente
 
-- `GET /api/cartaq/recargas`: público, devuelve `version`, `tarifaBaseRecarga`, `unidadRecarga`, `tarifaSocioRecarga`, `cobroEnLinea=false`. Inicialmente tarifas/unidad `null`, versión Guid vacío.
-- `PUT /api/administracion/cartaq/recargas`: solo Administrador, con versión actual. Ejemplo:
-
-```json
-{
-  "version": "VERSION_ACTUAL",
-  "tarifaBaseRecarga": 100.00,
-  "unidadRecarga": "Por carga"
-}
-```
-
-Es un ejemplo de configuración, no precio aprobado por el cliente. Ambos campos deben informarse o vaciarse juntos; importe positivo con máximo dos decimales. La versión cambia al guardar; versión desactualizada da 409. Configurar una tarifa no genera cargos.
+- `GET /api/cartaq/plan` omite `porcentajePagoRecarga`. Se mantienen la inscripción, anualidad y tarifas de paquetes por beneficiario.
+- `GET /api/cartaq/recargas` conserva compatibilidad temporal con el panel anterior. Devuelve `disponible=false`, `cobroEnLinea=false`, versión UUID vacía, tarifas y unidad nulas. Sin lectura de valores históricos.
+- `PUT /api/administracion/cartaq/recargas` devuelve 410 al administrador. Retirar los controles y ambas llamadas. La configuración previa queda almacenada sin uso. Sin migración.
 
 ## Entornos, migración y entrega
 

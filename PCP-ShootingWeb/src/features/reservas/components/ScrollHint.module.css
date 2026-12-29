@@ -1,0 +1,61 @@
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: var(--z-tabbar);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-md);
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-black);
+  color: var(--color-white);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: appear 0.25s var(--ease-out) both;
+}
+
+.hint:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.arrow {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrow {
+    animation: nudge 1.2s ease-in-out infinite;
+  }
+}
+
+/* Celular: arriba de la barra fija del asistente (resumen + botones). */
+@media (max-width: 767px) {
+  .hint {
+    bottom: calc(132px + env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button, ButtonLink, EmptyState, FormAlert, PageHero, StatusBadge } from '@/components/ui';
 import { IconCheck } from '@/components/icons/icons';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { KIND_LABEL, contractStatus, createContract, getPlan, getQuote, getRecharge, listMyContracts, type Contract, type Quote } from '@/features/cartaq/api';
+import { KIND_LABEL, contractStatus, createContract, getPlan, getQuote, listMyContracts, type Contract, type Quote } from '@/features/cartaq/api';
 import { formatNumber, getMyPerson, listMyMinors, type Person } from '@/features/clientes/api';
 import { useAsync } from '@/features/reservas/useAsync';
 import { ApiError } from '@/lib/api';
@@ -17,7 +17,6 @@ const money = (n: number) => formatMXN(n).replace(' MXN', '');
 /** Membresía CARTAQ conectada a la API (V1, 15 dic): plan anual, solicitud en línea, revisión presencial, pago con Clip y activación. */
 export default function MembresiasApi() {
   const plan = useAsync(getPlan, []);
-  const recharge = useAsync(getRecharge, []);
   const { user } = useAuth();
   const p = plan.data;
 
@@ -56,10 +55,6 @@ export default function MembresiasApi() {
                 </div>
               </dl>
               <ul className={styles.points}>
-                <li>
-                  <IconCheck size={16} strokeWidth={3} /> Socio paga el {p.rechargePct}% en recargas
-                  {recharge.data?.member != null && recharge.data.unit ? ` (${money(recharge.data.member)} ${recharge.data.unit.toLowerCase()})` : ''}.
-                </li>
                 <li>
                   <IconCheck size={16} strokeWidth={3} /> Membresía personal: cada adulto la suya; los menores, pagada por su tutor.
                 </li>
