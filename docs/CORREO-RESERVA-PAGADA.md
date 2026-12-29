@@ -2,6 +2,10 @@
 
 El backend registra un aviso por reserva cuando confirma por primera vez un pago real. Se guarda en la misma transacción que confirma el pago y el procesamiento del correo ocurre después. La consulta privada a Clip debe confirmar una operación de Production. Para pagos del flujo histórico de Mercado Pago se exige evidencia `live_mode=true` en la consulta autenticada y configuración de producción. Se excluyen canjes gratuitos y confirmaciones anteriores a la instalación. No hay envíos retroactivos por activar el modo de pruebas.
 
+## K5 · Diseño de reserva pagada
+
+El backend incluye [E04](plantillas-correo/04-reserva-pagada.html) como recurso de la API. Resend recibe HTML y texto plano en el mismo mensaje. Se conservan el enlace privado, el aviso Sandbox y el destinatario de pruebas. Los avisos ya preparados conservan su contenido. Validar con una reserva nueva después del despliegue. [Variables y pruebas](PLANTILLAS-CORREO.md).
+
 ## B05.1 · Clip Sandbox
 
 Aplicar `20261222185923_B051CorreoClipSandbox` antes de arrancar la nueva API. Añade `EsPrueba` a la cola. Los avisos existentes son de producción. El origen queda fijado en la primera confirmación. [Guía de activación y reversión](CONFIGURACION-PRODUCCION.md).

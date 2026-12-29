@@ -22,4 +22,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../../docs/plantillas-correo/04-reserva-pagada.html" LogicalName="PCP.ReservaPagada.html" />
+  </ItemGroup>
 </Project>

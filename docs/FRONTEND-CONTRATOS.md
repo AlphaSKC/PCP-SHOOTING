@@ -22,7 +22,7 @@
 
 ## E01–E04 · Correos
 
-[Guía para Thiago](PLANTILLAS-CORREO.md) con archivos, asuntos, variables, botones y pruebas de aceptación. E01–E03 usan la sintaxis de Supabase. E04 se integra en el backend de reservas.
+[Guía para Thiago](PLANTILLAS-CORREO.md) con archivos, asuntos, variables, botones y pruebas de aceptación. E01–E03 usan la sintaxis de Supabase. E04 ya está integrada en el backend local. Probar el enlace con la sesión del titular tras publicar. Las rutas de retorno de E01–E03 se conservan.
 
 ## F39 · Carta de alimentos
 
